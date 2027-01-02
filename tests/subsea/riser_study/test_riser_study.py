@@ -613,3 +613,283 @@ def test_legacy_output_destination_is_preserved_and_rejected(tmp_path, strength)
         build_strength(tmp_path / "results", out, reference_pair="R08-W1", touchdown_window_m=50)
     assert legacy.read_text() == "existing artifact"
     assert not (out / "tokens.json").exists()
+
+
+def test_marks_and_table_preserve_exceedance(tmp_path):
+    from digitalmodel.subsea.riser_study.plotting import render_artifact, render_table, row
+
+    value = 312 / (450 * 2 / 3)
+    rows = [row("U1", "R08-W1-SCR", "static", 0, value, "m", "-", "synthetic")]
+    render_artifact(tmp_path, "U1", rows, title="U1", x_title="x", y_title="U")
+    render_table(tmp_path, "checks", [{"utilisation": value}], title="Checks")
+    assert "1.04" in ET.parse(tmp_path / "U1.svg").find(".//s:circle/s:title", NS).text
+    assert "1.04" in (tmp_path / "checks.md").read_text()
+
+
+def test_failed_render_preserves_numeric_export(tmp_path):
+    from digitalmodel.subsea.riser_study.plotting import render_artifact, row
+
+    def draw(y):
+        rows = [row("U1", "R08-W1-SCR", "static", 0, y, "m", "-", "synthetic")]
+        render_artifact(tmp_path, "U1", rows, title="U1", x_title="x", y_title="U")
+
+    draw(1.2)
+    before = {p: p.read_bytes() for p in tmp_path.iterdir()}
+    with pytest.raises(ValueError):
+        draw(math.nan)
+    assert {p: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
+def _refuse_csv_replace(monkeypatch):
+    """Simulate Windows refusing to replace a CSV that a reader holds open."""
+    real_replace = Path.replace
+
+    def replace(self, target):
+        if Path(target).suffix == ".csv" and Path(target).exists():
+            raise PermissionError("CSV held open")
+        return real_replace(self, target)
+
+    monkeypatch.setattr(Path, "replace", replace)
+
+
+@pytest.mark.parametrize("kind", ["table", "figure"])
+def test_failed_replacement_restores_previous_pair(tmp_path, monkeypatch, kind):
+    from digitalmodel.subsea.riser_study.plotting import render_artifact, render_table, row
+
+    def export(value):
+        if kind == "table":
+            render_table(tmp_path, "checks", [{"utilisation": value}], title="Checks")
+        else:
+            rows = [row("U1", "R08-W1-SCR", "static", 0, value, "m", "-", "synthetic")]
+            render_artifact(tmp_path, "U1", rows, title="U1", x_title="x", y_title="U")
+
+    export(1.2)
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    with monkeypatch.context() as patch:
+        _refuse_csv_replace(patch)
+        with pytest.raises(PermissionError):
+            export(0.8)
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
+    assert b"1.2" in b"".join(before.values())
+    export(0.8)  # once the reader closes, both files update together
+    assert all(b"0.8" in p.read_bytes() for p in tmp_path.iterdir())
+
+
+def test_failed_first_export_leaves_no_partial_pair(tmp_path, monkeypatch):
+    from digitalmodel.subsea.riser_study.plotting import _write_pair
+
+    real_replace = Path.replace
+
+    def replace(self, target):
+        if Path(target).suffix == ".csv":
+            raise PermissionError("locked")
+        return real_replace(self, target)
+
+    monkeypatch.setattr(Path, "replace", replace)
+    with pytest.raises(PermissionError):
+        _write_pair(tmp_path, [{"u": 1.0}], "t.csv", "t.md", b"x\n")
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_buoyancy_includes_both_segment_ends(tmp_path, geometry, monkeypatch):
+    from digitalmodel.subsea.riser_study.riser_configuration_plot import build_configuration
+    from digitalmodel.riser_configuration_screen.static import lazy_wave_offsets
+
+    geometry.update(hangoff_angle_deg=25, hog_fraction=0.35)
+    # Reproduce two ulps of accumulation error regardless of math library.
+    profile = lazy_wave_offsets(geometry, [0])[0]
+    end = profile["buoyed_start_m"] + profile["buoyed_length_m"]
+    nearest = min(profile["shape"], key=lambda point: abs(point[0] - end))
+    nearest[0] = end + 2 * math.ulp(end)
+    monkeypatch.setattr("digitalmodel.riser_configuration_screen.static.lazy_wave_offsets",
+                        lambda *_: [profile])
+    manifest = build_configuration(geometry, tmp_path, reference_pair="R08-W1", source_file="case.json")
+    arcs = [r["arc_length_m"] for r in manifest["artifacts"][0]["rows"] if r["buoyed"]]
+    length = lazy_wave_offsets(geometry, [0])[0]["buoyed_length_m"]
+    assert length == pytest.approx(1403.5562, abs=0.0001)
+    assert arcs[-1] - arcs[0] == pytest.approx(length)
+
+
+@pytest.mark.parametrize("invalid", [None, {}, "hog", "reference"])
+def test_invalid_schematic_rejected(tmp_path, geometry, invalid):
+    from digitalmodel.subsea.riser_study.riser_configuration_plot import build_configuration
+
+    if invalid == "hog":
+        geometry.update(hangoff_angle_deg=20, hog_fraction=1.05)
+    pair = None if invalid == "reference" else "R08-W1"
+    with pytest.raises(ValueError):
+        build_configuration(geometry if isinstance(invalid, str) else invalid, tmp_path,
+                            reference_pair=pair, source_file="case.json")
+
+
+def test_legacy_hangoff_must_match_arc_zero(strength):
+    strength["hang_off_tension_kN"]["static"] = 60
+    with pytest.raises(ValueError, match="hang-off"):
+        exchange().validate_result(strength, "strength")
+
+
+def test_analytical_inclination_from_vertical_is_bounded(strength):
+    data = screening_record(strength, condition="functional", dynamic=False)
+    data["screening"]["static_check"]["analytical"]["top_angle_deg"] = 100
+    with pytest.raises(ValueError):
+        exchange().validate_result(data, "strength")
+
+
+@pytest.mark.parametrize("direction", [False, []])
+def test_invalid_screening_direction(tmp_path, strength, direction):
+    from digitalmodel.subsea.riser_study.riser_strength_runs import build_strength
+
+    results = write_cases(tmp_path, strength)
+    path = results / "R08-W1-SCR/functional-False-0-0/strength.json"
+    data = json.loads(path.read_text())
+    data["load_case"]["wave"]["direction_deg"] = direction
+    path.write_text(json.dumps(data))
+    with pytest.raises(ValueError):
+        build_strength(results, tmp_path / "out", reference_pair="R08-W1", touchdown_window_m=50)
+
+
+def test_zero_denominator_leaves_gap_in_ratio_curve(tmp_path, strength):
+    from digitalmodel.subsea.riser_study.riser_strength_runs import build_strength
+
+    results = write_cases(tmp_path, strength, dynamic_offsets=(-90, 0, 90), dynamic_directions=(0,))
+    path = results / "R08-W1-SCR/extreme-True-0-0/strength.json"
+    data = json.loads(path.read_text())
+    data["touchdown"]["stress_range_MPa"] = 0
+    path.write_text(json.dumps(data))
+    out = tmp_path / "out"
+    build_strength(results, out, reference_pair="R08-W1", touchdown_window_m=50)
+    svg = ET.parse(out / "FIG-STR-TDR-08.svg")
+    query = '[@data-case="R08-W1-SLWR"][@data-series="extreme:dynamic:SLWR/SCR"]'
+    assert len(svg.findall(".//s:circle" + query, NS)) == 2
+    assert all(len(p.get("points").split()) < 2 for p in svg.findall(".//s:polyline" + query, NS))
+
+
+def test_touchdown_station_roundoff(strength):
+    strength["touchdown"]["arc_length_m"] = math.nextafter(50.0, math.inf)
+    assert exchange().validate_result(strength, "strength")["touchdown"]["utilisation"] == 0.6
+    strength["touchdown"]["utilisation"] = 0.2
+    with pytest.raises(ValueError, match="touchdown utilisation"):
+        exchange().validate_result(strength, "strength")
+    # Beyond 1e-9 m this is an intermediate station, even at a large arc length.
+    strength["touchdown"]["arc_length_m"] = 50 + 2e-9
+    exchange().validate_result(strength, "strength")
+
+
+def test_dimensionless_display_precision(tmp_path):
+    from digitalmodel.subsea.riser_study.plotting import render_artifact, render_table, row
+
+    ratios = [9 / 12, (12 * 0.6) / (12 * 0.8), 374.4 / 360, 1.00004]
+    rows = [row("ratio", "R08-W1-SCR", "dynamic", i, value, "m", "-", "synthetic")
+            for i, value in enumerate(ratios)]
+    render_artifact(tmp_path, "ratio", rows, title="Ratio", x_title="x", y_title="Ratio")
+    titles = ET.parse(tmp_path / "ratio.svg").findall(".//s:circle/s:title", NS)
+    render_table(tmp_path, "checks", [{"utilisation": u} for u in ratios], title="Checks")
+    lines = (tmp_path / "checks.md").read_text().splitlines()[-4:]
+    expected = ["0.750", "0.750", "1.040", "1.00004"]
+    assert [t.text.split(": ")[-1].split()[0] for t in titles] == expected
+    assert [line.strip("| ") for line in lines] == expected
+
+
+@pytest.mark.parametrize("extension", [".md", ".svg"])
+def test_csv_lock_never_exposes_a_new_report(tmp_path, monkeypatch, extension):
+    from digitalmodel.subsea.riser_study.plotting import _write_pair
+
+    report = tmp_path / ("checks" + extension)
+    data = tmp_path / "checks.csv"
+    _write_pair(tmp_path, [{"utilisation": 1.2}], data.name, report.name, b"1.2")
+    previous = {p: p.read_bytes() for p in (report, data)}
+    replace = Path.replace
+    mixed = []
+
+    def locked(source, target):
+        if target == data:
+            if report.exists() and report.read_bytes() != previous[report]:
+                mixed.append(report.read_bytes())
+            raise PermissionError("CSV locked")
+        if target == report and mixed:
+            raise PermissionError("reader locked the new report")
+        return replace(source, target)
+
+    monkeypatch.setattr(Path, "replace", locked)
+    with pytest.raises(PermissionError):
+        _write_pair(tmp_path, [{"utilisation": 0.8}], data.name, report.name, b"0.8")
+    assert not mixed
+    assert {p: p.read_bytes() for p in tmp_path.iterdir()} == previous
+
+
+@pytest.mark.parametrize("extension", [".md", ".svg"])
+def test_second_lock_preserves_recoverable_export(tmp_path, monkeypatch, extension):
+    from digitalmodel.subsea.riser_study.plotting import _write_pair
+
+    report = tmp_path / ("checks" + extension)
+    data = tmp_path / "checks.csv"
+    _write_pair(tmp_path, [{"utilisation": 1.2}], data.name, report.name, b"1.2")
+    previous = {p.name: p.read_bytes() for p in (report, data)}
+    replace = Path.replace
+
+    def locked(source, target):
+        if target == report:
+            raise PermissionError("report unavailable")
+        if target == data and b"0.8" in data.read_bytes():
+            raise PermissionError("reader locked the new CSV")
+        return replace(source, target)
+
+    monkeypatch.setattr(Path, "replace", locked)
+    with pytest.raises(OSError, match="recover") as error:
+        _write_pair(tmp_path, [{"utilisation": 0.8}], data.name, report.name, b"0.8")
+    assert not report.exists()
+    backup, = (p for p in tmp_path.iterdir() if p.is_dir())
+    assert str(backup) in str(error.value)
+    for name, content in previous.items():
+        assert (backup / name).read_bytes() == content
+    with pytest.raises(FileExistsError):
+        _write_pair(tmp_path, [{"utilisation": 0.6}], data.name, report.name, b"0.6")
+
+
+@pytest.mark.parametrize("extension", [".md", ".svg"])
+@pytest.mark.parametrize("taken", ["report", "csv"])
+def test_existing_directory_destination_is_refused_and_kept(tmp_path, extension, taken):
+    from digitalmodel.subsea.riser_study.plotting import render_artifact, render_table, row
+
+    folder = tmp_path / ("checks" + (extension if taken == "report" else ".csv"))
+    folder.mkdir()
+    (folder / "earlier.csv").write_text("previous results")
+    with pytest.raises(IsADirectoryError, match="checks"):
+        if extension == ".md":
+            render_table(tmp_path, "checks", [{"utilisation": 0.8}], title="Checks")
+        else:
+            render_artifact(tmp_path, "checks", [row("checks", "SCR", "static", 0, 1, "m", "-", "s")],
+                            title="Checks", x_title="x", y_title="y")
+    assert (folder / "earlier.csv").read_text() == "previous results"
+    assert sorted(p.name for p in tmp_path.iterdir()) == [folder.name]
+
+
+def test_export_rejects_missing_or_invalid_numbers_and_accepts_int32(tmp_path):
+    import numpy as np
+    from digitalmodel.subsea.riser_study.plotting import render_artifact, render_table, row
+
+    def draw(point):
+        render_artifact(tmp_path, "mark", [point], title="Mark", x_title="x", y_title="y")
+
+    point = row("mark", "SCR", "static", 0, 1, "m", "-", "synthetic")
+    for bad in (True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+                np.datetime64("2026-01-01"), 1j, "bad"):
+        with pytest.raises((TypeError, ValueError)):
+            draw(dict(point, y=bad))
+        with pytest.raises((TypeError, ValueError)):
+            render_table(tmp_path, "checks", [{"utilisation": bad}], title="Checks")
+    with pytest.raises(ValueError, match="y"):
+        draw({key: value for key, value in point.items() if key != "y"})
+    assert not list(tmp_path.iterdir())
+    draw(dict(point, y=np.int32(1)))
+    render_table(tmp_path, "checks", [{"utilisation": np.int32(1)}], title="Checks")
+    assert "1.000" in (tmp_path / "checks.md").read_text()
+
+
+def test_pair_refuses_invalid_numeric_cells_before_publication(tmp_path):
+    from digitalmodel.subsea.riser_study.plotting import _write_pair
+
+    for bad in (True, None, "bad", math.nan, 1j):
+        with pytest.raises((TypeError, ValueError), match="utilisation"):
+            _write_pair(tmp_path, [{"utilisation": bad}], "u.csv", "u.md", b"text")
+    assert not list(tmp_path.iterdir())

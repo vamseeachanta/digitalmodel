@@ -3,7 +3,7 @@
 
 """Hand checks and delivery integrity of the foam_system module report (#7993).
 
-Expected values are the hand calculations H1 to H7 of the report, section 5,
+Expected values are the hand calculations H1 to H9 of the report, section 5,
 never builder output.
 """
 import copy
@@ -102,6 +102,49 @@ def assert_hand_values(data):
     assert lib["duplicate_key_refused_F8"] is True
     assert lib["boolean_rate_refused_F9"] is True and lib["quoted_rate_refused_F9"] is True
     assert lib["null_notes_F10"] == ["[VERIFY AGAINST SOURCE before use in a deliverable]", ""]
+    assert lib["coinciding_area_names_refused_F11"] is True
+
+    # H8: docs/domains/fire_safety/foam-system-sizing.md §Validation (9672c404).
+    base = data["workflow"]["two_hoses"]
+    assert base["flow_lpm"] == 3400
+    assert base["total_l"] == 3300
+    assert base["injection_lpm"] == 102
+    assert base["proportioner"]["utilization_percent"] == 85
+    assert base["hydraulics"]["required_pump_head_m"] == pytest.approx(99.61, abs=0.005)
+    assert base["hydraulics"]["pump_head_margin_m"] == pytest.approx(20.39, abs=0.005)
+
+    # H9: four hoses add 800 L/min to both the demand and the HOSE branch.
+    high = data["workflow"]["four_hoses"]
+    assert high["flow_lpm"] == 2600 + 4 * 400
+    assert high["total_l"] == (39000 + 1600 * 20) * 0.03 * 2
+    assert high["injection_lpm"] == 126
+    assert high["proportioner"]["utilization_percent"] == 105
+    assert high["hydraulics"]["required_pump_head_m"] == pytest.approx(100.509, abs=0.0005)
+    for case, flow, hose_flow, meets_flow in [(base, 3400, 800, True), (high, 4200, 1600, False)]:
+        prop, hyd, rows = case["proportioner"], case["hydraulics"], case["csv"]
+        assert prop["solution_flow_ok"] is meets_flow and prop["ok"] is meets_flow
+        assert prop["concentrate_flow_ok"] is True and prop["concentration_match_ok"] is True
+        assert hyd["pump_flow_ok"] is meets_flow and hyd["pump_head_ok"] is True
+        assert hyd["total_flow_lpm"] == flow
+        assert hyd["pump_flow_margin_lpm"] == 3600 - flow
+        assert hyd["governing_terminal"] == "HELIDECK"
+        assert rows["demand_flow_lpm"] == {"helideck": 1950, "drill floor": 2600, "hoses": hose_flow}
+        assert rows["citations"] == ["SYNTHETIC (H) Table 3.1 — assumed"] * 3
+        assert rows["run_flow_lpm"] == {"J1": flow, "HELIDECK": 1950, "HOSE": flow - 1950}
+        trunk = hazen_williams(flow, 100, 200)
+        # NIST SP 811 (2008), Appendix B.8: bar to Pa and standard gravity.
+        heads = {"HELIDECK": trunk + hw["HELIDECK"] + 25 + 700 / G,
+                 "HOSE": trunk + hazen_williams(flow - 1950, 60, 100) + 10 + 500 / G}
+        assert rows["terminal_head_m"] == pytest.approx(heads, **EXACT)
+        assert hyd["required_pump_head_m"] == pytest.approx(max(heads.values()), **EXACT)
+        assert hyd["pump_head_margin_m"] == pytest.approx(120 - max(heads.values()), **EXACT)
+
+
+def test_routed_shortfall_cannot_read_as_a_pass(tmp_path):
+    data = builder().calculate(tmp_path / "calc")
+    data["workflow"]["four_hoses"]["hydraulics"]["pump_flow_ok"] = True
+    with pytest.raises(AssertionError):
+        assert_hand_values(data)
 
 
 def test_public_functions_match_hand_values(tmp_path):
@@ -150,3 +193,19 @@ def test_reviewed_revision_holds_the_bound_source_bytes():
         module.kit.check_reviewed_revision(module.SPEC, manifest)
     except LookupError as error:
         pytest.skip(str(error))
+
+
+def test_report_includes_turbulent_boundary():
+    assert "turbulent for Re ≥ 4000" in (REPORT / "index.html").read_text(encoding="utf-8")
+
+
+def test_darcy_revision_preserves_foam_report_history():
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    letters = [entry["revision"] for entry in changes]
+    assert letters == sorted(set(letters))
+    assert letters[7:11] == ["H", "I", "J", "K"]
+    by_letter = {entry["revision"]: entry["change"] for entry in changes}
+    assert by_letter["H"].startswith("Binds the report to main commit d2d91cec (#8824)")
+    assert by_letter["I"].startswith("Fixes F11")
+    assert by_letter["J"].startswith("FIX 081 applies the monitor minimum")
+    assert by_letter["K"].startswith("Corrects both Darcy regime boundaries")

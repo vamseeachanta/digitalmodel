@@ -29,7 +29,8 @@ the current plan will still produce, and the stranded range would be too high.
 ``-3``, as in the YAML 1.2 core schema) and a float only with a dot. YAML 1.1
 base-60 forms (``1:30`` = 90, ``12:30:00`` = 45000), leading-zero octal
 (``010`` = 8), ``0x``/``0b`` forms and base-60 floats stay text, so the
-validators refuse them with a TypeError instead of accepting a wrong number.
+validators refuse them with a TypeError. Explicit numeric tags on these
+forms raise ValueError during loading.
 
 ``reconcile_with_resource`` sets the stranded range beside a basin resource
 range (for example a technically recoverable resource, TRR) and gives the share:
@@ -39,11 +40,15 @@ quoted in oil equivalent (MMboe); the share treats 1 bbl as 1 boe, so it is a
 screening check, not a like-for-like ratio. Resource bounds must be finite and
 > 0 (MMboe) with low <= high.
 
+A result that overflows a float from finite inputs (a volume, value or share
+of inf) raises ValueError.
+
 Inputs are the caller's; this module holds no field data.
 """
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 from fractions import Fraction
@@ -52,7 +57,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 
-from digitalmodel.common.validate import in_range, non_negative, positive
+from digitalmodel.common.validate import in_range, non_negative, non_negative_values, positive
 
 from ._yaml import UniqueKeyLoader
 
@@ -85,9 +90,28 @@ _DecimalSafeLoader.add_implicit_resolver(
 )
 
 
+def _construct_decimal(loader, node):
+    # Explicit tags bypass implicit resolution. Require the same scalar spelling.
+    if (not isinstance(node, yaml.ScalarNode)
+            or loader.resolve(yaml.ScalarNode, node.value, (True, False)) != node.tag):
+        raise ValueError(f"expected a decimal number at line {node.start_mark.line + 1}")
+    return yaml.SafeLoader.yaml_constructors[node.tag](loader, node)
+
+
+_DecimalSafeLoader.add_constructor(_INT_TAG, _construct_decimal)
+_DecimalSafeLoader.add_constructor(_FLOAT_TAG, _construct_decimal)
+
+
 def _load_yaml_text(stream):
     """Parse one YAML document with safe tags and YAML 1.2 core numbers."""
     return yaml.load(stream, Loader=_DecimalSafeLoader)  # noqa: S506
+
+
+def _finite_result(name, value):
+    """Refuse a result that overflowed from finite inputs (F1 of the #7104 report)."""
+    if not math.isfinite(value):
+        raise ValueError(f"{name} is not finite ({value}); the inputs overflow a float")
+    return value
 
 
 _REQUIRED = ("name", "ooip_mmbbl", "observed_recovery",
@@ -155,15 +179,17 @@ def aggregate_stranded_barrels(
         if f.name in per_field:
             raise ValueError(f"duplicate field name {f.name!r}")
         per_field[f.name] = f.stranded_range_mmbbl()
-    low = sum(v[0] for v in per_field.values())
-    high = sum(v[1] for v in per_field.values())
+    for name, (f_low, f_high) in per_field.items():
+        _finite_result(f"{name} stranded_high_mmbbl", f_high)
+    low = _finite_result("stranded_low_mmbbl", sum(v[0] for v in per_field.values()))
+    high = _finite_result("stranded_high_mmbbl", sum(v[1] for v in per_field.values()))
     # MMbbl * USD/bbl = 1e6 USD; / 1e3 gives billion USD.
     return StrandedBarrels(
         stranded_low_mmbbl=low,
         stranded_high_mmbbl=high,
-        deferred_mmbbl=sum(f.deferred_mmbbl for f in fields),
-        value_low_busd=low * p_low / 1e3,
-        value_high_busd=high * p_high / 1e3,
+        deferred_mmbbl=_finite_result("deferred_mmbbl", sum(f.deferred_mmbbl for f in fields)),
+        value_low_busd=_finite_result("value_low_busd", low * p_low / 1e3),
+        value_high_busd=_finite_result("value_high_busd", high * p_high / 1e3),
         per_field=per_field,
     )
 
@@ -183,6 +209,63 @@ def load_field_recoveries(path: str | Path) -> list[FieldRecovery]:
             raise ValueError(f"{path}: fields[{i}] lacks {', '.join(missing)}")
         out.append(FieldRecovery(**row))
     return out
+
+
+@dataclass(frozen=True)
+class InterventionDeferral:
+    """Oil deferred through the scenario horizon and its gross value in billion USD."""
+
+    deferred_low_mmbbl: float
+    deferred_high_mmbbl: float
+    value_low_busd: float
+    value_high_busd: float
+
+
+def intervention_deferral(
+    wells_deferred_by_class, low_bbl_per_well, high_bbl_per_well,
+    price_low_usd_per_bbl, price_high_usd_per_bbl,
+) -> InterventionDeferral:
+    """Value missed interventions separately from the ultimate recovery gap.
+
+    Supply the nonempty class-by-year matrix of ``wells_deferred`` rows from
+    one ``hp_modu_supply.run_scenario`` with common rig-days per well. Nested
+    pressure classes share rigs, so the largest shortfall each year gives
+    the minimum unmet well count. Fractional wells are allowed. Each year's
+    demand must exclude repeat counts of earlier missed interventions.
+
+    Each 1-D bbl/well series gives the incremental oil still deferred at the
+    horizon per missed intervention in each year, net of catch-up. The same
+    bounds apply to all classes. Prices are scalar USD/bbl. All inputs must
+    be finite nonnegative reals with low <= high (relative tolerance 1e-9).
+    Gross values exclude costs and discounting. These volumes may overlap
+    both field deferrals and stranded oil and must be reported separately.
+    """
+    wells = non_negative_values("wells_deferred_by_class", wells_deferred_by_class)
+    if wells.ndim != 2 or not wells.size:
+        raise ValueError("wells_deferred_by_class must be a nonempty class-by-year matrix")
+    missed = wells.max(axis=0)
+    low = non_negative_values("low_bbl_per_well", low_bbl_per_well)
+    high = non_negative_values("high_bbl_per_well", high_bbl_per_well)
+    if low.shape != missed.shape or high.shape != missed.shape:
+        raise ValueError("low_bbl_per_well and high_bbl_per_well need one value per year")
+    for lo, hi in zip(low, high):
+        if not math.isclose(lo, hi, rel_tol=1e-9) and lo > hi:
+            raise ValueError("low_bbl_per_well exceeds high_bbl_per_well")
+    p_low = non_negative("price_low_usd_per_bbl", price_low_usd_per_bbl)
+    p_high = non_negative("price_high_usd_per_bbl", price_high_usd_per_bbl)
+    if not math.isclose(p_low, p_high, rel_tol=1e-9) and p_low > p_high:
+        raise ValueError("price_low_usd_per_bbl exceeds price_high_usd_per_bbl")
+
+    # Clamp roundoff reversals without mutating caller arrays.
+    with np.errstate(over="ignore"):
+        lo_vol = float(np.sum(missed * (np.minimum(low, high) / 1e6)))
+        hi_vol = float(np.sum(missed * (high / 1e6)))
+    return InterventionDeferral(
+        _finite_result("deferred_low_mmbbl", lo_vol),
+        _finite_result("deferred_high_mmbbl", hi_vol),
+        _finite_result("value_low_busd", lo_vol * (min(p_low, p_high) / 1e3)),
+        _finite_result("value_high_busd", hi_vol * (p_high / 1e3)),
+    )
 
 
 @dataclass(frozen=True)
@@ -231,7 +314,7 @@ def reconcile_with_resource(
     if low_key > _volume_key(resource_high_mmboe):
         raise ValueError(f"resource_low_mmboe {r_low} exceeds resource_high_mmboe {r_high}")
     return ResourceCheck(
-        share_low=s_low / r_high,
-        share_high=s_high / r_low,
+        share_low=_finite_result("share_low", s_low / r_high),
+        share_high=_finite_result("share_high", s_high / r_low),
         exceeds_resource=high_key > low_key,
     )

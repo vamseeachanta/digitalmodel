@@ -5,7 +5,10 @@ configurations read from public examples, one citation per row. The first
 rows are the production, gas injection and water injection jumpers of the
 public OrcaFlex example A03 "Jumper to high tower" (Orcina, OrcaFlex 11.6b):
 flexible jumpers from a spread-moored FPSO to the top buoyancy can of a
-riser tower in 1350 m of water. The converted copy is held in
+riser tower in 1350 m of water. A03 includes/07_lines.yml has three
+uniform production lines (Product N Out, Product N In and Product S In)
+with distinct connections. Product S Out has slug flow and is excluded.
+The converted copy is held in
 ``docs/domains/orcaflex/examples/modular/A03/``. ``extract_row`` reads a row
 back from those files (SI units, converted from te, kN and kN.m2 to kg, N and
 N.m2), and a test keeps each catalogue row equal to its extraction.
@@ -130,18 +133,22 @@ def _drag_table(pairs: Any) -> list[list[float]]:
 
 def _end_fixity(stiffness: Any) -> str:
     """OrcaFlex end bending stiffness 0 is pinned and Infinity is fixed."""
-    value = float(stiffness)
+    if stiffness == "Infinity":
+        return "fixed"
+    value = validate.finite("connection bending stiffness", stiffness)
     if value == 0.0:
         return "pinned"
-    if math.isinf(value):
-        return "fixed"
     raise ValueError("finite non-zero end bending stiffness is not supported")
 
 
 def extract_row(source_dir: str | Path, line_name: str) -> dict[str, Any]:
     """Read the catalogue fields of one example jumper line, in SI units.
 
-    End A must be on a vessel and End B on a 6D buoy, as in A03.
+    Supply the converted A03 directory and a non-empty uniform line name.
+    End A must be on a vessel and End B on a level 6D buoy. Each connection
+    must have all eight fields through release stage, including three finite
+    real coordinates in metres, azimuth in [0, 360] degrees and declination
+    in [0, 180] degrees. The release stage itself may be null.
     """
     source_dir = Path(source_dir)
     if not isinstance(line_name, str) or not line_name:
@@ -162,9 +169,13 @@ def extract_row(source_dir: str | Path, line_name: str) -> dict[str, Any]:
     if any(wave.get("WaveType") != "Dean stream" for wave in env["WaveTrains"]):
         raise ValueError("extract_row reads Dean stream wave trains only")
     vessel_a, buoy_b = line[_CONNECTION]
+    # A03 vessel and buoy rows end at ConnectionReleaseStage. A missing
+    # coordinate would otherwise shift an angle into the position slice.
+    if any(not isinstance(end, list) or len(end) != 8 for end in (vessel_a, buoy_b)):
+        raise ValueError("A03 jumper connections require eight fields at each end")
     vessel = _named(_include(source_dir, "06_vessels.yml")["Vessels"], vessel_a[0])
     buoy = _named(_include(source_dir, "08_buoys.yml")["6DBuoys"], buoy_b[0])
-    if any(float(v) != 0.0 for v in buoy["InitialAttitude"]):
+    if any(_point("InitialAttitude", buoy["InitialAttitude"])):
         raise ValueError("End B buoy must start level")
     fixity_a, fixity_b = (_end_fixity(pair[0]) for pair in line[_STIFFNESS])
 
@@ -197,29 +208,31 @@ def extract_row(source_dir: str | Path, line_name: str) -> dict[str, Any]:
             "seabed_lateral_friction": float(lt["SeabedLateralFrictionCoefficient"]),
         }
     return {
-        "water_depth_m": float(env["SeabedOriginDepth"]),
+        "water_depth_m": validate.positive("water_depth_m", env["SeabedOriginDepth"]),
         "line_types": line_types,
-        "sections": [{"line_type": name, "length_m": float(length)}
+        "sections": [{"line_type": name, "length_m": validate.positive("length_m", length)}
                      for name, length, _segment in line[_SECTIONS]],
         "end_a": {
             "host_name": vessel["Name"],
-            "host_position_m": [float(v) for v in vessel["InitialPosition"]],
-            "host_heading_deg": float(vessel["Orientation"][2]),
-            "position_on_host_m": [float(v) for v in vessel_a[1:4]],
-            "azimuth_deg": float(vessel_a[4]),
-            "declination_deg": float(vessel_a[5]),
+            "host_position_m": _point("host_position_m", vessel["InitialPosition"]),
+            "host_heading_deg": validate.in_range("host_heading_deg", vessel["Orientation"][2], 0, 360),
+            "position_on_host_m": _point("position_on_host_m", vessel_a[1:4]),
+            "azimuth_deg": validate.in_range("azimuth_deg", vessel_a[4], 0, 360),
+            "declination_deg": validate.in_range("declination_deg", vessel_a[5], 0, 180),
             "fixity": fixity_a,
         },
         "end_b": {
             "buoy_name": buoy["Name"],
-            "buoy_initial_position_m": [float(v) for v in buoy["InitialPosition"]],
-            "position_on_buoy_m": [float(v) for v in buoy_b[1:4]],
-            "azimuth_deg": float(buoy_b[4]),
-            "declination_deg": float(buoy_b[5]),
+            "buoy_initial_position_m": _point("buoy_initial_position_m", buoy["InitialPosition"]),
+            "position_on_buoy_m": _point("position_on_buoy_m", buoy_b[1:4]),
+            "azimuth_deg": validate.in_range("azimuth_deg", buoy_b[4], 0, 360),
+            "declination_deg": validate.in_range("declination_deg", buoy_b[5], 0, 180),
             "fixity": fixity_b,
         },
-        "contents": {"density_kg_m3": float(line["ContentsDensity"]) * 1000.0,
-                     "pressure_pa": float(line["ContentsPressure"]) * 1000.0},
+        "contents": {
+            "density_kg_m3": validate.non_negative("ContentsDensity", line["ContentsDensity"]) * 1000,
+            "pressure_pa": validate.non_negative("ContentsPressure", line["ContentsPressure"]) * 1000,
+        },
         "seabed": {"normal_stiffness_n_m_m2": float(env["SeabedNormalStiffness"]) * 1000.0,
                    "shear_stiffness_n_m_m2": float(env["SeabedShearStiffness"]) * 1000.0},
         "source_environment": {
@@ -274,10 +287,12 @@ def _check_cylinders(cylinders: list[dict[str, Any]]) -> None:
 def extract_tower(source_dir: str | Path, buoy_name: str) -> dict[str, Any]:
     """Read the tower can and the lines hanging from it, in SI units.
 
-    The can must be a spar buoy (a stack of cylinders). Each line whose End A
-    is on the can and whose End B is anchored is a tower line; its line type
-    must be a homogeneous pipe without coatings or linings. Values are
-    converted from te, te/m3 and kPa to kg, kg/m3 and Pa; nothing is computed.
+    Supply the converted A03 directory and the name of a spar buoy. The can
+    must have three zero initial rotations and three nonnegative principal
+    moments of inertia in buoy axis order (te.m2, converted to kg.m2).
+    Each line from the can to an anchor must be a homogeneous pipe without
+    coatings or linings. Values are converted from te, te/m3 and kPa to kg,
+    kg/m3 and Pa.
 
     Each tower line keeps its ``IncludeTorsion`` flag and its end twisting
     stiffness (kN.m/rad, converted from the source's kN.m/degree by 180/pi;
@@ -285,17 +300,18 @@ def extract_tower(source_dir: str | Path, buoy_name: str) -> dict[str, Any]:
     ConnectionGamma 0 at both ends: gamma sets its zero-torque orientation and
     is not carried, so a non-zero gamma is refused rather than dropped.
 
-    Accepted domain: every numeric source value is a real, finite number
-    (text in a numeric field is read with ``float``, so PyYAML's ``212e6``
-    is read and malformed text is refused): cylinder diameters and lengths,
-    can mass, line OD, ID, length, target segment length, material density
-    and Young's modulus > 0; drag areas, drag, added-mass and friction
-    coefficients, contents density, moments of inertia and the drag table's
-    Cd values >= 0; Poisson ratio in [0, 0.5); the drag table as in
-    ``_drag_table``; positions finite; coating and lining thicknesses absent
-    or 0; every connection name non-blank text. Booleans, NaN, infinities (other than
-    a twisting stiffness of ``Infinity``), None, complex and time values are
-    refused (``digitalmodel.common.validate``).
+    Cylinder OD and length, can mass, line OD, ID, length, target segment
+    length, material density and Young's modulus must be positive. Cylinders
+    are solid and pipe ID must be below OD. Coating and lining thicknesses
+    are absent or zero. Drag areas, drag, added-mass and friction coefficients
+    and contents density must be nonnegative. Poisson ratio is in [0, 0.5).
+    Drag tables follow ``_drag_table``. Connection names must be nonblank.
+
+    Numeric inputs must be finite real values, including Python and NumPy
+    integers and floats. Numeric text such as PyYAML's ``212e6`` is parsed
+    with ``float``. Malformed text, booleans, masked entries, NaN, infinities,
+    None, complex and time values are refused, except for the stiffness
+    conventions above.
     """
     source_dir = Path(source_dir)
     general = _include(source_dir, "01_general.yml")["General"]
@@ -304,8 +320,17 @@ def extract_tower(source_dir: str | Path, buoy_name: str) -> dict[str, Any]:
     buoy = _named(_include(source_dir, "08_buoys.yml")["6DBuoys"], buoy_name)
     if buoy.get("BuoyType") != "Spar buoy":
         raise ValueError("the tower can must be a spar buoy")
-    if any(float(v) != 0.0 for v in buoy["InitialAttitude"]):
+
+    def coordinates(name: str, values: Any) -> list[float]:
+        """Read three finite real values, allowing numeric text in YAML lists."""
+        if isinstance(values, list):
+            values = [_number(v) for v in values]
+        return _point(name, values)
+
+    if any(coordinates("InitialAttitude", buoy["InitialAttitude"])):
         raise ValueError("the tower can must start level")
+    inertia = coordinates("MomentsOfInertia", buoy["MomentsOfInertia"])
+    inertia_kg_m2 = [validate.non_negative("MomentsOfInertia", v) * 1000.0 for v in inertia]
     cylinders = []
     for cyl in buoy["Cylinders"]:
         if validate.non_negative("cylinder inner diameter",
@@ -332,9 +357,6 @@ def extract_tower(source_dir: str | Path, buoy_name: str) -> dict[str, Any]:
     def line_value(check: Any, key: str, scale: float = 1.0) -> float:
         return check(f"{line['Name']} {key}", _number(line[key])) * scale
 
-    def coordinates(name: str, values: Any) -> list[float]:
-        return _point(name, [_number(v) for v in values])
-
     lines = []
     for line in _include(source_dir, "07_lines.yml")["Lines"]:
         end_a, end_b = line[_CONNECTION]
@@ -348,7 +370,7 @@ def extract_tower(source_dir: str | Path, buoy_name: str) -> dict[str, Any]:
         if lt.get("Category") != "Homogeneous pipe":
             raise ValueError("tower line types must be homogeneous pipes")
         for field in ("CoatingThickness", "LiningThickness"):
-            if lt.get(field, 0) != 0:
+            if validate.non_negative(field, _number(lt.get(field, 0))) != 0:
                 raise ValueError(f"tower pipe {lt['Name']} requires zero {field}")
         od = pipe_value(validate.positive, "OD")
         id_ = pipe_value(validate.positive, "ID")
@@ -415,8 +437,7 @@ def extract_tower(source_dir: str | Path, buoy_name: str) -> dict[str, Any]:
             "buoy_type": "spar_buoy",
             "initial_position_m": coordinates("can initial position", buoy["InitialPosition"]),
             "mass_kg": validate.positive("can mass", _number(buoy["Mass"])) * 1000.0,
-            "moments_of_inertia_kg_m2": [float(v) * 1000.0 for v in validate.non_negative_values(
-                "can moments of inertia", [_number(v) for v in buoy["MomentsOfInertia"]])],
+            "moments_of_inertia_kg_m2": inertia_kg_m2,
             "centre_of_mass_m": coordinates("can centre of mass", buoy["CentreOfMass"]),
             "stack_base_centre_m": coordinates("can stack base centre", buoy["StackBaseCentre"]),
             "cylinders": cylinders,
@@ -426,10 +447,8 @@ def extract_tower(source_dir: str | Path, buoy_name: str) -> dict[str, Any]:
 
 
 def _positive_density(value: float) -> float:
-    value = float(value)
-    if not math.isfinite(value) or value <= 0:
-        raise ValueError("water density must be finite and positive")
-    return value
+    """Accept a finite, positive real water density in kg/m3."""
+    return validate.positive("water_density_kg_m3", value)
 
 
 def can_net_buoyancy_n(tower: dict[str, Any], *, water_density_kg_m3: float) -> float:
@@ -452,19 +471,32 @@ def tower_lines_submerged_weight_n(tower: dict[str, Any], *,
     """Total weight in water of the tower lines with contents, N.
 
     Per line ``(rho_s * pi / 4 * (OD^2 - ID^2) - rho_w * pi / 4 * OD^2 +
-    rho_c * pi / 4 * ID^2) * g * L``. A negative line weight (an air-filled
-    support pipe) is buoyant. This is a weight sum, not the tower's static
-    tension, which the solver finds with the jumper loads.
+    rho_c * pi / 4 * ID^2) * g * L``. The A03 support pipe is buoyant with
+    zero contents density (``Tower`` in ``includes/07_lines.yml``). The solver
+    determines static tension with the jumper loads.
+
+    Supply at least one line. Length and both diameters (m) must be positive
+    with ID < OD. Water and material densities must be positive and contents
+    density nonnegative (kg/m3). All inputs must be finite real scalars,
+    including Python or NumPy integers and floats.
     """
     rho_w = _positive_density(water_density_kg_m3)
+    if not tower["lines"]:
+        raise ValueError("tower lines must not be empty")
     total = 0.0
     for line in tower["lines"]:
         pipe = line["pipe"]
-        area_o = math.pi / 4 * pipe["outer_diameter_m"] ** 2
-        area_i = math.pi / 4 * pipe["inner_diameter_m"] ** 2
-        mass = pipe["material_density_kg_m3"] * (area_o - area_i)
-        total += ((mass - rho_w * area_o + line["contents_density_kg_m3"] * area_i)
-                  * STANDARD_GRAVITY * line["length_m"])
+        od = validate.positive("outer_diameter_m", pipe["outer_diameter_m"])
+        id_ = validate.positive("inner_diameter_m", pipe["inner_diameter_m"])
+        if id_ >= od:
+            raise ValueError("tower line inner diameter must be below outer")
+        rho_s = validate.positive("material_density_kg_m3", pipe["material_density_kg_m3"])
+        rho_c = validate.non_negative("contents_density_kg_m3", line["contents_density_kg_m3"])
+        length = validate.positive("length_m", line["length_m"])
+        area_o = math.pi / 4 * od ** 2
+        area_i = math.pi / 4 * id_ ** 2
+        mass = rho_s * (area_o - area_i)
+        total += (mass - rho_w * area_o + rho_c * area_i) * STANDARD_GRAVITY * length
     return total
 
 
@@ -605,6 +637,10 @@ def load_jumper_rows(directory: str | Path = DATABASE_DIR, *,
                      allow_synthetic: bool = False) -> list[dict[str, Any]]:
     """Return validated rows, each with its resolved ``citation``.
 
+    Row ids must be unique, and so must each (source folder, line name) pair,
+    with the line name compared ignoring case because OrcaFlex object names
+    are case-insensitive.
+
     Raises:
         CatalogueValidationError: files, schema, references or citations fail.
     """
@@ -632,12 +668,19 @@ def load_jumper_rows(directory: str | Path = DATABASE_DIR, *,
         raise CatalogueValidationError("cannot read catalogue files or schema") from None
     citations = sources["citations"]
     seen: set[str] = set()
+    source_lines: set[tuple[str, str]] = set()
     used: set[str] = set()
     result = []
     for row in data["records"]:
         if row["id"] in seen:
             raise CatalogueValidationError("duplicate row id")
         seen.add(row["id"])
+        # Several physical jumpers share the same production line type.
+        # OrcaFlex object names are case-insensitive, so the key is casefolded.
+        source_line = (row["source_dir"], row["line_name"].casefold())
+        if source_line in source_lines:
+            raise CatalogueValidationError(f"duplicate source line {row['line_name']!r}")
+        source_lines.add(source_line)
         if row["citation_id"] not in citations:
             raise CatalogueValidationError("unresolved row citation")
         used.add(row["citation_id"])
@@ -716,6 +759,16 @@ def _point(name: str, values: Any) -> list[float]:
     return [float(v) for v in point]
 
 
+def _checked_length_m(geometry: dict[str, Any]) -> float:
+    """Validate end angles and return the total unstretched section length."""
+    for end in (geometry["end_a"], geometry["end_b"]):
+        validate.in_range("azimuth_deg", end["azimuth_deg"], 0, 360)
+        validate.in_range("declination_deg", end["declination_deg"], 0, 180)
+    length = sum(validate.positive("section length_m", s["length_m"])
+                 for s in geometry["sections"])
+    return validate.positive("total_length_m", length)
+
+
 def end_positions_m(row: dict[str, Any]) -> tuple[list[float], list[float]]:
     """Global End A and End B positions, m.
 
@@ -791,6 +844,7 @@ def expand_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]]
     names; a parametric train has a real, finite height and period > 0 and a
     real, finite direction (deg). Each row's section lengths are real,
     finite and > 0, and its end positions are as in ``end_positions_m``.
+    End azimuths lie in [0, 360] and declinations in [0, 180] degrees.
     Booleans, NumPy booleans, NaN, None, text, complex, time values
     (np.timedelta64, datetime) and masked entries are refused
     (``digitalmodel.common.validate``). Case ids are unique: a repeat is
@@ -814,13 +868,14 @@ def expand_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]]
     cases = []
     for row in rows:
         env = row["source_environment"]
-        length = sum(validate.positive("section length_m", s["length_m"])
-                     for s in row["sections"])
+        # Validate before shifting. Adding even a zero offset turns True into 1.0.
+        host = _point("host_position_m", row["end_a"]["host_position_m"])
+        length = _checked_length_m(row)
         for sea_state in sea_states:
             trains, wave_source = _trains(sea_state, row)
             for offset in offsets:
                 end_a = json.loads(json.dumps(row["end_a"]))
-                end_a["host_position_m"][0] += offset
+                end_a["host_position_m"][0] = host[0] + offset
                 shifted = {**row, "end_a": end_a}
                 chord = validate.positive("chord_length_m", math.dist(*end_positions_m(shifted)))
                 criteria = {name: {
@@ -840,7 +895,7 @@ def expand_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]]
                                  "sections": [dict(s) for s in row["sections"]],
                                  "total_length_m": length,
                                  "chord_length_m": chord,
-                                 "slack_ratio": length / chord,
+                                 "slack_ratio": validate.positive("slack_ratio", length / chord),
                                  "layout_basis": "initial positions, not static equilibrium"},
                     "materials": {"line_types": json.loads(json.dumps(row["line_types"])),
                                   "contents": dict(row["contents"])},
@@ -984,6 +1039,7 @@ def to_modular_spec(case: dict[str, Any], *,
             entry["allowable_tension"] = props["allowable_tension_n"] / 1000.0
         line_types.append(entry)
     end_a, end_b = geometry["end_a"], geometry["end_b"]
+    _checked_length_m(geometry)
     _, b_global = end_positions_m(geometry)
     stiffness = {"pinned": 0.0, "fixed": math.inf}
     jumper_end_b: dict[str, Any] = {"type": "fixed", "position": b_global}
@@ -1131,17 +1187,24 @@ def to_modular_spec_shared_can(cases: list[dict[str, Any]], *,
     named by the row's source line name. Only supplied jumpers contribute
     loads. The original A03 catalogue covers three of eight jumpers (Product
     N Out, Gas and Water). The other five loads are absent from that case.
+    Product N In and Product S In are now catalogued, so five of eight can be
+    supplied; Control N, Control S and Product S Out remain absent.
     The lumped-can equivalence and its stated zeros are unchanged.
 
     The cases must share the host (name, position after offset, heading), the
     environment and seabed, the load case and the End B can. Jumper line
-    names must be unique, and a line type name must carry one property set.
+    names must be non-empty text and unique ignoring case (OrcaFlex names are
+    case-insensitive), and a line type name must carry one property set.
     """
     if not cases:
         raise ValueError("cases must not be empty")
+    # OrcaFlex object names are case-insensitive.
     names = [case["sources"]["line_name"] for case in cases]
-    for name in names:
-        if names.count(name) > 1:
+    if any(not isinstance(name, str) or not name for name in names):
+        raise TypeError("jumper line names must be non-empty text")
+    folded = [name.casefold() for name in names]
+    for name, key in zip(names, folded):
+        if folded.count(key) > 1:
             raise ValueError(f"duplicate jumper {name!r}: each jumper is written once")
     first = cases[0]
     host_keys = ("host_name", "host_position_m", "host_heading_deg")

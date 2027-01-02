@@ -491,7 +491,7 @@ def _pisa_spring_case(component: str, model: str, args: dict[str, Any],
     ``model`` ``cowden_clay`` or ``dunkirk_sand``; exactly the keys that pair needs, each a
     finite real number (``validate.finite``: bool, NumPy bool, NaN, inf, None, complex,
     text and time values are refused). The digitalmodel spring then checks the calibration
-    domain (positive Su, G0, sig, D, L and |p|; 0 <= X <= L for sand; Dr in [0, 100] %;
+    domain (positive Su, G0, sig, D and L, finite p including zero; 0 <= X <= L for sand; Dr in [0, 100] %;
     a positive conic). openpile instead replaces a conic below its secant by a line.
     """
     key = (component, model)
@@ -520,9 +520,12 @@ def openpile_pisa_spring(component: str, model: str, **args: float) -> tuple[lis
     Arguments use openpile's names and units: X, D and L in m, Su, sig and G0 in kPa,
     p in kN/m (lateral load at X; sign ignored) and Dr in percent. Returns (deformation
     in m or rad, resistance in kN*m/m, kN or kN*m), ``PISA_POINTS`` finite pairs from
-    the origin, else ``RuntimeError``. The domain is checked by digitalmodel first.
+    the origin, else ``RuntimeError``. This comparison requires a positive
+    resistance scale. The dimensional spring itself permits zero lateral load.
     """
-    args, _ = _pisa_spring_case(component, model, args)
+    args, spring = _pisa_spring_case(component, model, args)
+    if spring.resistances[-1] == 0:
+        raise ValueError("relative comparison is undefined for zero ultimate resistance")
     request = {"component": component, "model": model, "output_length": PISA_POINTS, **args}
     if component != "distributed_moment":
         request["X"] = args["L"]
@@ -617,6 +620,84 @@ def _sand_model_args(case: MonopileScourCase, wall_m: float, coarseness: float,
         "phi_deg": phi, "k_kn_m3": _positive("subgrade_modulus_kn_m3", case.subgrade_modulus_kn_m3),
         "coarseness": _positive("coarseness", coarseness), "element_type": element_type,
     }
+
+
+# Burd et al. (2020), Geotechnique 70(11) 1048-1066, eq. (7) and Table 3: Dunkirk sand G0.
+DUNKIRK_G0_B, DUNKIRK_G0_PREF_KPA = 875.0, 101.3
+# Burd et al. (2020) calibrate the GDSM for 45 % <= DR <= 90 %, 5 m <= D <= 10 m and 2 <= L/D <= 6.
+DUNKIRK_DR_RANGE = (0.45, 0.90)
+
+
+def dunkirk_g0_kpa(depth_m: float, *, effective_unit_weight_kn_m3: float, k0: float, void_ratio: float) -> float:
+    """Small-strain shear modulus (kPa) of Dunkirk sand, Burd et al. (2020) eq. (7).
+
+    G0 = B p'ref / (0.3 + 0.7 e0^2) sqrt(p'/p'ref), p' = gamma' z (1 + 2 K0) / 3.
+    Domain: depth and K0 finite and >= 0; gamma' and e0 finite and > 0.
+    """
+    z = validate.non_negative("depth_m", depth_m)
+    gamma = validate.positive("effective_unit_weight_kn_m3", effective_unit_weight_kn_m3)
+    k = validate.non_negative("k0", k0)
+    e0 = validate.positive("void_ratio", void_ratio)
+    p_mean = gamma * z * (1 + 2 * k) / 3
+    return DUNKIRK_G0_B * DUNKIRK_G0_PREF_KPA / (0.3 + 0.7 * e0**2) * math.sqrt(p_mean / DUNKIRK_G0_PREF_KPA)
+
+
+def openpile_dunkirk_scour_head(case: MonopileScourCase, head_displacement_m: float, *, wall_m: float,
+                                relative_density: float, void_ratio: float, layers: int = 20,
+                                coarseness: float = 0.25) -> dict[str, float]:
+    """PISA Dunkirk sand (openpile 1.0.3, all four spring components) under a head displacement.
+
+    The soil starts ``case.scour_depth_m`` below the original seabed (general
+    scour; a local hole, ``scour_top_width_m`` set, is refused) and runs to the
+    toe in ``layers`` equal layers, each with the eq. (7) G0 at its midpoint
+    depth below the soil top. Euler-Bernoulli tube of ``wall_m`` with the case
+    EI, total weight gamma' + 10 kN/m3, water above the head.
+
+    Domain: head displacement, wall, void ratio and coarseness finite and > 0;
+    ``relative_density`` a fraction in ``DUNKIRK_DR_RANGE`` (edges within
+    rel 1e-9 count as on them); ``layers`` a whole number >= 1. Returns
+    ``head_force_kn``, ``min_shear_kn``, ``soil_top_rotation_rad`` and
+    ``embedded_l_over_d``. PISA was calibrated for embedded L/D 2 to 6 and D 5 to 10 m;
+    outside it a result may still be returned (``SHEN_D3`` without scour, L/D 8,
+    converges at DR 45 %). A failed solve or non-finite worker result (the same
+    case at DR 75 and 90 %) raises ``RuntimeError``.
+    """
+    travel = validate.positive("head_displacement_m", head_displacement_m)
+    wall = validate.positive("wall_m", wall_m)
+    e0 = validate.positive("void_ratio", void_ratio)
+    dr = validate.real("relative_density", relative_density)
+    for edge in DUNKIRK_DR_RANGE:
+        if math.isclose(dr, edge, rel_tol=1e-9):
+            dr = edge
+    dr = validate.in_range("relative_density", dr, *DUNKIRK_DR_RANGE)
+    n = validate.positive("layers", layers)
+    if not n.is_integer():
+        raise ValueError("layers must be a whole number")
+    n = int(n)
+    if case.scour_top_width_m is not None:
+        raise ValueError("openpile_dunkirk_scour_head models general scour only; scour_top_width_m must be None")
+    d = validate.positive("diameter_m", case.diameter_m)
+    if d <= 2 * wall:
+        raise ValueError("diameter_m must exceed twice wall_m")
+    top = validate.non_negative("head_above_mudline_m", case.head_above_mudline_m)
+    scour = validate.non_negative("scour_depth_m", case.scour_depth_m)
+    gamma = validate.positive("effective_unit_weight_kn_m3", case.effective_unit_weight_kn_m3)
+    bottom = -validate.positive("embedded_length_m", case.embedded_length_m)
+    embedded = validate.positive("embedded length below the scour base", -bottom - scour)
+    soil = [{"top_m": -scour - embedded * i / n, "bottom_m": -scour - embedded * (i + 1) / n,
+             "g0_kpa": dunkirk_g0_kpa(embedded * (i + 0.5) / n, effective_unit_weight_kn_m3=gamma,
+                                      k0=case.k0, void_ratio=e0)} for i in range(n)]
+    out = run_gpl_worker("openpile_dunkirk_scour_head", {
+        "diameter_m": d, "wall_m": wall, "top_m": top, "bottom_m": bottom, "soil_top_m": -scour,
+        "ei_kn_m2": validate.positive("ei_kn_m2", case.ei_kn_m2), "total_unit_weight_kn_m3": gamma + 10.0,
+        "dr_percent": 100.0 * dr, "layers": soil, "head_displacement_m": travel,
+        "coarseness": validate.positive("coarseness", coarseness)})
+    keys = ("head_force_kn", "min_shear_kn", "soil_top_rotation_rad")
+    try:
+        result = {k: validate.finite(k, out[k]) for k in keys}
+    except (KeyError, TypeError, ValueError) as exc:
+        raise RuntimeError(f"PISA response not established: {exc}") from None
+    return result | {"embedded_l_over_d": embedded / d}
 
 
 def matlock_curve_difference(

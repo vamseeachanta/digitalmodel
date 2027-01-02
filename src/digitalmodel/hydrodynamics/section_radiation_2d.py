@@ -29,6 +29,9 @@ Outputs per unit length: added mass ``A_ij`` and damping ``B_ij`` for sway (2),
 heave (3) and roll (4) about a stated axis, the far-field wave amplitudes, and
 the potential-flow slip velocity along the contour. The far-field amplitudes
 give an independent energy check, ``B_jj = rho omega (|C+|**2 + |C-|**2) / 2``.
+At least four panels are required. A three-panel box can have zero normal
+roll velocity at every midpoint. Refine the mesh if ``roll_energy_mismatch``
+flags a difference over 1% relative to the roll energy estimate.
 
 Limits. Constant panels; no end effects (strip theory); deep water; zero
 speed. Irregular frequencies of the interior problem are not removed: the
@@ -45,6 +48,9 @@ from typing import Sequence
 
 import numpy as np
 from scipy.special import exp1
+from shapely.geometry import LineString
+
+from digitalmodel.common import validate
 
 __all__ = [
     "SectionRadiation",
@@ -158,6 +164,10 @@ def _check_contour(points: np.ndarray) -> None:
         )
     if np.any(np.hypot(*np.diff(points, axis=0).T) <= 0.0):
         raise SectionRadiationError("contour has a zero-length panel")
+    if not LineString(points).is_simple:
+        raise SectionRadiationError("contour panels intersect")
+    if len(points) == 4:
+        raise SectionRadiationError("three panels cannot resolve the roll mode")
 
 
 def _log_panel(fx, fy, p1, p2):
@@ -227,8 +237,12 @@ def solve_section_radiation(
     """
     pts = np.asarray(contour, dtype=float)
     _check_contour(pts)
-    if not (math.isfinite(omega) and omega > 0.0):
-        raise SectionRadiationError(f"omega must be finite and positive, got {omega!r}")
+    try:
+        omega = validate.positive("omega", omega)
+        rho = validate.positive("rho", rho)
+        gravity = validate.positive("gravity", gravity)
+    except (TypeError, ValueError) as exc:
+        raise SectionRadiationError(str(exc)) from exc
     k = omega**2 / gravity
     p1, p2 = pts[:-1], pts[1:]
     mids = 0.5 * (p1 + p2)
@@ -282,6 +296,10 @@ def solve_section_radiation(
         far[:, 1] += em @ sigma
 
     flags = []
+    # Suppress relative noise for circular sections rotating about their centre.
+    roll_energy = rho * omega * 0.5 * np.sum(np.abs(far[2]) ** 2)
+    if abs(damp[2, 2] - roll_energy) > 0.01 * roll_energy + 1e-12:
+        flags.append("roll_energy_mismatch")
     beam = pts[:, 0].max() - pts[:, 0].min()
     draft = -pts[:, 1].min()
     if k > 0.8 * first_irregular_wavenumber(beam, draft):

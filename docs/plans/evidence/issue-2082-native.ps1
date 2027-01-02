@@ -1,6 +1,5 @@
 # Explicitly invoked Windows acceptance only. Raw logs/artifacts are private.
-# No installations, task changes, queue actions or native invocation by tests.
-# Requires Windows PowerShell 5.1+ and the existing licensed Python environment.
+# PowerShell 5.1+ and licensed Python. No installs, task or queue changes, or native calls in tests.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)][string]$Python,
@@ -18,6 +17,7 @@ $Python = (Resolve-Path -LiteralPath $Python).ProviderPath
 $RepoRoot = (Resolve-Path -LiteralPath $RepoRoot).ProviderPath
 $Cli = 'scripts/solver_smoke_test.py'
 if ($Mode -eq 'Model') {
+    if (!$PSBoundParameters.ContainsKey('TimeoutSeconds')) { throw 'Model mode requires an explicit TimeoutSeconds.' }
     if (!$Manifest) { throw 'Model mode requires Manifest.' }
     $Manifest = (Resolve-Path -LiteralPath $Manifest).ProviderPath
     if (!(Test-Path -LiteralPath $Manifest -PathType Leaf)) { throw 'Manifest must be a file.' }

@@ -108,3 +108,47 @@ def test_incomplete_pressure_plot_is_refused(cases, tmp_path):
     # Four geometries x three methods x seven lengths require 84 points.
     with pytest.raises(ValueError, match='cases'):
         plot_preliminary_pressure_study({'cases': cases}, tmp_path / 'plot.png')
+
+
+@pytest.fixture(scope='module')
+def pressure_cases():
+    from digitalmodel.asset_integrity.uniform_loss_diagnostic import run_preliminary_pressure_study
+
+    return run_preliminary_pressure_study()['cases']
+
+
+@pytest.mark.parametrize('field,value', [
+    ('threshold', 0), ('threshold', None), ('threshold', math.nan),
+    ('threshold', True), ('threshold', 0.400), ('bound', -0.100),
+    ('pressure', 1000), ('pressure', math.nan), ('pressure', None),
+])
+def test_plot_rejects_invalid_pressure_points(pressure_cases, field, value, tmp_path, monkeypatch):
+    from digitalmodel.asset_integrity.uniform_loss_diagnostic import plot_preliminary_pressure_study
+
+    # OD 12.75 in, t=0.375 in: study floor = 0.2*t = 0.075 in.
+    # Demand = 0.70 * 2 * 52000 * 0.72 * 0.375 / 12.75 = 1541.647 psi.
+    rows = list(pressure_cases)
+    if field == 'threshold':
+        rows[4] = dict(rows[4], preliminary_remaining_wall_in=value)
+    elif field == 'bound':
+        rows[0] = dict(rows[0], passing_bracket={'remaining_wall_in': value})
+    else:
+        rows[14] = dict(rows[14], inputs=dict(rows[14]['inputs'], pressure_psi=value))
+    monkeypatch.setattr('matplotlib.figure.Figure.savefig', lambda *a, **kw: None)
+    with pytest.raises(ValueError, match='pressure|wall'):
+        plot_preliminary_pressure_study({'cases': rows}, tmp_path / 'invalid.png')
+
+
+def test_plot_connects_neighboring_lengths(pressure_cases, tmp_path, monkeypatch):
+    from digitalmodel.asset_integrity.uniform_loss_diagnostic import plot_preliminary_pressure_study
+
+    rows = list(pressure_cases)
+    rows[4], rows[5] = rows[5], rows[4]
+    plotted = []
+    monkeypatch.setattr('matplotlib.figure.Figure.savefig',
+                        lambda fig, *a, **kw: plotted.extend(fig.axes[0].lines[0].get_data()))
+    plot_preliminary_pressure_study({'cases': rows}, tmp_path / 'study.png')
+    lengths, walls = plotted
+    assert list(lengths) == [0.5, 1, 2, 4, 8, 16, 32]
+    # Long-flaw branch, 16 and 32 in: 0.70 * 0.375 / 1.1 in, bracketed to 1e-6.
+    assert walls[-2:] == pytest.approx([0.70 * 0.375 / 1.1] * 2, abs=1e-6)

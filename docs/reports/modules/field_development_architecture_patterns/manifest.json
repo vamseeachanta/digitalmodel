@@ -1,0 +1,21 @@
+{
+  "artifacts": {
+    "README.md": "1629443f45add00da85d617db59865d96058f989d34facf3bc25098b68868903",
+    "changes.json": "f6dedcc0c0775d6d65dd0137ee126c1b43b1bd6cedd156a1745a818988dded7b",
+    "index.html": "675b9868e2fce8d2c2261a9e7b22f329cde4e5349cd4cdacb8ec8957b6da15c0",
+    "results.json": "5a58fbfba3f977053eabe80f86e5b1bcdfb2344065952362ac7c93d4a7376316"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_field_development_architecture_patterns_module_report.py": "2b2be8b942e8b4f628a42917aa4362aff66329d2bf421584fe3ecd4ef8a25352",
+    "src/digitalmodel/field_development/architecture_patterns.py": "be770c17177ce4b905dfd230a631912355065625e56088d0d789fe3810751356",
+    "src/digitalmodel/field_development/benchmarks.py": "c4ed7bb4315ef20486d634b7a6c78d8e6155820d591bafa3e785f78f60482ba6",
+    "tests/field_development/test_architecture_patterns_concept_labels_7104.py": "ea7b7e18809f822ae4e34995957cc15ea0d256896aa71298ba73cc6afb417770",
+    "tests/field_development/test_architecture_regions.py": "f4bf03400f335ba6cd43ffd63f7e2bfa57005adc1abf6e003c68438868a99b26",
+    "tests/field_development/test_empty_metric_stats_7104.py": "ab6bd7378d723fb59053ab419ac1cfc7eb091fd9c0ea966fb98599f951823b96",
+    "tests/reporting/test_field_development_architecture_patterns_module_report.py": "70b49ddc1a2cc3a89fdf53e3419f79cb6a8b0b13ef11293c7464015c1890d729"
+  }
+}

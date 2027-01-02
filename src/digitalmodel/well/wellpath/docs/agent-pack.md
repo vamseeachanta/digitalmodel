@@ -19,7 +19,7 @@
 
 The existing `well` domain has registry maturity `stable`; this is routing metadata, not an independent accuracy qualification of this subpackage. [docs/registry/module-routing.yaml:L646-L661]
 
-Scope is the router and its private helpers; the engine dispatches basename `wellpath` to this router, while the legacy graphical survey implementation is separate. [src/digitalmodel/engine.py:L801-L804] [src/digitalmodel/infrastructure/base_solvers/well/wellpath3D.py:L783-L803]
+Scope is the router and its private helpers; the engine dispatches basename `wellpath` to this router, while the legacy graphical survey implementation is separate. [src/digitalmodel/engine.py:L801-L804] [src/digitalmodel/infrastructure/base_solvers/well/wellpath3D.py:L783-L803] The legacy graphical implementation and its compatibility shim were removed from main on 2026-12-28 (#9330: outside author, no licence found); the two related-implementation rows that cite them describe the code pin only.
 
 Positions start at the first supplied station with TVD, north and east equal to zero; positive TVD follows `cos(inclination)`, north follows `sin(inclination)*cos(azimuth)`, and east follows `sin(inclination)*sin(azimuth)`. [src/digitalmodel/well/wellpath/workflow.py:L40-L85]
 
@@ -159,7 +159,7 @@ rg -n 'except|continue|return None|return \[\]|return \{\}|0\.0|1970|0\.05|5 ?%|
 | S24 | Summary assignment replaces input settings, including stations and output directory. [src/digitalmodel/well/wellpath/workflow.py:L24-L32] | C03/C06; issue pending (2) |
 | S25 | CSV `open("w")` overwrites an existing destination without a retention check. [src/digitalmodel/well/wellpath/workflow.py:L181-L188] | C03; issue pending (2) |
 | S26 | The router accepts a one-station list and reports zero displacement and DLS. [src/digitalmodel/well/wellpath/workflow.py:L40-L52] [src/digitalmodel/well/wellpath/workflow.py:L120-L129] | C02; no interval accuracy can be checked, issue pending (1) |
-| S27 | Exactly antiparallel tangents reach the tangent ratio without a unique-arc guard; the consumer separately rejects this geometry. [src/digitalmodel/well/wellpath/workflow.py:L101-L117] [src/digitalmodel/well/completion/pump_down/force_balance.py:L168-L169] | C02; issue pending (1) |
+| S27 | At the pin, antiparallel tangents reach the tangent ratio. Pump-down rejects computed turns ≥ π − 10⁻⁸ rad, but cosine rounding can put an exact reversal 1.49 × 10⁻⁸ rad below π. Since #9336 the dogleg calculation uses tangent sums and differences near π, so pump-down rejects the 80°/0° to 100°/180° reversal. [src/digitalmodel/well/wellpath/workflow.py:L101-L117] [src/digitalmodel/well/completion/pump_down/force_balance.py:L168-L169] | C02; issue pending (1) |
 | S28 | Positive finite MD spacing can be too small for finite DLS: angle times normalization divided by spacing overflows, with no output finite check before CSV serialization. [src/digitalmodel/well/wellpath/workflow.py:L54-L95] [src/digitalmodel/well/wellpath/workflow.py:L181-L188] | C02; issue pending (1) |
 
 No swallowing `continue`, error-path `return None`, empty-result return, epoch default, percentage fallback or cache write is present in the two-file package; empty local lists are populated or rejected before use. [src/digitalmodel/well/wellpath/__init__.py:L1-L2] [src/digitalmodel/well/wellpath/workflow.py:L1-L214]

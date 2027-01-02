@@ -5,6 +5,8 @@ The cubic coefficients and layer values are synthetic; they are not a fit of a
 published figure, a soil table or a site.
 """
 
+import math
+
 import pytest
 
 from digitalmodel.geotechnical.lateral_soil_response import (
@@ -106,3 +108,13 @@ def test_fit_construction_refusals(kwargs):
             "minimum_angle_deg": 20, "maximum_angle_deg": 40}
     with pytest.raises(ValueError):
         SandCoefficientFit(**dict(base, **kwargs))
+
+
+@pytest.mark.parametrize("depth, end, extrapolate", [(15, 0, False), (30, 500, True)])
+def test_layer_zero_at_endpoint_and_extrapolated_crossing(depth, end, extrapolate):
+    layer = dict(LAYER, end_depth_m=15, end_value_si=end, allow_extrapolation=extrapolate)
+    assert linear_property_at_depth(depth, **layer) == 0
+    layer["allow_extrapolation"] = True
+    assert linear_property_at_depth(math.nextafter(depth, 0), **layer) > 0
+    with pytest.raises(ValueError, match="negative"):
+        linear_property_at_depth(math.nextafter(depth, math.inf), **layer)

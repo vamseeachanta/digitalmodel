@@ -310,3 +310,23 @@ def test_wall_screen_refuses_missing_scalars(field):
 def test_general_loss_requires_a_sweep_for_supplied_values(field):
     with pytest.raises(ValueError, match=field):
         general_metal_loss_curves(20, .5, "X52", .2, **{field: False})
+
+
+@pytest.mark.parametrize("wall, fraction, demand", [(.375, .333, 1300), (.5, .4, 1700.006)])
+def test_returned_pipe_boundary_meets_reported_demand(wall, fraction, demand):
+    curve = pipe_acceptance_curve(20, wall, "X52", "dnv", depth_fracs=[fraction],
+                                  maop_psi=demand)
+    length, = curve["max_acceptable_length_in"]
+    depth, = curve["depth_in"]
+    # Independent Part B check at the coordinates returned to the caller.
+    q = math.sqrt(1 + .31 * length**2 / (20 * wall))
+    intact = 2 * wall * 66700 / (20 - wall)
+    pressure = .648 * intact * (1 - depth / wall) / (1 - depth / wall / q)
+    assert pressure >= curve["maop_psi"] - 1e-9
+    assert pressure == pytest.approx(demand, abs=1e-9)
+
+
+def test_rerated_pressure_does_not_round_up():
+    curve = general_metal_loss_curves(24, .5, "X52", .2, fca_values_in=[.021, .4987])
+    # Barlow pressure per inch = 2 * 52000 * .72 / 24 = 3120 psi/in.
+    assert curve["mawp_psi"] == pytest.approx([1494.48, 4.056])

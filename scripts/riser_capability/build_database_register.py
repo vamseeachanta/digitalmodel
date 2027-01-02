@@ -64,6 +64,7 @@ INPUTS = (
     ("Pipeline on-bottom stability", "data/seabed_roughness/data.json", "records", "seabed roughness records"),
     ("Pipeline on-bottom stability", "data/f109_peak_load_coefficients/data.json", "records", "peak load coefficient rows"),
     ("Pipeline on-bottom stability", "data/f109_soil_friction/data.json", "records", "soil friction rows"),
+    ("Pipeline on-bottom stability", "data/pipeline_weight_coats/data.json", "records", "assumed weight coats"),
     ("Soil", "data/mudmat_soil/data.json", "soils", "soil profiles"),
     ("Flexible riser configurations", "data/flexible_riser_configurations/data.json", "records",
      "configuration records"),
@@ -90,6 +91,7 @@ INPUTS = (
      "structure records"),
     ("Umbilicals and dynamic power cables", "data/umbilicals/data.json", "line_types", "umbilical line types"),
     ("Umbilicals and dynamic power cables", "data/umbilicals/data.json", "configurations", "umbilical configurations"),
+    ("Umbilicals and dynamic power cables", "data/dynamic_cables/data.json", "records", "dynamic array cables"),
     ("Metocean", "data/vessels/raw/support__metocean.json", "records", "metocean records"),
     *(("Vessels", f"data/vessels/raw/{name}.json", "records", "vessel records") for name in (
         "floating__particulars", "floating__rao", "install__crane_deck", "install__particulars",
@@ -237,9 +239,11 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
         if not isinstance(data, dict) or "records" not in data:
             raise ValueError(f"{relative}: has no records array")
         records = array(data["records"], selector)
-        count = inventory.record_count(path)
         schema = read_json(root, str(Path(relative).with_name("schema.json")))
         sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
+        # An empty file loads as None; a list or scalar root has no citations key.
+        if not isinstance(sources, dict):
+            raise ValueError(f"{relative}: sources.yml must be a mapping")
         fields = record_fields(schema)
         if "citation_id" in fields and "citations" in sources:
             citations = sources["citations"]
@@ -255,25 +259,46 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
                 if row["citation_id"] not in keys:
                     raise ValueError(f"{relative}: {name} citation_id {row['citation_id']!r} is not in sources.yml")
             provenance = "citation_id per row resolved in sources.yml"
-        elif "citation_ids" in fields and "citations" in sources:
-            citations = sources["citations"]
-            keys = set(citations) if isinstance(citations, dict) else {c.get("id") for c in citations if isinstance(c, dict)}
+        elif "citation_ids" in fields:
+            citations = sources.get("citations")
+            if isinstance(citations, dict):
+                keys = {key for key, source in citations.items() if isinstance(source, dict)}
+            elif isinstance(citations, list):
+                keys = {c["id"] for c in citations if isinstance(c, dict) and isinstance(c.get("id"), str)}
+            else:
+                raise ValueError(f"{relative}: citation_ids need a citations mapping or list in sources.yml")
+            # Accepted domain: every row is a mapping whose citation_ids is a non-empty list of unique,
+            # non-blank str keys of sources.yml (exact match). A null, missing, NaN, boolean, numeric, str or
+            # mapping citation_ids, an entry that is not a str or is blank, or a non-mapping row, is refused.
             for index, row in enumerate(records):
+                if not isinstance(row, dict):
+                    raise ValueError(f"{relative}: record {index} must be a mapping with citation_ids")
                 name = row.get("id", f"record {index}")
-                if not row.get("citation_ids"):
+                ids = row.get("citation_ids")
+                if not ids:
                     raise ValueError(f"{relative}: {name} has no citation_ids")
-                unresolved = sorted(set(row["citation_ids"]) - keys)
+                if (not isinstance(ids, list) or not all(isinstance(key, str) and key.strip() for key in ids)
+                        or len(set(ids)) != len(ids)):
+                    raise ValueError(f"{relative}: {name} citation_ids must be a list of unique non-blank strings")
+                unresolved = sorted(set(ids) - keys)
                 if unresolved:
                     raise ValueError(f"{relative}: {name} citation_ids {unresolved} are not in sources.yml")
             provenance = "citation_ids per row resolved in sources.yml"
+        # Preserve the row-specific citation errors before checking catalogue shape.
+        count = inventory.record_count(path)
     elif selector == "rules":
         data = read_json(root, relative)
         records = [row for key in LOAD_CASE_RULES for row in array(data[key], key)]
         count = len(records)
         sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
+        if not isinstance(sources, dict) or not isinstance(sources.get("citations"), dict):
+            raise ValueError(f"{relative}: sources.yml citations must be a mapping")
+        schema = read_json(root, str(Path(relative).with_name("schema.json")))
+        citation = Draft202012Validator({"$defs": schema["$defs"], "$ref": "#/$defs/citation"})
         for row in records:
-            if row["citation_id"] not in sources["citations"]:
-                raise ValueError(f"{relative}: {row['id']} citation_id {row['citation_id']!r} is not in sources.yml")
+            key = row.get("citation_id")
+            if not isinstance(key, str) or not citation.is_valid(sources["citations"].get(key)):
+                raise ValueError(f"{relative}: {row['id']} citation_id {key!r} has no valid citation in sources.yml")
         provenance = "citation_id per row resolved in sources.yml"
     elif selector == "regions":
         records = array(read_json(root, relative)[selector], selector)
@@ -657,7 +682,9 @@ def render(register: dict) -> dict[str, bytes]:
              "| 42 | 2026-12-26 | Count the published top-tensioned riser design bases (#7292); resolve each record citation_id in sources.yml. |",
              "| 43 | 2026-12-26 | Count the DNV-RP-F105 (2006) Sec. 7 pipe-soil stiffness classes (#7315) under Soil. |",
              "| 44 | 2026-12-26 | Check each cited anchor method locator against sources.yml (#7320). |",
-             "| 45 | 2026-12-26 | Include the assumed SLOR and buoyancy-supported riser examples (#7295). |", "",
+             "| 45 | 2026-12-26 | Include the assumed SLOR and buoyancy-supported riser examples (#7295). |",
+             "| 46 | 2026-12-26 | Count the three Task 49 dynamic array cable designs (#7296). |",
+             "| 47 | 2026-12-26 | Recount the five flexible jumpers after adding A03 Product N In and Product S In (#7302). |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]
@@ -693,8 +720,11 @@ def render(register: dict) -> dict[str, bytes]:
 def main(argv: list[str], root: Path = ROOT) -> int:
     outputs = render(build_register(root))  # Validate every input before replacing outputs.
     for name in outputs:
-        if not (root / name).resolve().is_relative_to(root.resolve()):
+        path = root / name
+        if not path.resolve().is_relative_to(root.resolve()):
             raise ValueError(f"{name}: path resolves outside the repository")
+        if path.is_symlink() or (path.exists() and path.stat().st_nlink > 1):
+            raise ValueError(f"{name}: refusing linked register output")
     if "--check" in argv:
         stale = [name for name, content in outputs.items() if not (root / name).is_file() or (root / name).read_bytes() != content]
         for name in stale:

@@ -1,0 +1,1 @@
+- Free-span long-term VIV damage can sum FE modes: `FreespanVIVFatigue.assess_long_term(..., modes=...)` runs `assess_modes` at each current and sea state, pinned to a DNV-RP-C203 curve F hand calculation (part of #3839).

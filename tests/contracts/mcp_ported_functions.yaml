@@ -225,7 +225,7 @@ functions:
     parameters: [length_m, outer_diameter_m, wall_thickness_m, inner_strings, steel_density_kg_m3, youngs_modulus_pa, contents_density_kg_m3, seawater_density_kg_m3, top_offset_m, current_load_n_per_m, minimum_tension_factor, stroke_capacity_m, top_tension_n, tension_factor, n_nodes, base_rotational_stiffness_nm_per_rad]
     output: base_tension_n
     expected: 685742.3103529518
-    source: hand, Archimedes on annular steel, oil contents and displaced water gives w = 1142.904 N/m for the 0.27305 m x 0.020244 m casing with 0.1143 m x 0.00688 m tubing; base tension = (TF - 1) w L = 0.4 x 1142.904 x 1500 = 685742.310 N (tests/subsea/riser/test_ttr_screening.py CASE and test_tension_factor_and_effective_tension_chain; aceengineer-website#536)
+    source: hand, Archimedes on annular steel, oil contents and displaced water gives w = 1142.903850588253 N/m for the 0.27305 m x 0.020244 m casing with 0.1143 m x 0.00688 m tubing; base tension = (TF - 1) w L = 0.4 x 1142.903850588253 x 1500 = 685742.310 N (tests/subsea/riser/test_ttr_screening.py CASE and test_tension_factor_and_effective_tension_chain; aceengineer-website#536)
 
   - path: digitalmodel.drilling_riser.riser_response.solve_static_response
     tool: ttr_static_screen
@@ -273,7 +273,7 @@ functions:
     parameters: [composition, plate_thickness_mm, heat_input_kj_per_mm, diffusible_hydrogen_ml_per_100g, method]
     output: min_preheat_c
     expected: 78.56905755701177
-    source: hand, CET = 0.15 + 1.42/10 + 0.15/20 + 0.10/40 = 0.302; Tp = 697 CET + 160 tanh(30/35) + 62 x 5^0.35 + (53 CET - 32) x 1.5 - 328 = 78.569 degC (EN 1011-2 method B, CET; aceengineer-website#546 golden case, tests/materials/test_weld_preheat.py::test_preheat_hand_value)
+    source: hand, CET = 0.15 + 1.42/10 + 0.15/20 + 0.10/40 = 0.302; Tp = 697 CET + 160 tanh(30/35) + 62 x 5^0.35 + (53 CET - 32) x 1.5 - 328 = 78.569 degC (EN 1011-2 method B, CET, assumed from secondary sources; aceengineer-website#546 golden case, tests/materials/test_weld_preheat.py::test_preheat_hand_value)
   - path: digitalmodel.naval_architecture.holtrop_mennen.hull_resistance_holtrop
     tool: hull_resistance_holtrop
     tool_file: mcp-server/tools/hull-resistance-holtrop.js
@@ -328,7 +328,7 @@ functions:
     parameters: [it_load_kw, supply_c, return_c, chiller_capacity_kw, redundancy, pump_capacity_m3_s, velocity_limit_m_s, candidate_bores_m, main, fixed_head_m, pump_efficiency, non_it_load_kw, branch, delta_t_range_k, pump_redundancy]
     output: pump_head_m
     expected: 17.44754202313318
-    source: website parity, chilled_water_plant_screen "Synthetic 1 MW hall, 7 to 13 degC, 350 kW chillers N+1, fixed f = 0.02 on a 200 m main (the tool example; digitalmodel test BASE)" (aceengineer-website#652, digitalmodel 71aa4269); by hand, water at the 10 degC mean from the engine's property table (999.702 kg/m3, 4195.16 J/kg K), m = 1000 kW / (4.19516 x 6 K) = 39.7283 kg/s, Q = 0.0397402 m3/s, 0.2 m bore at 1.26497 m/s, friction 0.02 x 200 / 0.2 x v^2 / 2g = 1.63169 m, minor 10 x v^2 / 2g = 0.81585 m, head 15 + 2.44754 = 17.44754 m; the call also checks 3 of 4 chillers and the shaft power rho g Q H / 0.75 = 9063.46 W. Hand arithmetic, not a published hydronic worked example (not established, digitalmodel#8043)
+    source: website parity, chilled_water_plant_screen "Synthetic 1 MW hall, 7 to 13 degC, 350 kW chillers N+1, fixed f = 0.02 on a 200 m main (the tool example; digitalmodel test BASE)" (aceengineer-website#652, digitalmodel 71aa4269); by hand, water at the 10 degC mean from the engine's property table (999.702 kg/m3, 4195.16 J/kg K), m = 1000 kW / (4.19516 x 6 K) = 39.7283 kg/s, Q = 0.0397402 m3/s, 0.2 m bore at 1.26497 m/s, friction 0.02 x 200 / 0.2 x v^2 / 2g = 1.63169 m, minor 10 x v^2 / 2g = 0.81585 m, head 15 + 2.44754 = 17.44754 m; the call also checks 3 of 4 chillers and the shaft power rho g Q H / 0.75 = 9063.46 W. This plant case uses hand arithmetic. Separate evaporator flow checks use LBNL Buildings v12.0.0, EnergyPlus IndirectAbsorptionChiller.dat lines 446 and 456 (tests/thermal/test_chilled_water_plant_8043.py).
 
   - path: digitalmodel.subsea.pipeline.cover_screen.buried_pipe_cover_screen
     tool: buried_pipe_cover_screen
@@ -406,10 +406,10 @@ functions:
   - path: digitalmodel.power.generator_sizing.generator_sizing_screen
     tool: generator_sizing_screen
     tool_file: mcp-server/tools/generator-sizing-screen.js
-    parameters: [load_profile_kw, step_load_kw, motor_starting_kva, power_factor, altitude_m, ambient_temp_c, redundancy, unit_rating_kw, altitude_derate_pct_per_100m, derate_above_altitude_m, temp_derate_pct_per_c, derate_above_temp_c, xd_subtransient_pu]
+    parameters: [load_profile_kw, step_load_kw, motor_starting_kva, power_factor, altitude_m, ambient_temp_c, redundancy, unit_rating_kw, unit_rating_kva, altitude_derate_pct_per_100m, derate_above_altitude_m, temp_derate_pct_per_c, derate_above_temp_c, xd_subtransient_pu]
     output: required_rated_kw
     expected: 2048.364153627311
-    source: website parity, generator_sizing_screen "Synthetic 1800 kW site at 1500 m and 40 C, 1000 kW units, n+1 (the tool example)" (aceengineer-website#655, digitalmodel fdeec718); by hand, altitude derating 1 - 0.01 x (1500 - 1000)/100 = 0.95, temperature derating 1 - 0.005 x (40 - 25) = 0.925, combined 0.87875, 1800 / 0.87875 = 2048.364 kW; the call also checks 3 units running and 4 in total (1000 kW units, n+1) and the step dip 0.15 x 1100 / (3750 + 0.15 x 1100) = 4.2146 % (step 400 / 0.8 + 600 = 1100 kVA). The derating rates are caller inputs, not ISO 8528 or ISO 3046-1 values (digitalmodel#8065)
+    source: website parity, generator_sizing_screen "Synthetic 1800 kW site at 1500 m and 40 C, 1000 kW units, n+1 (the tool example)" (aceengineer-website#655, digitalmodel fdeec718); by hand, altitude derating 1 - 0.01 x (1500 - 1000)/100 = 0.95, temperature derating 1 - 0.005 x (40 - 25) = 0.925, combined 0.87875, 1800 / 0.87875 = 2048.364 kW; the call also checks 3 units running and 4 in total (1000 kW / 1250 kVA nameplate units, n+1; 2048.364 kW on kW and 2560.455 kVA on kVA both need 3) and the initial step dip 0.15 x 1100 / (3750 + 0.15 x 1100) = 4.2146 % on 3 x 1250 kVA (step 400 / 0.8 + 600 = 1100 kVA). The derating rates are caller inputs, not ISO 8528 or ISO 3046-1 values (digitalmodel#8065); the nameplate kVA count and dip base are digitalmodel#9755
 
   - path: digitalmodel.power.generation_screens.microgrid_load_step_screen
     tool: microgrid_load_step_screen
@@ -442,6 +442,14 @@ functions:
     output: head_loss_m
     expected: 8.299991156792878
     source: website parity, line_pressure_drop "made-up 200 mm seawater line at 360 m3/h, 12 m rise, 3.5 m/s limit (the tool example)" (aceengineer-website#668, tests/parity/mcp-parity/line_pressure_drop.json first case, digitalmodel 8fabc19c); by hand, v = (360 / 3600) / (pi x 0.2^2 / 4) = 3.1831 m/s, v^2 / 2g = 0.516595 m at g = 9.80665 m/s2, friction 0.0154223 x 150 / 0.2 x 0.516595 = 5.9753 m, fittings 4.5 x 0.516595 = 2.3247 m, head loss 8.3000 m; the call also checks the 12 m rise in total head 20.3000 m and the velocity status within 3.5 m/s (made-up line, no K-factor or velocity-limit data; digitalmodel#7720)
+
+  - path: digitalmodel.process_piping.floater_screen.ballast_list_trim
+    tool: ballast_list_trim
+    tool_file: mcp-server/tools/ballast-list-trim.js
+    parameters: [hydrostatics, tanks, fill_fractions, hydrostatic_table]
+    output: trim_change_m
+    expected: -0.3677221654749745
+    source: hand, the tool example (aceengineer-website#808, merged 31 Dec 2026); made-up box barge 100 x 20 m at 5 m draft, 10250 t, KG 6 m, KM_T 9.166667 m, LCF 50 m, MCT 16724.583 t m/m, TPM 2050 t/m, with one 200 m3 tank of seawater 1.025 t/m3 filled to 1 at x 80, y 5, z 2 m (205 t); trim -205 x (80 - 50) / 16724.583 = -0.367722 m (by the head); the call also checks sinkage 205 / 2050 = 0.1 m, KG (10250 x 6 + 205 x 2) / 10455 = 5.921569 m, TCG 1025 / 10455 = 0.098039 m and GM 9.166667 - 5.921569 = 3.245098 m, with no free-surface correction for a full tank (small-weight method, made-up barge; digitalmodel#7720)
 
   - path: digitalmodel.structural.stress.plane_stress.plane_stress_state
     tool: plane_stress_state
@@ -614,6 +622,14 @@ functions:
     expected: 3084.955592153876
     source: 'website parity, mudmat_vhm_capacity "uniform clay, central load" (tests/parity/mcp-parity/mudmat_vhm_capacity.json second case, digitalmodel 01770013); by hand, 5 m x 5 m mudmat at 0 m on uniform clay with su 20 kPa, V 1000 kN: q = su Nc sc = 20 x (pi + 2) x (1 + 0.2 x 5 / 5) = 123.398 kPa, x 25 m2 = 3084.956 kN; the call also checks the sliding capacity su A = 500 kN (synthetic case, no site data; digitalmodel#7319)'
 
+  - path: digitalmodel.well.wellpath.workflow.minimum_curvature_survey
+    tool: well_path
+    tool_file: mcp-server/tools/well-path.js
+    parameters: [stations, tie_in, vertical_section_azimuth_deg, dls_course_length]
+    output: total_tvd
+    expected: 1827.1777612981637
+    source: 'website parity, well_path "build, turn and hold well (the tool example, made up)" (tests/parity/mcp-parity/well_path.json first case, digitalmodel 07f575f8); vertical to 500 m, build to 30 deg at azimuth 90 deg by 800 m, turn to azimuth 120 deg at 30 deg by 1100 m, hold to 2000 m, vertical section on 100 deg; by hand with the minimum-curvature equations of USGS WRI 83-4275 (Eqs. 1 to 5): build R = 300 / (pi / 6) = 572.958 m, TVD 800 m = 500 + R sin 30 = 786.479 m and east R (1 - cos 30) = 76.762 m, dogleg 3.000 deg/30 m; turn dogleg acos(cos^2 30 + sin^2 30 cos 30) = 14.871 deg (1.487 deg/30 m), RF = (2 / D) tan(D / 2) = 1.005652, dTVD = 150 x 2 cos 30 x RF = 261.276 m; hold dTVD = 900 cos 30 = 779.423 m; total TVD = 1827.178 m; the call also checks the largest dogleg severity, 3 deg/30 m at 800 m (synthetic case, no field data; aceengineer-website#767)'
+
   - path: digitalmodel.subsea.pipeline.mattress_restraint.mattress_restraint_spacing
     tool: mattress_restraint_spacing
     tool_file: mcp-server/tools/mattress-restraint-spacing.js
@@ -621,3 +637,140 @@ functions:
     output: max_spacing_m
     expected: 15.625
     source: 'website parity, mattress_restraint_spacing "follow-up of #684: line lift 2500 N/m above its weight, 40 m spacing (lift-off)" (tests/parity/mcp-parity/mattress_restraint_spacing.json fourth case, digitalmodel 3e7b18e3); by hand, line 400 N/m horizontal, 2500 N/m lift, 500 N/m submerged, friction 0.5; mattress 50 kN, friction 0.5; SF 1.5: line friction 0, q = 400 N/m, R = 0.5 x 50 = 25 kN, net uplift p = 2500 - 500 = 2000 N/m, s_max = 25000 / (1.5 x 400 + 0.5 x 2000) = 15.625 m; at 40 m the utilisation is 2.56 and the normal force 50 - 2 x 40 = -30 kN, lift-off at 25 m; the call also checks both check cases of aceengineer-website#684 (250 N/m left on the line; 25 kN and 66.667 m, 15 kN and 40.000 m) (synthetic case, no site data)'
+
+  - path: digitalmodel.well.drilling.torque_drag.soft_string_torque_drag
+    tool: soft_string_torque_drag
+    tool_file: mcp-server/tools/soft-string-torque-drag.js
+    parameters: [survey, sections, mud_density_kg_m3, friction_cased, friction_open, casing_shoe_md_m, bit_weight_kn, bit_torque_knm, max_element_length_m, steel_density_kg_m3]
+    output: hook_load_rotate_off_bottom_kn
+    expected: 535.9854006675715
+    source: 'website parity, soft_string_torque_drag "build-and-hold well, two sections, weight and torque on bit (the tool example, made up)" (tests/parity/mcp-parity/soft_string_torque_drag.json first case, digitalmodel d433f5e4); vertical to 500 m, 45 deg at azimuth 90 deg by 950 m, held to 2500 m; 200 m of 730 N/m pipe at the bit below 2300 m of 284.7 N/m, mud 1200 kg/m3, steel 7850 kg/m3, friction 0.2 cased to 1200 m and 0.3 open hole; by hand, rotating off bottom has no axial friction, so the hook load is the buoyed weight times the TVD projection: BF = 1 - 1200 / 7850 = 0.847134, R = 450 / (pi / 4) = 572.958 m, TVD 950 m = 500 + R sin 45 = 905.142 m, TVD 2300 m = 905.142 + 1350 cos 45 = 1859.736 m, TVD 2500 m = 2001.158 m, hook load = 0.847134 x (284.7 x 1859.736 + 730 x 141.421) / 1000 = 535.985 kN; the call also checks rotating on bottom = 535.985 - 100 = 435.985 kN and pins the engine''s pull-out 695.198 kN, run-in 412.400 kN and surface torques 11.790 and 15.468 kN m from the same parity case (synthetic case, no field data; digitalmodel#9329)'
+
+  - path: digitalmodel.naval_architecture.box_barge_wave_bending.box_barge_wave_bending
+    tool: barge_longitudinal_strength
+    tool_file: mcp-server/tools/barge-longitudinal-strength.js
+    parameters: [strips, breadth_m, depth_m, water_density_t_m3, wave_height_m, wave_length_m, case, stations_per_strip]
+    output: max_hogging_t_m
+    expected: 25962.485606601826
+    source: 'website parity, barge_longitudinal_strength "Uniform box barge hogging on a 5 m wave of hull length" (tests/parity/mcp-parity/barge_longitudinal_strength.json case 10, digitalmodel cc916f79); 100 m x 20 m x 8 m box, 82 t/m uniform, rho 1.025 t/m3, H 5 m, wave length 100 m; by hand, mean draft 82 / (1.025 x 20) = 4.000 m and the net load rho B (H / 2) cos(2 pi u / L) gives midship M = rho B H L^2 / (4 pi^2) = 1.025 x 20 x 5 x 100^2 / (4 pi^2) = 25963.553 t m; the pinned value is the engine''s trapezoidal integration (400 stations), 4.1e-5 below the closed form; the call also checks the 4.000 m mean draft and the 1.500 m and 6.500 m draft extrema (synthetic case, no vessel data; digitalmodel#9477, #9495)'
+
+  - path: digitalmodel.naval_architecture.hull_girder_deflection.hull_girder_deflection
+    tool: barge_longitudinal_strength
+    tool_file: mcp-server/tools/barge-longitudinal-strength.js
+    parameters: [result, youngs_modulus_pa, second_moment_m4]
+    output: midship_deflection_m
+    expected: -0.08194019159308219
+    source: 'website parity, barge_longitudinal_strength "Uniform box barge sagging on the same wave, with midship deflection" (tests/parity/mcp-parity/barge_longitudinal_strength.json case 11, digitalmodel cc916f79); the case 10 barge sagging, E 200 GPa, I 13.65 m4 (the tool''s section: 0.4 m2 bottom and deck 4 m from the neutral axis, 0.16 m2 sides with 0.85 m4 own inertia); by hand, M(u) = (rho B a / k^2)(1 + cos k u) with a = 2.5 m, k = 2 pi / 100 m, and EI w'''' = -M g from the end chord gives w(mid) = -9.81e3 x 1.025 x 20 x 2.5 x (100^2 / 8 + 2 / k^2) / (k^2 x 200e9 x 13.65) = -0.081944 m; the pinned value is the engine''s, 4.1e-5 from the closed form (synthetic case, no vessel data; digitalmodel#9477)'
+
+  - path: digitalmodel.naval_architecture.barge_longitudinal_strength.check_barge_strength
+    tool: barge_longitudinal_strength
+    tool_file: mcp-server/tools/barge-longitudinal-strength.js
+    parameters: [barge, elements, conditions]
+    output: sm_deck_m3
+    expected: 0.44
+    source: 'website parity, barge_longitudinal_strength "Barrass and Derrett, Fig. 51.3, four holds with an illustrative section" (tests/parity/mcp-parity/barge_longitudinal_strength.json case 1, digitalmodel cc916f79); 32 m barge, four 8 m holds, weight 33, 45, 39, 35 t/m on buoyancy 38 t/m (Barrass and Derrett, Ship Stability for Masters and Mates, 6th ed., Fig. 51.3, pp. 439-441); illustrative section 0.1 m2 bottom at 0 m, 0.1 m2 deck at 4 m, 0.06 m2 sides at 2 m with 0.08 m4 own inertia, test allowable 10 MPa (fictitious); the tool ports the section and still-water stages only (the caller supplies the allowable), so the call returns the section and checks the condition; ABS rule length 32 m, breadth 12 m, depth 4 m and Cb 1.0 are inputs of the rule stage, which the tool does not port; by hand, I = 0.1 x 2^2 x 2 + 0.08 = 0.88 m4 about the 2.000 m neutral axis, Z deck = 0.88 / 2 = 0.44 m3; the call also checks the sagging peak -1920 / 7 t m at 96 / 7 m (synthetic section, no vessel data; digitalmodel#9477)'
+
+  - path: digitalmodel.naval_architecture.hull_girder_screening.section_properties
+    tool: barge_longitudinal_strength
+    tool_file: mcp-server/tools/barge-longitudinal-strength.js
+    parameters: [elements, depth_m]
+    output: inertia_m4
+    expected: 0.88
+    source: 'website parity, barge_longitudinal_strength "Barrass and Derrett, Fig. 51.3, four holds with an illustrative section" (tests/parity/mcp-parity/barge_longitudinal_strength.json case 1, digitalmodel cc916f79); 32 m barge, four 8 m holds, weight 33, 45, 39, 35 t/m on buoyancy 38 t/m (Barrass and Derrett, Ship Stability for Masters and Mates, 6th ed., Fig. 51.3, pp. 439-441); illustrative section 0.1 m2 bottom at 0 m, 0.1 m2 deck at 4 m, 0.06 m2 sides at 2 m with 0.08 m4 own inertia, test allowable 10 MPa (fictitious); by hand, area 0.26 m2, neutral axis (0.1 x 0 + 0.1 x 4 + 0.06 x 2) / 0.26 = 2.000 m, I = 0.1 x 4 + 0.1 x 4 + 0.08 = 0.88 m4; the call also checks Z deck and Z keel 0.44 m3 (synthetic section; digitalmodel#9477)'
+
+  - path: digitalmodel.naval_architecture.hull_girder_screening.still_water_from_strips
+    tool: barge_longitudinal_strength
+    tool_file: mcp-server/tools/barge-longitudinal-strength.js
+    parameters: [strips]
+    output: max_sagging_t_m
+    expected: -274.2857142857143
+    source: 'website parity, barge_longitudinal_strength "Barrass and Derrett, Fig. 51.3, four holds with an illustrative section" (tests/parity/mcp-parity/barge_longitudinal_strength.json case 1, digitalmodel cc916f79); 32 m barge, four 8 m holds, weight 33, 45, 39, 35 t/m on buoyancy 38 t/m (Barrass and Derrett, Ship Stability for Masters and Mates, 6th ed., Fig. 51.3, pp. 439-441); illustrative section 0.1 m2 bottom at 0 m, 0.1 m2 deck at 4 m, 0.06 m2 sides at 2 m with 0.08 m4 own inertia, test allowable 10 MPa (fictitious); by hand, net load w - b = -5, +7, +1, -3 t/m gives shear -40 t at 8 m and zero at 8 + 40 / 7 = 13.714 m, where M = -(40 x 8 / 2) - (40 x 40 / 7 / 2) = -1920 / 7 = -274.286 t m (sagging); the call also checks the -40 t shear peak at 8 m and the 1216 t displacement (digitalmodel#9477)'
+
+  - path: digitalmodel.naval_architecture.hull_girder_strength.bending_stress_mpa
+    tool: barge_longitudinal_strength
+    tool_file: mcp-server/tools/barge-longitudinal-strength.js
+    parameters: [moment_kn_m, section_modulus_m3]
+    output: return
+    expected: 6.115324675324676
+    source: 'website parity, barge_longitudinal_strength "Barrass and Derrett, Fig. 51.3, four holds with an illustrative section" (tests/parity/mcp-parity/barge_longitudinal_strength.json case 1, digitalmodel cc916f79); 32 m barge, four 8 m holds, weight 33, 45, 39, 35 t/m on buoyancy 38 t/m (Barrass and Derrett, Ship Stability for Masters and Mates, 6th ed., Fig. 51.3, pp. 439-441); illustrative section 0.1 m2 bottom at 0 m, 0.1 m2 deck at 4 m, 0.06 m2 sides at 2 m with 0.08 m4 own inertia, test allowable 10 MPa (fictitious); by hand, (1920 / 7 t m) x 9.81 kN per tonne-force (the tool''s G, hull_girder_screening.G_M_S2) / (0.44 m3 x 1000) = 6.115 MPa, the tool''s deck and bottom stress (digitalmodel#9477)'
+
+  - path: digitalmodel.structural.weld_strength_aisc.utilization
+    tool: barge_longitudinal_strength
+    tool_file: mcp-server/tools/barge-longitudinal-strength.js
+    parameters: [demand, capacity]
+    output: return
+    expected: 0.6115324675324676
+    source: 'website parity, barge_longitudinal_strength "Barrass and Derrett, Fig. 51.3, four holds with an illustrative section" (tests/parity/mcp-parity/barge_longitudinal_strength.json case 1, digitalmodel cc916f79); 32 m barge, four 8 m holds, weight 33, 45, 39, 35 t/m on buoyancy 38 t/m (Barrass and Derrett, Ship Stability for Masters and Mates, 6th ed., Fig. 51.3, pp. 439-441); illustrative section 0.1 m2 bottom at 0 m, 0.1 m2 deck at 4 m, 0.06 m2 sides at 2 m with 0.08 m4 own inertia, test allowable 10 MPa (fictitious); by hand, the larger of the deck and bottom stress over the caller''s allowable, 6.1153 / 10 = 0.6115, the tool''s utilisation (digitalmodel#9477)'
+
+  - path: digitalmodel.lifting_lug.padeye_checks.padeye_bearing_stress
+    tool: padeye_check
+    tool_file: mcp-server/tools/padeye-check.js
+    parameters: [load, pin, layers]
+    output: return
+    expected: 69.44444444444444
+    source: 'website parity, padeye_check "hand check of aceengineer-website #837: 500 kN, 90 mm pin, 94 mm hole, main plate R 180 x 40, two cheeks R 150 x 20 (the tool example)" (tests/parity/mcp-parity/padeye_check.json first case, digitalmodel 7509dabf); N and mm, T = 40 + 2 x 20 = 80 mm; by hand, f_p = 500000 / (90 x 80) = 69.444 MPa (synthetic case, no project data; aceengineer-website#837)'
+
+  - path: digitalmodel.lifting_lug.padeye_checks.padeye_pullout_shear_area
+    tool: padeye_check
+    tool_file: mcp-server/tools/padeye-check.js
+    parameters: [hole, layers]
+    output: return
+    expected: 18880.0
+    source: 'website parity, padeye_check "hand check of aceengineer-website #837: 500 kN, 90 mm pin, 94 mm hole, main plate R 180 x 40, two cheeks R 150 x 20 (the tool example)" (tests/parity/mcp-parity/padeye_check.json first case, digitalmodel 7509dabf); N and mm, T = 40 + 2 x 20 = 80 mm; by hand, A_s = 2 [(180 - 47) x 40 + 2 x (150 - 47) x 20] = 2 x (5320 + 4120) = 18880 mm2, the geometric two-plane area with no allowable (synthetic case, no project data; aceengineer-website#837)'
+
+  - path: digitalmodel.lifting_lug.padeye_checks.padeye_net_tension_area
+    tool: padeye_check
+    tool_file: mcp-server/tools/padeye-check.js
+    parameters: [hole, layers]
+    output: return
+    expected: 18880.0
+    source: 'website parity, padeye_check "hand check of aceengineer-website #837: 500 kN, 90 mm pin, 94 mm hole, main plate R 180 x 40, two cheeks R 150 x 20 (the tool example)" (tests/parity/mcp-parity/padeye_check.json first case, digitalmodel 7509dabf); N and mm, T = 40 + 2 x 20 = 80 mm; by hand, A_n = (360 - 94) x 40 + 2 x (300 - 94) x 20 = 10640 + 8240 = 18880 mm2, the full width with no AISC D3 width limit or allowable (synthetic case, no project data; aceengineer-website#837)'
+
+  - path: digitalmodel.lifting_lug.padeye_checks.cheek_plate_load
+    tool: padeye_check
+    tool_file: mcp-server/tools/padeye-check.js
+    parameters: [load, cheek_thickness, layers]
+    output: return
+    expected: 125000.0
+    source: 'website parity, padeye_check "hand check of aceengineer-website #837: 500 kN, 90 mm pin, 94 mm hole, main plate R 180 x 40, two cheeks R 150 x 20 (the tool example)" (tests/parity/mcp-parity/padeye_check.json first case, digitalmodel 7509dabf); N and mm, T = 40 + 2 x 20 = 80 mm; by hand, one cheek plate carries 500000 x 20 / 80 = 125000 N (synthetic case, no project data; aceengineer-website#837)'
+
+  - path: digitalmodel.well.drilling.masp.masp_screen
+    tool: surface_pressure_masp
+    tool_file: mcp-server/tools/surface-pressure-masp.js
+    parameters: [WD, TD, D_shoe, MW, FG, h_i, D_h, D_p, rho_i, rho_sw, dMW_ob, dFG, f_hc, P_app, air_gap_ft]
+    output: masp_psi
+    expected: 10920.0
+    source: 'website parity, surface_pressure_masp "Deepwater well, the tool example: full evacuation governs (made up)" (tests/parity/mcp-parity/surface_pressure_masp.json first case, digitalmodel 639363f4); psi, ft and ppg; by hand, P_bh = 0.052 x (14 - 0.5) x 20000 = 14040 psi, full evacuation 14040 - 0.052 x 3 x 20000 = 10920 psi governs over shut-in 52 psi and partial 3255.2 psi (synthetic case, no project data; aceengineer-website#835)'
+
+  - path: digitalmodel.well.drilling.cementing.PrimaryCementing.plan
+    tool: cement_volumes
+    tool_file: mcp-server/tools/cement-volumes.js
+    parameters: [self, target_top_of_cement_ft, spacer_length_ft]
+    output: total_slurry_bbl
+    expected: 139.73120324537845
+    source: 'website parity, cement_volumes "9-5/8 in casing in a 12.25 in hole, the tool example (made up)" (tests/parity/mcp-parity/cement_volumes.json first case, digitalmodel 1d31ec5e); in, ft and bbl; by hand, capacity c = 3 pi / (42 x 231) = 9.71411e-4 bbl/ft per in^2, slurry = c (1.2 x (12.25 - 9.625)(12.25 + 9.625) x 2000 + 8.681^2 x 80) = 139.731 bbl: annulus from 8000 ft to the 10000 ft shoe with 20 % excess plus the 80 ft shoe track (synthetic case, no project data; aceengineer-website#834)'
+
+  - path: digitalmodel.well.drilling.cementing.PrimaryCementing.top_of_cement_ft
+    tool: cement_volumes
+    tool_file: mcp-server/tools/cement-volumes.js
+    parameters: [self, slurry_volume_bbl]
+    output: return
+    expected: 8000.466156016362
+    source: 'website parity, cement_volumes "Same string, top of cement from 139.7 bbl of slurry" (tests/parity/mcp-parity/cement_volumes.json second case, digitalmodel 1d31ec5e); by hand, top = 10000 - (139.7 - c x 8.681^2 x 80) / (1.2 c x 57.421875) = 8000.466 ft, 0.466 ft below the 8000 ft target because 139.7 bbl is 0.031 bbl short of the planned 139.731 bbl (synthetic case, no project data; aceengineer-website#834)'
+
+  # Nested result: the reference call returns the best_thrust row, so output names its key.
+  - path: digitalmodel.wind_propulsion.thrust_heel.thrust_and_heel_screen
+    tool: wind_assist_thrust_and_heel
+    tool_file: mcp-server/tools/wind-assist-thrust-and-heel.js
+    parameters: [rig_type, area_m2, count, heel_lever_m, table, table_source, table_locator, ship_speed_mps, wind_reference, wind_speed_mps, wind_angle_deg, z_ref_m, rho, displacement_t, gm_m]
+    output: thrust_n
+    expected: 245000.00000000003
+    source: 'website parity, wind_assist_thrust_and_heel "two rotors in a 10 m/s beam apparent wind (the tool example)" (aceengineer-website#968, tests/parity/mcp-parity/wind_assist_thrust_and_heel.json first case, digitalmodel b5d22a69); the pinned value is best_thrust.thrust_n, the reference call returns the best_thrust row; two rotors of 250 m2, CL 2, 8 and 7 and CD 0.5, 2 and 6 at spin ratios 1, 2 and 3 (made-up table); by hand, q A = 0.5 x 1.225 x 10^2 x 500 = 30625 N and in a beam wind thrust = L, so spin ratio 2 gives 8 x 30625 = 245000 N; the call also checks the worst heel at spin ratio 3, 6 x 30625 x 15 = 2756250 N m (synthetic case, no rig data; aceengineer-website#901)'
+
+  - path: digitalmodel.naval_architecture.damaged_ship_roll.damaged_ship_roll
+    tool: damaged_ship_roll_screen
+    tool_file: mcp-server/tools/damaged-ship-roll-screen.js
+    parameters: [displacement_t, damping, wave_height_m, wave_period_s, heading_deg, speed_m_s, floodwater, effective_inertia_kg_m2, effective_radius_m, damaged_gm_m, gz_curve, lost_buoyancy, linear_limit_deg, limit_angle_deg]
+    output: roll_amplitude_deg
+    expected: 1.2007545623326994
+    source: 'website parity, damaged_ship_roll_screen "made-up damaged barge, 12,000 t, beam swell 1 m at 16 s, 12 deg limit (the tool example)" (aceengineer-website#963, tests/parity/mcp-parity/damaged_ship_roll_screen.json fifth case, digitalmodel c3931e8b); the pinned value is the engine''s GM-only bound (largest roll over 0.9-1.1 x GM times the harmonic factor 1.260437), not a hand value; by hand, the natural period is 2 pi x 9.5 / sqrt(9.81 x 3.2) = 10.6535 s, checked by test_damaged_roll_example_natural_period_agrees_with_the_closed_form; floodwater 20 m x 10 m x 2 m, permeability 0.95, 1025 kg/m3, slosh damping 0.1; damping ratio 0.1, linear limit 8 deg, limit angle 12 deg (synthetic case, no vessel data; digitalmodel#9478)'

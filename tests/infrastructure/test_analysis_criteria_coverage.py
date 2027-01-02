@@ -183,7 +183,7 @@ def test_gap_rows_do_not_delegate_to_a_shared_operator(register):
 @pytest.mark.parametrize(
     "name, cls, marker",
     [
-        ("comprehensive_analysis/pretension.py", "gap", "converged=abs(row['tension_diff_percent']) <= self.tolerance * 100"),
+        ("comprehensive_analysis/pretension.py", "shared-operator", "def line_converged("),
         ("comprehensive_analysis/fender_forces.py", "signed-by-design", "within_limit(self.critical_utilization * 100, util)"),
         ("natural_periods.py", "signed-by-design", "validation[dof] = min_val <= period <= max_val"),
     ],
@@ -195,6 +195,13 @@ def test_orcaflex_mooring_analysis_is_enumerated(register, name, cls, marker):
     row = {row["module"]: row for row in register["rows"]}[f"{sub}/{name}"]
     assert row["class"] == cls, row
     assert marker in (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+
+
+def test_fender_demand_sign_convention(register):
+    row = next(r for r in register["rows"] if r["module"].endswith("/fender_forces.py"))
+    reason = row["reason"].lower()
+    assert "positive compression" in reason
+    assert "convert signed" in reason
 
 
 ORCAFLEX = "src/digitalmodel/solvers/orcaflex"
@@ -221,14 +228,14 @@ VALIDATION_VERDICT_MODULES = {
     "cylinder_stats.py": "settled = ",
     "double_body_form_factor.py": "stable = ",
     "floating_body.py": "monotone = all(p2 <= p1 * 1.05",
-    "free_surface_closed_form.py": "verdict = PASS if",
+    "free_surface_closed_form.py": "criterion.evaluate(value, Quantity(_exact(reference), unit))",
     "kcs_step1.py": '"passed": abs(actual - expected) <= bound',
-    "maccamy_fuchs.py": "within_force = ",
+    "maccamy_fuchs.py": "force = Criterion(",
     "referent_free_resistance.py": "if identity_residual <=",
     "ship_resistance.py": '"passed": abs(error) <= SHIP_RESISTANCE_CT_TOLERANCE',
-    "sloshing_2d_analysis.py": '"within_tolerance": float(rel_err <=',
+    "sloshing_2d_analysis.py": "result = criterion.evaluate(",
     "wave_excited_body.py": '"rao": bool(abs(rao - 1.0) <= RAO_TOLERANCE)',
-    "wave_excited_body_rao.py": '"within_band": bool(rel_err <= band)',
+    "wave_excited_body_rao.py": "result = criterion.evaluate(value, Quantity(_exact(ref), _RAO_UNIT))",
 }
 
 
@@ -305,6 +312,14 @@ def test_orcaflex_modular_generator_is_enumerated(register):
         assert row["class"] == cls, row
 
 
+def test_calculix_elbow_row_cites_the_drop_comparison(register):
+    """The elbow row cites the line that holds its operator, not the line above (#8230)."""
+    rows = {row["module"]: row for row in register["rows"]}
+    row = rows["src/digitalmodel/solvers/calculix/elbow_response.py"]
+    line = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+    assert "mom[-1] < limit" in line, (row["line"], line)
+
+
 def test_diffraction_solver_is_enumerated_with_no_criterion_rows(register):
     """diffraction/solver extracts solver results and evaluates no criterion (part of #2122).
 
@@ -334,7 +349,7 @@ def test_orcaflex_modular_input_validation_is_enumerated_with_no_criterion_rows(
     excluded = {
         "utils.py": (93, "diff_percent <= tolerance_percent"),
         "config.py": (59, "0 < self.tolerance_percent <= 100"),
-        "level_3_physical.py": (672, "abs(mbl_diff) < 5.0"),
+        "level_3_physical.py": (680, "abs(mbl_diff) < 5.0"),
     }
     for module, (line, text) in excluded.items():
         assert f"modular_input_validation/{module}:{line}" in " ".join(header.replace("#", "").split()), module
@@ -344,9 +359,9 @@ def test_orcaflex_modular_input_validation_is_enumerated_with_no_criterion_rows(
 OPENFOAM_TOP_LEVEL_ROWS = {
     "src/digitalmodel/solvers/openfoam/ladder_mesh_gate.py": ("signed-by-design", "passed = record.severe_faces <= limit"),
     "src/digitalmodel/solvers/openfoam/vent_runup.py": ("shared-operator", 'statuses = {criterion.evaluate(Quantity(_exact(v), "m3"), reference).status'),
-    "src/digitalmodel/solvers/openfoam/phase_volume_gate.py": ("gap", "passed = drifts[i_max] <= tol"),
-    "src/digitalmodel/solvers/openfoam/convergence_guard.py": ("gap", "if worst > DT_RATIO_TOL:"),
-    "src/digitalmodel/solvers/openfoam/heat_run_monitor.py": ("gap", '"pass" if last <= tol else "fail"'),
+    "src/digitalmodel/solvers/openfoam/phase_volume_gate.py": ("shared-operator", "passed = checks[i_max].status == PASS"),
+    "src/digitalmodel/solvers/openfoam/convergence_guard.py": ("shared-operator", 'if check.status == "FAIL":'),
+    "src/digitalmodel/solvers/openfoam/heat_run_monitor.py": ("shared-operator", "results = [criterion.evaluate(Quantity(out, _TERM_UNIT), Quantity(inc, _TERM_UNIT))"),
 }
 
 
@@ -378,6 +393,20 @@ def test_openfoam_near_wall_and_audit_modules_have_rows(register):
         assert row["class"] == cls, row
         line = (ROOT / module).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
         assert text in line, (module, line)
+
+
+def test_openfoam_warm_start_admissibility_is_a_shared_operator_row(register):
+    """admissibility.py's A1, A6 and A7 comparisons use the shared relative_error (#7056)."""
+    module = "src/digitalmodel/solvers/openfoam/warm_start/admissibility.py"
+    row = {row["module"]: row for row in register["rows"]}[module]
+    assert row["class"] == "shared-operator" and "follow_up" not in row, row
+    lines = (ROOT / module).read_text(encoding="utf-8").splitlines()
+    assert "return FIT_CYCLE_AGREEMENT.evaluate(" in lines[row["line"] - 1]
+    assert "speed_hop_criterion(hop, max_du).evaluate(" in lines[96 - 1]
+    assert "return CELL_COUNT_MATCH.evaluate(" in lines[102 - 1]
+    text = "\n".join(lines)
+    for local in ("max(abs(cycle), 1e-9)", "abs(u2-u1)/u1", "/ target_cells <= .10"):
+        assert local not in text, local
 
 
 def test_openfoam_grid_convergence_is_read_with_no_row(register):
@@ -417,3 +446,13 @@ def test_openfoam_modules_read_with_no_row(register):
         assert module not in listed, module
         assert module.rsplit("/", 1)[1] in header, module
         assert text in (ROOT / module).read_text(encoding="utf-8"), module
+
+
+def test_warm_start_alpha_volume_row_cites_the_shared_criterion(register):
+    """The A8 mapped alpha mass row cites ALPHA_VOLUME_MATCH, a shared operator (#7057)."""
+    rows = {row["module"]: row for row in register["rows"]}
+    row = rows["src/digitalmodel/solvers/openfoam/warm_start/fields.py"]
+    lines = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()
+    assert "ALPHA_VOLUME_MATCH = Criterion(" in lines[row["line"] - 1], (row, lines[row["line"] - 1])
+    assert "alpha_volume_match(volume, expected_volume)" in "\n".join(lines)
+    assert row["class"] == "shared-operator", row

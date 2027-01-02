@@ -169,8 +169,9 @@ class CurrentProfileShape:
             raise ValueError("depths_m and ratios must have the same length (>= 2)")
         # F45 (#7102): a NaN depth passed the ``b <= a`` test and gave NaN ratios.
         try:
-            _v.finite_values("depths_m", list(self.depths_m))
-            _v.finite_values("ratios", list(self.ratios))
+            for name, values in (("depths_m", self.depths_m), ("ratios", self.ratios)):
+                if _v.finite_values(name, list(values)).ndim != 1:
+                    raise ValueError(f"{name} must be one-dimensional")
         except TypeError as exc:
             raise ValueError(str(exc)) from None
         if any(b <= a for a, b in zip(self.depths_m, self.depths_m[1:])):
@@ -244,7 +245,7 @@ def minimum_tension(
     and ring terms of Eq. (3.3), which depend on rig data.
     """
     for name, count in (("tensioners", tensioners), ("failed", failed)):
-        if isinstance(count, (bool, np.bool_)) or not isinstance(count, (int, np.integer)):
+        if isinstance(count, (bool, np.bool_, np.timedelta64)) or not isinstance(count, (int, np.integer)):
             raise ValueError(f"{name} must be a whole number, got {count!r}")
     if not 0 <= failed < tensioners:
         raise ValueError("failed must be at least 0 and less than tensioners")

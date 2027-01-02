@@ -122,7 +122,12 @@
               "allowable_tension_n",
               "normal_drag_coefficient",
               "drag_diameter_m",
-              "normal_added_mass_coefficient"
+              "normal_added_mass_coefficient",
+              "axial_drag_coefficient",
+              "axial_drag_diameter_m",
+              "axial_added_mass_coefficient",
+              "stress_od_m",
+              "stress_id_m"
             ],
             "properties": {
               "outer_diameter_m": {
@@ -181,6 +186,32 @@
               },
               "normal_added_mass_coefficient": {
                 "type": "number",
+                "minimum": 0
+              },
+              "axial_drag_coefficient": {
+                "type": "number",
+                "minimum": 0
+              },
+              "axial_drag_diameter_m": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "axial_added_mass_coefficient": {
+                "type": "number",
+                "minimum": 0
+              },
+              "stress_od_m": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "exclusiveMinimum": 0
+              },
+              "stress_id_m": {
+                "type": [
+                  "number",
+                  "null"
+                ],
                 "minimum": 0
               }
             }
@@ -560,6 +591,7 @@
             "buoy_mass_kg",
             "buoy_volume_m3",
             "buoy_initial_position_m",
+            "buoy_initial_attitude_deg",
             "height_m",
             "centre_of_mass_m",
             "centre_of_volume_m",
@@ -582,6 +614,14 @@
               "exclusiveMinimum": 0
             },
             "buoy_initial_position_m": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "number"
+              }
+            },
+            "buoy_initial_attitude_deg": {
               "type": "array",
               "minItems": 3,
               "maxItems": 3,

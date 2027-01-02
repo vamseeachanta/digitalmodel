@@ -46,6 +46,7 @@ _INPUT_COMPANIONS = {
     ),
     "ocimf-tanker-loads": ("data/ocimf_vlcc_coefficients.csv",),
     "orcawave-input-prep": ("spec.yml", "sample_box.gdf"),
+    "rao-read-across": ("data/reference_barge.yml", "data/candidate_barge.yml"),
     "response-spectrum": ("data/elcentro_ns_1940.txt",),
     "ship-design-seasam": (
         "fatigue_data.csv",
@@ -1475,8 +1476,9 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert row["speed_m_s"] == pytest.approx(5.0)
         assert row["rudder_angle_deg"] == pytest.approx(10.0)
         assert row["scalar_normal_force_N"] == pytest.approx(97417.402886)
-        assert row["transverse_force_N"] == pytest.approx(97417.402886)
-        assert row["yaw_moment_Nm"] == pytest.approx(-4383783.129880)
+        transverse = 97417.402886 * math.cos(math.radians(10))
+        assert row["transverse_force_N"] == pytest.approx(transverse)
+        assert row["yaw_moment_Nm"] == pytest.approx(-45 * transverse)
         assert row["sign_convention"] == "port"
     elif workflow["id"] == "naval-arch-maneuvering-envelope":
         block = cfg["naval_arch"]["maneuvering_envelope"]
@@ -1759,7 +1761,9 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["natural_heave_period_s"] == pytest.approx(3.617618822)
         assert result["natural_pitch_period_s"] == pytest.approx(6.142299697)
         assert result["encounter_frequency_rad_s"] == pytest.approx(1.321916412)
-        assert result["simple_heave_rao"] == pytest.approx(1.267131324)
+        # Encounter frequency / heave natural frequency, damping ratio 0.05.
+        r = 1.321916412 * 3.617618822 / (2 * math.pi)
+        assert result["simple_heave_rao"] == pytest.approx(1 / math.hypot(1 - r**2, 0.1 * r))
         assert result["motion_sickness_incidence_pct"] == pytest.approx(8.485281374)
         assert result["significant_motion_m"] == pytest.approx(2.0)
     elif workflow["id"] == "propeller-rudder-interaction":
@@ -1886,14 +1890,13 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert checks["shear_tearout"]["utilization"] == pytest.approx(
             1.51056338, rel=1e-6
         )
-        # 400.4 / 319.5 and 214.5 / 213.0 MPa
+        # 400.4 / 319.5 and 234.609375 / 159.75 MPa
         assert checks["pin_bearing"]["utilization"] == pytest.approx(1.25320814)
-        assert checks["net_tension"]["utilization"] == pytest.approx(1.00704225)
+        assert checks["net_tension"]["utilization"] == pytest.approx(234.609375 / 159.75)
         assert not any(check["passes"] for check in checks.values())
-        # shear demand equals tension demand (same area), lower allowable
-        assert checks["shear_tearout"]["demand_mpa"] == pytest.approx(
-            checks["net_tension"]["demand_mpa"]
-        )
+        # Full 70 mm shear ligaments, D3 effective net ligaments of 64 mm.
+        assert checks["shear_tearout"]["demand_mpa"] == pytest.approx(214.5)
+        assert checks["net_tension"]["demand_mpa"] == pytest.approx(234.609375)
         assert block["screening_status"] == "fail"
         assert cfg["screening_status"] == "fail"
     elif workflow["id"] == "inspection-planning":
@@ -1961,7 +1964,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         )
         assert result["stages_required"] == 405
         # brake power = stages * bhp_per_stage * SG
-        assert result["brake_power_hp"] == pytest.approx(405 * 0.5 * 0.85)
+        assert result["brake_power_hp"] == pytest.approx(405 * 2.0 * 0.85)
         # stages exceed the 400 housing -> governing fail; motor + rate pass
         checks = {c["name"]: c for c in result["checks"]}
         assert checks["pump_stages"]["passes"] is False
@@ -2230,6 +2233,17 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
             200 * 2.5 * 6.72605**3 / 1.51949753540689e12, rel=1e-9)
         assert rows.loc[1488.0, "status"].startswith("NOT_EVALUATED")
         assert pd.isna(rows.loc[1488.0, "lcf_damage"])
+    elif workflow["id"] == "rao-read-across":
+        # #711: the plots go inside results/, one amplitude and one phase per vessel.
+        results = Path(cfg["Analysis"]["result_folder"])
+        assert sorted(p.name for p in results.glob("*.html")) == sorted(
+            Path(output).name for output in workflow["outputs"]
+        )
+        assert not list(results.parent.glob("results*.html"))
+        for output in workflow["outputs"]:
+            html = (output_root / output).read_text(encoding="utf-8")
+            kind = "Amplitude" if output.endswith("_amp.html") else "Phase"
+            assert f"{kind} RAOs, Draught: operating" in html
     else:
         raise AssertionError(f"Missing workflow assertion for {workflow['id']}")
 
@@ -2665,13 +2679,13 @@ def test_mudmat_bearing_capacity_factors_match_brinch_hansen():
 def test_lifting_lug_checks_match_closed_form():
     """AC6 validation gate for lifting-lug-design: the bearing, net-tension and
     shear tear-out demands equal the closed-form AISC padeye expressions, and
-    the allowables are the AISC factors on yield (0.90 / 0.60 / 0.40 Fy)."""
+    the allowables are the AISC factors on yield (0.90 / 0.45 / 0.40 Fy)."""
     from digitalmodel.lifting_lug.workflow import design_load_kn, lug_checks
 
     fy = 355.0
     t = 40.0
     d_pin, d_hole, r_outer = 75.0, 80.0, 110.0
-    p = design_load_kn(420.0, 2.0, 1.1)
+    p = design_load_kn(420.0, 2.0, 1.1, 1.0)
     assert p == pytest.approx(924.0)
 
     checks = {c.name: c for c in lug_checks(p, t, d_pin, d_hole, r_outer, fy)}
@@ -2683,9 +2697,9 @@ def test_lifting_lug_checks_match_closed_form():
     )
     assert checks["pin_bearing"].allowable_mpa == pytest.approx(0.90 * fy, rel=1e-12)
     assert checks["net_tension"].demand_mpa == pytest.approx(
-        p_n / (2.0 * t * ligament), rel=1e-12
+        p_n / (2.0 * t * min(ligament, 4 * t, .8 * d_hole)), rel=1e-12
     )
-    assert checks["net_tension"].allowable_mpa == pytest.approx(0.60 * fy, rel=1e-12)
+    assert checks["net_tension"].allowable_mpa == pytest.approx(0.45 * fy, rel=1e-12)
     assert checks["shear_tearout"].demand_mpa == pytest.approx(
         p_n / (2.0 * t * ligament), rel=1e-12
     )
@@ -2788,8 +2802,8 @@ def test_liquefaction_seed_idriss_closed_form():
     # rd piecewise (Liao & Whitman 1986)
     assert stress_reduction_factor(3.0) == pytest.approx(1.0 - 0.00765 * 3.0)
     assert stress_reduction_factor(15.0) == pytest.approx(1.174 - 0.0267 * 15.0)
-    # MSF = 174 / Mw^2.56
-    assert magnitude_scaling_factor(7.0) == pytest.approx(174.0 / 7.0**2.56)
+    # MSF = 10^2.24 / Mw^2.56 (Youd et al. 2001 Eq. 24, #9689)
+    assert magnitude_scaling_factor(7.0) == pytest.approx(10**2.24 / 7.0**2.56)
     # CSR closed form
     rd = stress_reduction_factor(3.0)
     assert cyclic_stress_ratio(0.25, 54.0, 34.0, rd) == pytest.approx(
@@ -2903,9 +2917,9 @@ def test_esp_pump_hydraulics_tdh_and_sizing_closed_form():
         specific_gravity=0.85,
         tubing_inner_diameter_m=0.076,
         head_per_stage_m=6.0,
-        bhp_per_stage_hp=0.5,
+        bhp_per_stage_hp=2.0,
         max_stages=400,
-        motor_rating_hp=250.0,
+        motor_rating_hp=1000.0,
         min_rate_m3_per_day=600.0,
         max_rate_m3_per_day=2000.0,
         hazen_williams_c=120.0,
@@ -2916,7 +2930,7 @@ def test_esp_pump_hydraulics_tdh_and_sizing_closed_form():
     assert r.discharge_head_m == pytest.approx(expected_discharge, rel=1e-12)
     assert r.total_dynamic_head_m == pytest.approx(expected_tdh, rel=1e-12)
     assert r.stages_required == math.ceil(expected_tdh / 6.0)
-    assert r.brake_power_hp == pytest.approx(r.stages_required * 0.5 * 0.85, rel=1e-12)
+    assert r.brake_power_hp == pytest.approx(r.stages_required * 2.0 * 0.85, rel=1e-12)
     assert r.screening_status == "fail"  # 405 stages > 400 housing
 
 

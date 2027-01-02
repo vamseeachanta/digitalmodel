@@ -1,0 +1,1 @@
+- The interconnection queue screen withholds headroom when a county name occurs in multiple states, even when one state shares the name. The economics report explains when missing county data affect headroom.

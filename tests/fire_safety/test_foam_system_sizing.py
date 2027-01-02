@@ -45,6 +45,7 @@ import csv
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.foam_system.sizing import (
@@ -394,3 +395,319 @@ def test_router_reports_flow_and_concentrate_from_different_areas(tmp_path):
     assert conc["area_concentrate_l"] == pytest.approx(1170.0)
     assert len(conc["warnings"]) == 1
     assert "helideck" in conc["warnings"][0] and "drill floor" in conc["warnings"][0]
+
+
+def test_proportioner_needs_full_concentrate_flow():
+    result = proportioner_check(Proportioner(100, 1500, 20, 3), 1000, 10, 3)
+    assert not result.ok and not result.concentrate_flow_ok
+    assert result.injection_rate_lpm == 30  # 3% of 1000 L/min
+
+
+def test_proportioner_accepts_rounding_without_relaxing_capacity():
+    # PR #8935 hand check: 1234 L/min x 3% = 37.02 L/min, reported as 37.0.
+    prop = Proportioner(100, 1500, 150, 3)
+    result = proportioner_check(prop, 1234, 37.0, 3)
+    assert result.ok
+    assert result.injection_rate_lpm == pytest.approx(37.02)
+    assert not proportioner_check(Proportioner(100, 1500, 37, 3), 1234, 37.0, 3).ok
+    assert not proportioner_check(prop, 1234, 36.6, 3).ok  # Over 1% short.
+    assert proportioner_check(prop, 1000, 30.3).ok  # Rated 3%, exactly 1% over.
+    assert not proportioner_check(prop, 1000, 30.31).ok
+
+
+@pytest.mark.parametrize("density", [math.inf, math.nan])
+def test_terminal_pressure_needs_finite_density(density):
+    args = Pump("P", 1200, 50), [PipeRun("P", "T", 10, 100)], [Terminal("T", 1000, 7)]
+    with pytest.raises(ValueError, match="density"):
+        solve_tree_network(*args, density_kg_m3=density)
+    result = solve_tree_network(*args, density_kg_m3=1000)
+    assert result.required_pump_head_m == pytest.approx(71.948, abs=0.001)
+    assert not result.pump_head_ok
+
+
+# FIX 081 round 2, point 2: rated 3% at 1000 L/min needs 30 L/min, above the
+# 20 L/min concentrate limit, even when the caller omits the concentration.
+def test_rated_concentration_sets_injection_when_concentration_omitted():
+    result = proportioner_check(Proportioner(100, 1500, 20, 3), 1000, 10)
+    assert result.concentration_percent == 3 and result.concentration_established
+    assert result.injection_rate_lpm == 30
+    assert not result.concentrate_flow_ok and not result.ok
+
+
+def test_unknown_concentration_withholds_qualification():
+    # 1000 L/min within [100, 1500]; 10 L/min within 20 L/min, but no concentration.
+    result = proportioner_check(Proportioner(100, 1500, 20), 1000, 10)
+    assert result.solution_flow_ok and result.concentrate_flow_ok
+    assert not result.concentration_established and not result.ok
+    assert proportioner_check(Proportioner(100, 1500, 20), 1000, 10, 1).ok  # 1% x 1000 = 10
+
+
+def test_numpy_scalars_are_accepted():
+    import numpy as np
+
+    result = proportioner_check(Proportioner(np.int32(100), np.float64(1500), np.int32(30),
+                                             np.int32(3)), np.int32(1000), np.float32(30.0))
+    assert result.ok and type(result.injection_rate_lpm) is float
+
+
+@pytest.mark.parametrize("bad", [True, None, "30", math.nan,
+                                 math.inf, 1j, -1])
+def test_proportioner_check_refuses_bad_injection(bad):
+    with pytest.raises((TypeError, ValueError)):
+        proportioner_check(Proportioner(100, 1500, 20, 3), 1000, bad)
+
+
+@pytest.mark.parametrize("bad", [True, "3", math.nan, 0, 100, 1j])
+def test_proportioner_refuses_bad_rated_concentration(bad):
+    with pytest.raises((TypeError, ValueError)):
+        Proportioner(100, 1500, 20, bad)
+    with pytest.raises((TypeError, ValueError)):
+        proportioner_check(Proportioner(100, 1500, 20, 3), 1000, 30, bad)
+
+
+@pytest.mark.parametrize("bad", ["numpy_bool", "timedelta", "datetime", "masked"])
+def test_numpy_non_reals_are_refused(bad):
+    import datetime
+
+    import numpy as np
+
+    value = {"numpy_bool": np.bool_(True), "timedelta": np.timedelta64(30, "s"),
+             "datetime": datetime.datetime(2026, 1, 1),
+             "masked": np.ma.masked_array([30.0], mask=[True])[0]}[bad]
+    with pytest.raises((TypeError, ValueError)):
+        proportioner_check(Proportioner(100, 1500, 20, 3), 1000, value)
+    with pytest.raises((TypeError, ValueError)):
+        Proportioner(100, 1500, value, 3)
+
+
+@pytest.mark.parametrize("policy, hose, design, ok", [
+    ("max", 0, 1000, False), ("max", 300, 1300, True), ("sum", 0, 1200, True),
+])
+def test_router_proportioner_minimum_per_fire(tmp_path, policy, hose, design, ok):
+    cfg = _base_config(tmp_path)
+    settings = cfg["foam_system_sizing"]
+    del settings["hydraulics"]
+    settings["demand_policy"] = policy
+    settings["criteria"]["helideck_foam"]["application_rate_lpm_per_m2"] = 5
+    settings["protected_areas"] = [
+        {"name": name, "area_m2": size, "criterion": "helideck_foam"}
+        for name, size in [("large", 200), ("small", 40)]
+    ]
+    settings["hose_streams"] = [{"flow_lpm": hose, "duration_min": 20}] if hose else []
+    settings["proportioner"]["max_solution_flow_lpm"] = 1500
+    result = router(cfg)["foam_system_sizing"]["proportioner_result"]
+    assert result["design_solution_flow_lpm"] == design
+    assert result["utilization_percent"] == pytest.approx(100 * design / 1500)
+    assert result["solution_flow_ok"] is result["ok"] is ok
+    if not ok:
+        assert any("small" in msg and "200" in msg and "500" in msg for msg in result["messages"])
+
+
+@pytest.mark.parametrize("missing", ["", "  ", None, True, False])
+def test_router_rejects_fictitious_junction(tmp_path, missing):
+    cfg = _base_config(tmp_path)
+    hyd = cfg["foam_system_sizing"]["hydraulics"]
+    hyd["pump"]["rated_head_m"] = 75
+    hyd["runs"] = [
+        {"from": "PUMP", "length_m": 10, "diameter_mm": 100},
+        {"to": "A", "length_m": 90, "diameter_mm": 100},
+    ]
+    hyd["terminals"] = [{"flow_lpm": 1000, "required_pressure_bar": 7}]
+    if missing != "":
+        hyd["runs"][0]["to"] = hyd["runs"][1]["from"] = hyd["terminals"][0]["node"] = missing
+    with pytest.raises(ValueError, match=r"runs\[0\]\.to"):
+        router(cfg)
+    hyd["runs"][0]["to"] = "J"
+    with pytest.raises(ValueError, match=r"runs\[1\]\.from"):
+        router(cfg)
+    hyd["runs"][1]["from"] = "J"
+    with pytest.raises(ValueError, match=r"terminals\[0\]\.node"):
+        router(cfg)
+    hyd["terminals"][0]["node"] = "A"
+    hyd["pump"]["node"] = missing
+    with pytest.raises(ValueError, match=r"pump\.node"):
+        router(cfg)
+
+
+@pytest.mark.parametrize("numbered", [True, False], ids=["integer-nodes", "default-pump"])
+def test_router_hydraulic_node_ids(tmp_path, numbered):
+    cfg = _base_config(tmp_path)
+    hyd = cfg["foam_system_sizing"]["hydraulics"]
+    hyd["pump"]["rated_head_m"] = 75
+    if numbered:
+        hyd["pump"]["node"] = 1
+    else:
+        del hyd["pump"]["node"]
+    start, junction, end = (1, 0, 2) if numbered else ("PUMP", "J", "A")
+    hyd["runs"] = [
+        {"from": start, "to": junction, "length_m": 10, "diameter_mm": 100},
+        {"from": junction, "to": end, "length_m": 90, "diameter_mm": 100},
+    ]
+    hyd["terminals"] = [{"node": end, "flow_lpm": 1000, "required_pressure_bar": 7}]
+    result = router(cfg)["foam_system_sizing"]["hydraulics_result"]
+    assert result["governing_terminal"] == str(end)
+    # 7 bar gives 71.3801 m plus 5.6805 m Hazen-Williams loss over 100 m.
+    assert result["required_pump_head_m"] == pytest.approx(77.061, abs=0.001)
+    assert not result["pump_head_ok"]
+
+
+# #7993 F12: a malformed YAML value must fail before any CSV is written.
+@pytest.mark.parametrize("bad", [None, True, False, "1", "bad", float("nan"), float("inf"), -float("inf")])
+@pytest.mark.parametrize("path", [
+    "criteria.helideck_foam.application_rate_lpm_per_m2",
+    "criteria.helideck_foam.discharge_time_min",
+    "protected_areas.0.area_m2",
+    "hose_streams.0.flow_lpm", "hose_streams.0.duration_min", "hose_streams.0.count",
+    "concentrate.concentration_percent", "concentrate.reserve_percent",
+    "proportioner.min_solution_flow_lpm", "proportioner.max_solution_flow_lpm",
+    "proportioner.max_concentrate_flow_lpm", "proportioner.rated_concentration_percent",
+    "hydraulics.hazen_williams_c", "hydraulics.roughness_mm",
+    "hydraulics.kinematic_viscosity_m2_s", "hydraulics.density_kg_m3",
+    "hydraulics.pump.rated_flow_lpm", "hydraulics.pump.rated_head_m",
+    "hydraulics.pump.elevation_m", "hydraulics.runs.0.length_m",
+    "hydraulics.runs.0.diameter_mm", "hydraulics.runs.0.equivalent_length_m",
+    "hydraulics.terminals.0.flow_lpm", "hydraulics.terminals.0.required_pressure_bar",
+    "hydraulics.terminals.0.elevation_m",
+])
+def test_router_refuses_invalid_numbers(tmp_path, path, bad):
+    cfg = _base_config(tmp_path)
+    section = cfg["foam_system_sizing"]
+    *keys, field = path.split(".")
+    for key in keys:
+        section = section[int(key) if key.isdigit() else key]
+    section[field] = bad
+    with pytest.raises(ValueError, match=field):
+        router(cfg)
+    assert not (tmp_path / "results").exists()
+
+
+@pytest.mark.parametrize(("section", "field", "bad"), [
+    ("hose_streams", "count", 1.5), ("hose_streams", "count", 0),
+    ("concentrate", "concentration_percent", 100), ("concentrate", "reserve_percent", -1),
+    ("proportioner", "rated_concentration_percent", 100),
+    ("proportioner", "max_solution_flow_lpm", 10**400),
+    ("hydraulics", "roughness_mm", -1), ("hydraulics", "kinematic_viscosity_m2_s", 0),
+    ("hydraulics", "density_kg_m3", 0), ("hydraulics", "hazen_williams_c", 0),
+])
+def test_router_refuses_out_of_range_values(tmp_path, section, field, bad):
+    cfg = _base_config(tmp_path)
+    target = cfg["foam_system_sizing"][section]
+    if section == "hose_streams":
+        target = target[0]
+    target[field] = bad
+    with pytest.raises(ValueError, match=field):
+        router(cfg)
+    assert not (tmp_path / "results").exists()
+
+
+@pytest.mark.parametrize("field", ["standard", "edition", "clause"])
+@pytest.mark.parametrize("bad", [None, True, float("nan"), " "])
+def test_router_requires_real_citation_fields(tmp_path, field, bad):
+    cfg = _base_config(tmp_path)
+    cfg["foam_system_sizing"]["criteria"]["helideck_foam"]["citation"][field] = bad
+    with pytest.raises(ValueError, match=f"citation.{field}"):
+        router(cfg)
+
+
+@pytest.mark.parametrize("section", ["proportioner", "hydraulics", "hose_streams"])
+@pytest.mark.parametrize("bad", [None, False, {}, ""])
+def test_router_does_not_silently_drop_bad_sections(tmp_path, section, bad):
+    cfg = _base_config(tmp_path)
+    cfg["foam_system_sizing"][section] = bad
+    with pytest.raises(ValueError, match=section):
+        router(cfg)
+
+
+@pytest.mark.parametrize(("limit", "expected"), [(4000, None), (3300, False)])
+def test_router_incomplete_proportioner_cannot_pass(tmp_path, limit, expected):
+    cfg = _base_config(tmp_path)
+    cfg["foam_system_sizing"]["proportioner"] = {"max_solution_flow_lpm": limit}
+    prop = router(cfg)["foam_system_sizing"]["proportioner_result"]
+    # 3400 L/min per the published synthetic deck, foam-system-sizing.md §Validation.
+    # The minimum is missing too, so only a failing maximum is known (CHANGES 2, round 2).
+    assert prop["solution_flow_ok"] is (None if limit >= 3400 else False)
+    assert prop["concentrate_flow_ok"] is None
+    assert prop["concentration_match_ok"] is None
+    assert prop["ok"] is expected
+    assert prop["messages"]
+
+
+@pytest.mark.parametrize(("limit", "flow_ok", "ok"), [(4000, None, None), (3300, False, False)])
+def test_router_missing_proportioner_minimum_cannot_pass(tmp_path, limit, flow_ok, ok):
+    # Design flow 3400 L/min (foam-system-sizing.md §Validation); 3400 x 0.03 = 102 L/min
+    # injection, inside the 150 L/min limit, and the 3 % rating matches.
+    cfg = _base_config(tmp_path)
+    cfg["foam_system_sizing"]["proportioner"] = {
+        "max_solution_flow_lpm": limit, "max_concentrate_flow_lpm": 150.0,
+        "rated_concentration_percent": 3.0,
+    }
+    prop = router(cfg)["foam_system_sizing"]["proportioner_result"]
+    assert prop["solution_flow_ok"] is flow_ok
+    assert prop["concentrate_flow_ok"] is True
+    assert prop["concentration_match_ok"] is True
+    assert prop["ok"] is ok
+    missing = [m for m in prop["messages"] if "min_solution_flow_lpm is missing" in m]
+    assert len(missing) == (1 if flow_ok is None else 0)
+
+
+def test_router_stated_proportioner_minimum_still_passes(tmp_path):
+    cfg = _base_config(tmp_path)
+    cfg["foam_system_sizing"]["proportioner"] = {
+        "min_solution_flow_lpm": 500.0, "max_solution_flow_lpm": 4000.0,
+        "max_concentrate_flow_lpm": 150.0, "rated_concentration_percent": 3.0,
+    }
+    prop = router(cfg)["foam_system_sizing"]["proportioner_result"]
+    assert prop["solution_flow_ok"] is True
+    assert prop["ok"] is True
+    assert prop["messages"] == []
+
+
+@pytest.mark.parametrize("cast", [np.int32, np.int64, np.float32, np.float64])
+def test_router_accepts_numpy_reals(tmp_path, cast):
+    # NOTE 3, round 2: NumPy reals are numbers; 4000 L/min max as a NumPy scalar.
+    cfg = _base_config(tmp_path)
+    cfg["foam_system_sizing"]["proportioner"]["max_solution_flow_lpm"] = cast(4000)
+    prop = router(cfg)["foam_system_sizing"]["proportioner_result"]
+    assert prop["utilization_percent"] == pytest.approx(85.0)  # 3400 / 4000
+
+
+@pytest.mark.parametrize("bad", [np.timedelta64(4000, "s"), np.datetime64("2026-12-26"),
+                                 np.bool_(True), np.ma.masked, np.float64("nan"), 4000 + 0j])
+def test_router_refuses_numpy_non_reals(tmp_path, bad):
+    cfg = _base_config(tmp_path)
+    cfg["foam_system_sizing"]["proportioner"]["max_solution_flow_lpm"] = bad
+    with pytest.raises(ValueError, match="max_solution_flow_lpm must be a finite number"):
+        router(cfg)
+    assert not (tmp_path / "results").exists()
+
+
+def test_router_refuses_overflow_before_writing(tmp_path):
+    cfg = _base_config(tmp_path)
+    cfg["foam_system_sizing"]["concentrate"]["reserve_percent"] = 1e308
+    with pytest.raises(ValueError, match="reserve_concentrate_l"):
+        router(cfg)
+    assert not (tmp_path / "results").exists()
+
+
+@pytest.mark.parametrize(("head", "expected"), [(120, None), (80, False)])
+def test_partial_discharge_cannot_establish_pump_duty(tmp_path, head, expected):
+    # The 1950 L/min branch alone is below the 3400 L/min design flow.
+    cfg = _base_config(tmp_path)
+    hyd = cfg["foam_system_sizing"]["hydraulics"]
+    hyd["pump"]["rated_head_m"] = head
+    hyd["terminals"].pop()
+    result = router(cfg)["foam_system_sizing"]["hydraulics_result"]
+    assert result["total_flow_lpm"] == 1950
+    assert result["pump_head_ok"] is expected
+    assert result["pump_flow_ok"] is None
+    assert "NOT_EVALUATED" in result["warnings"][0]
+
+
+def test_pump_shortfall_is_known_even_with_partial_discharge(tmp_path):
+    cfg = _base_config(tmp_path)
+    hyd = cfg["foam_system_sizing"]["hydraulics"]
+    hyd["terminals"].pop()
+    hyd["pump"]["rated_flow_lpm"] = 3000  # 1950 listed < 3000 rated < 3400 required
+    result = router(cfg)["foam_system_sizing"]["hydraulics_result"]
+    assert result["pump_flow_ok"] is False
+    assert "below design demand" in result["warnings"][-1]

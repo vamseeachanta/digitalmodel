@@ -24,6 +24,7 @@ sources:
       API copyright publication; values only, with table locators, never text. The
       url is the official Federal Register record of its incorporation by reference
       (73 FR 20166), not a copy of the bulletin.
+    publisher_copy_checked: false
     note: >-
       Cited bibliographically (API Bulletin 2INT-MET, 1st ed., May 2007, Tables
       4.5.1-1A and 4.5.2-1A). The 2026-06-18 transcription was made from a
@@ -40,12 +41,14 @@ sources:
       pages:
         gom_west: "Table 4.5.1-1A, p. 11 (PDF page 21)"
         gom_west_central: "Table 4.5.2-1A, p. 17 (PDF page 27); the table title prints 'West Gulf of Mexico (94.0W to 90.5W)' under Sec. 4.5.2 West Central"
-        regions: "Sec. 3, p. 3: regions north of 26N, water depths of 10 m MLLW and more"
+        regions: "Sec. 3, p. 3 (assumed pending independent verification): north of 26N from 10 m MLLW"
       result: >-
         56 of 56 held values match (7 parameters x 8 return periods x 2 tables):
         1-hour and 3-s gust wind at 10 m, Hs, Hmax, crest elevation, Tp and surface
-        current. The row headings confirm waves for water depth >= 1000 m, currents
-        for >= 150 m and wind for all water depths.
+        current. Applicability remains assumed pending independent verification of
+        the scan. The catalogue uses waves from 1000 m, currents
+        from 150 m and wind at all depths. It assumes figures only for waves and crests
+        at depths from 10 m up to but excluding 1000 m.
   ndbc_42002_stdmet_2019_2023:
     publisher: NOAA National Data Buoy Center
     title: "Station 42002 (West Gulf, 3 m foam buoy) historical standard meteorological data, 2019 to 2023"
@@ -134,7 +137,7 @@ sources:
     licence: publicly posted on marine.gov.scot; licence terms not recorded in the transcription; values only, with table locators, never text
   isd_992790_44008:
     publisher: NOAA National Centers for Environmental Information (NCEI)
-    title: Integrated Surface Database (ISD), station 992790-99999 "NANTUCKET 54NM SOUTHEAST OF NANTUCKET" (WMO number of NDBC buoy 44008), hourly wind
+    title: Integrated Surface Database (ISD), USAF/WBAN 992790-99999 "NANTUCKET 54NM SOUTHEAST OF NANTUCKET" (NDBC buoy 44008, WMO 44008), hourly wind
     edition_or_date: yearly files 1984 to 2008, read 19 Dec 2026
     url: https://noaa-isd-pds.s3.amazonaws.com/data/{YEAR}/992790-99999-{YEAR}.gz
     locators:
@@ -224,12 +227,15 @@ sources:
   isd_011025_heidrun:
     publisher: NOAA National Centers for Environmental Information (NCEI)
     title: Integrated Surface Database (ISD), station 011025-99999 "HEIDRUN" (Norway, ICAO ENHE), hourly wind
-    edition_or_date: yearly files 2013 to 2025, read 26 Dec 2026
+    edition_or_date: yearly files 2013 to 2025, read 26 Dec 2026 and 1 Jan 2027
     url: https://noaa-isd-pds.s3.amazonaws.com/data/{YEAR}/011025-99999-{YEAR}.gz
     locators:
       norwegian_sea_heidrun_011025: "file data/regional_metocean/isd_011025_heidrun_hourly.csv.gz, columns wspd_ms and wdir_deg; processing in scripts/data/wind_isd_011025_hourly.py; completeness table in sources.yml"
-    retrieved: "2026-12-26"
-    licence: United States Government work, public domain (https://www.weather.gov/disclaimer)
+    retrieved: "2027-01-01"
+    licence: >-
+      Unrestricted public use under the ISD distribution terms
+      (https://registry.opendata.aws/noaa-isd/ and
+      https://www.noaa.gov/big-data-project-frequently-asked-questions).
     note: >-
       Position 65.333 N 7.317 E and elevation 80 m (isd-history.csv and every record).
       Every record of the 2013 to 2025 files is report type FM-15 (METAR), about two
@@ -242,8 +248,14 @@ sources:
       (file ends in August). Years 2013 to 2024 hold at least 70 % of their hours and
       are used: 103,915 hours. The largest hourly speed, 39.6 m/s at 2024-02-01 00:00 UTC,
       lies in a run of hours above 25 m/s from 31 Jan to 1 Feb 2024 and is kept.
-      Speeds are held to 0.1 m/s; METAR reports speed in knots, so the values fall on
-      knot steps.
+      The stored hourly series was rebuilt from these files, read again 1 Jan 2027, with
+      the builder's cross-year midnight selection: the counts above are unchanged and seven
+      midnight hours changed (1 Jan of 2014, 2016, 2017, 2019, 2020, 2021 and 2023).
+      The 2012 file is not read, so 1 Jan 2013 00:00 UTC has no record.
+      Most reports specify knots. Five retained METAR reports lack a wind-unit suffix
+      (counted in the annual files): 27 May 2015 18:50, 25 May 2016 00:50,
+      16 Nov 2019 01:50, 18 Nov 2019 00:20 and 21 Dec 2019 10:50 UTC (ISD speed 24.0 m/s).
+      Their original units are not established. ISD speeds are retained at 0.1 m/s.
   isd_868905_albacora_p25:
     publisher: NOAA National Centers for Environmental Information (NCEI)
     title: Integrated Surface Database (ISD), station 868905-99999 "ALBACORA P25 OIL PLATFORM" (Brazil; METAR identifier SBLB in the record remarks), hourly wind

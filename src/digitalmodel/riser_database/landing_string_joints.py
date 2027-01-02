@@ -82,11 +82,17 @@ Here ``W`` per metre is the sheet weight in air less the
 closed-end displacement plus the capacity times their fluid weights, and
 ``r`` is half the tool-joint OD for the selected condition. Torque magnitude
 falls toward zero, linearly within each joint type on straight runs only.
-A remainder within four units in the last place of the friction loss counts
-as zero. Only nonzero torque reaches bottom. The torque screens of each
-joint type use the torque left at its top. The
-friction factor and inclination are caller inputs with no defaults; the
-equation numbers in the paper are not checked here.
+At each section boundary the screen compares the applied torque magnitude
+with the exact sum of the computed friction losses. A fixed set of losses
+has the same sum in any order. On a curved path, rearranging sections can
+change the tension and inclination at each joint and thus the losses.
+For a positive cumulative loss, a remainder within 4 n units in the last
+place of the larger of the applied magnitude and cumulative loss counts as
+zero. Splitting a section increases the number of losses n and can change
+the decision near this cutoff. Only nonzero torque reaches bottom.
+Each section's torque checks use the torque left at its top. The friction
+factor and inclination are caller inputs with no defaults. The equation
+numbers in the paper are not checked here.
 
 Inclined axial ledger (optional): by default the axial ledger stays vertical
 (the weight component ``cos(theta)`` is not applied). With
@@ -117,10 +123,17 @@ Rotation while tripping (optional): assume steady sliding at the tool-joint
 radius r, isotropic kinetic friction, axial speed v and rim speed u = omega r.
 Resolve one friction force opposite the local velocity. For V = hypot(v, u)
 the drag magnitude per metre is mu N v/V and the torque loss per metre is
-mu N r u/V. See OpenStax, University Physics Vol. 1, revision 12ebc76
-(2026-12-08), §§6.2 and 10.3 (m58304 and m58328). This application and
-the curvature sign are assumed. A published combined landing-string case
-and the SPE-11380-PA equation locators are not established. The screen
+mu N r u/V. This is the Coulomb split of Tikhonov et al. (2012), WIT
+Transactions on Engineering Sciences 76, doi:10.2495/TD120061, p. 67,
+eqs (2) and (3) (after Samuel, IADC/SPE 128059, 2010), with equal hoop and
+axial friction factors and hoop speed 0.5 omega d at the tool joint. See
+also OpenStax, University Physics Vol. 1, revision 12ebc76 (2026-12-08),
+§§6.2 and 10.3 (m58304 and m58328). Isotropic friction and the curvature
+sign are assumed. Whirl is not modelled: the paper notes (p. 67) that
+under whirl the contact-point speed can fall toward zero, so the axial
+drag can return toward the full mu N that this split reduces. A published combined
+landing-string case and the SPE-11380-PA equation locators are not
+established. The screen
 requires positive residual torque for the assumed rotation along the string.
 It does not predict stall depth, stick-slip, or a change of speed.
 
@@ -136,6 +149,7 @@ import json
 import math
 from dataclasses import replace
 from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -279,6 +293,51 @@ def _number(value: Any, name: str, *, positive: bool = False) -> float:
         return check(name, value)
     except TypeError as exc:
         raise ValueError(str(exc)) from None
+
+
+class _TorqueLedger:
+    """Exact cumulative loss and section count for one stack."""
+
+    def __init__(self) -> None:
+        self.total = Fraction(0)
+        self.count = 0
+
+
+def _torque_left(applied: float, losses: list[float], *,
+                 ledger: _TorqueLedger | None = None) -> float:
+    """Torque magnitude left below ``losses``, zero when they use it all up.
+
+    Accepted domain: ``applied`` a non-negative finite real scalar and ``losses``
+    a non-empty list of non-negative finite reals (``validate.non_negative`` and
+    ``validate.non_negative_values``; booleans, NaN, None, timedelta, datetime,
+    complex, masked entries and text are refused with ValueError). A supplied
+    ``_TorqueLedger`` accumulates new losses across calls for the same stack.
+    Otherwise the sum starts at zero. For positive total loss a remainder
+    within 4 n ulp(max(applied, total loss)) of zero counts as rounding,
+    where n includes all losses so far.
+    """
+    try:
+        applied = validate.non_negative("surface torque magnitude", applied)
+        values = validate.non_negative_values("torque losses", losses)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from None
+    if values.ndim != 1 or values.size == 0:
+        raise ValueError("torque losses must be a non-empty list")
+    if ledger is None:
+        ledger = _TorqueLedger()
+    elif not isinstance(ledger, _TorqueLedger):
+        raise ValueError("ledger must be a torque ledger")
+    for value in values:
+        if value:
+            ledger.total += Fraction(float(value))
+    ledger.count += values.size
+    if ledger.total == 0:
+        return applied
+    # A positive remainder implies applied is the larger magnitude.
+    left = Fraction(applied) - ledger.total
+    if left <= 4 * ledger.count * math.ulp(applied):
+        return 0.0
+    return float(left)
 
 
 def _require_torque_reserve(applied: float, drag_nodes: list[list[_Node]], ledger: str) -> None:
@@ -696,6 +755,7 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
         q(rho_o, "kg/m3"), q(p_s, "Pa"), q(overpull, "N"), q(g, "m/s2")))
 
     out, stretch = [], 0.0
+    torque_ledger = _TorqueLedger()
     t_left = abs(torque)
     sign = -1.0 if torque < 0 else 1.0
     if build_rad_m != 0.0:
@@ -764,9 +824,7 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
             loss = mu_w * sin_theta * r_tj * length * _turn_mean_load(
                 w_e, turn_rad_m * te_top_s, turn_rad_m * te_bot_s)
         t_top = t_left
-        t_left = max(t_top - loss, 0.0)
-        if loss > 0.0 and t_left <= 4 * math.ulp(loss):
-            t_left = 0.0
+        t_left = _torque_left(abs(torque), [loss], ledger=torque_ledger)
         t_sec = sign * t_top
         od = tube["tube_od_in"] * IN
         bore = od - 2 * tube["tube_wall_in"] * IN
@@ -880,6 +938,8 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
         if motion is not None:
             contact["method"] = (
                 f"Steady rotation during {trip}, assumed isotropic sliding. "
+                "Velocity split of Tikhonov et al. (2012), WIT Trans. Eng. Sci. 76, "
+                "doi:10.2495/TD120061, p. 67, eqs (2) and (3), with equal hoop and axial factors; "
                 "OpenStax University Physics Vol. 1 (rev 12ebc76), §§6.2, 10.3. "
                 "Soft-string normal load per metre N = hypot(a T sin(theta), W sin(theta) - b T), "
                 "build sign assumed. With tool-joint rim speed u and trip speed v, "

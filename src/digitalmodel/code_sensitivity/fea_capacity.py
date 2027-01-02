@@ -15,12 +15,19 @@ from __future__ import annotations
 
 import hashlib
 import math
+import re
 from dataclasses import dataclass
 from typing import Any, Mapping
 
 FEA = "FEA"
 CODE_NOT_HELD = "code not held in digitalmodel"
 KINDS = (FEA, CODE_NOT_HELD)
+_SHA256 = re.compile(r"[0-9a-f]{64}")
+
+
+def _text(value: Any) -> bool:
+    """True for a string with at least one non-blank character."""
+    return isinstance(value, str) and bool(value.strip())
 
 
 @dataclass(frozen=True)
@@ -41,22 +48,33 @@ class CapacityRow:
     verdict: bool | None = None
     evidence: str = ""
     status: str = ""
+    deck_sha256: str | None = None
 
     def __post_init__(self) -> None:
         if self.kind not in KINDS:
             raise ValueError(f"kind must be one of {KINDS}")
-        if not all((self.basis, self.method, self.acceptance, self.tool)):
+        # Text fields of only blank space carry nothing, so they count as missing.
+        if not all(_text(f) for f in (self.basis, self.method, self.acceptance, self.tool)):
             raise ValueError("basis, method, acceptance and tool are required")
+        # The report prints PASS only for True and FAIL only for False (report._verdict).
+        if self.verdict is not None and not isinstance(self.verdict, bool):
+            raise ValueError("verdict must be True, False or None")
         if self.value is None:
-            if not self.status:
+            if not _text(self.status):
                 raise ValueError("a row without a value must state the missing evidence in status")
             if self.verdict is not None:
                 raise ValueError("a verdict requires a value")
+            if self.deck_sha256 is not None:
+                raise ValueError("deck_sha256 requires a value: a deck is evidence of a solved run")
         else:
             if isinstance(self.value, bool) or not isinstance(self.value, (int, float)) or not math.isfinite(self.value):
                 raise ValueError("value must be a finite number")
-            if not self.evidence:
+            if not _text(self.evidence):
                 raise ValueError("a value requires evidence: program, run and file or hash")
+        # The report matches it against FeaPreparation.sha256, a lowercase hex digest.
+        if self.deck_sha256 is not None and not (
+                isinstance(self.deck_sha256, str) and _SHA256.fullmatch(self.deck_sha256)):
+            raise ValueError("deck_sha256 must be a 64-character lowercase hex SHA-256 digest")
 
     @property
     def established(self) -> bool:

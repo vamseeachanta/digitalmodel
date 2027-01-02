@@ -1,4 +1,26 @@
 {
+  "arc_flash": {
+    "dispatcher_voa": {
+      "arcing_current_ka": null,
+      "incident_energy_j_per_cm2": 176.76493686320705
+    },
+    "f19_dispatcher_100_mm": "ValueError: working_distance_mm must be at least 305 mm",
+    "f19_lee_100_mm_j_per_cm2": 14779.8,
+    "inputs": {
+      "bolted_fault_current_ka": 20.0,
+      "clearing_time_s": 0.1,
+      "system_voltage_kv": 34.5,
+      "working_distance_mm": 914.4
+    },
+    "lee": {
+      "arc_flash_boundary_mm": 5425.60056504308,
+      "boundary_energy_j_per_cm2": 5.0208,
+      "incident_energy_cal_per_cm2": 42.24783385831908,
+      "incident_energy_j_per_cm2": 176.76493686320705,
+      "ppe_category": null,
+      "within_ieee_1584_voltage_range": false
+    }
+  },
   "bess": {
     "f11_nan_soc": "ValueError: soc (nan) must be in [0.1, 0.9]",
     "f11_zero_capacity": "ValueError: capacity_kwh (0.0) must be finite and positive",
@@ -99,6 +121,989 @@
       "soc_after": 0.25
     }
   },
+  "campus_cash_flows": {
+    "breakeven_revenue_10pct": 10.206476190476192,
+    "facility_capex_mm": [
+      100.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "inputs": {
+      "amortisation_years": 5,
+      "block_shares": [
+        1.0
+      ],
+      "block_start_years": [
+        2
+      ],
+      "expensed_fraction": 0.85,
+      "facility_phasing": [
+        1.0
+      ],
+      "facility_rate_mm_per_mw": 10.0,
+      "it_generations": 1,
+      "it_life_years": 2,
+      "it_mw": 10.0,
+      "it_rate_mm_per_mw": 5.0,
+      "other_opex_mm_per_mw_year": 0.5,
+      "power_usd_per_mwh": 50.0,
+      "pue": 1.25,
+      "rate": 0.1,
+      "revenue_mm_per_mw_year": 4.0,
+      "tax_rate": 0.2,
+      "utilisation": 0.8
+    },
+    "it_capex_mm": [
+      0.0,
+      50.0,
+      0.0,
+      0.0
+    ],
+    "net_mm": [
+      -82.4,
+      -40.6,
+      25.395999999999997,
+      26.595999999999997
+    ],
+    "npv_10pct_mm": -74.6930127915333,
+    "npv_at_breakeven_mm": 7.105427357601002e-15,
+    "other_opex_mm": [
+      0.0,
+      0.0,
+      5.0,
+      5.0
+    ],
+    "power_mm": [
+      0.0,
+      0.0,
+      4.38,
+      4.38
+    ],
+    "pre_tax_mm": [
+      -100.0,
+      -50.0,
+      30.619999999999997,
+      30.619999999999997
+    ],
+    "revenue_mm": [
+      0.0,
+      0.0,
+      40.0,
+      40.0
+    ],
+    "tax_mm": [
+      -17.6,
+      -9.4,
+      5.224,
+      4.024
+    ]
+  },
+  "campus_economics": {
+    "cumulative_mm": [
+      -100.0,
+      -40.0,
+      20.0
+    ],
+    "discount_factors": [
+      0.9534625892455922,
+      0.8667841720414474,
+      0.7879856109467703
+    ],
+    "f26_payback_never_negative": null,
+    "inputs": {
+      "f26_flows_mm": [
+        10.0,
+        -5.0,
+        20.0
+      ],
+      "flows_mm": [
+        -100.0,
+        60.0,
+        60.0
+      ],
+      "late_loss_flows_mm": [
+        -100.0,
+        60.0,
+        60.0,
+        -50.0
+      ],
+      "rate": 0.1
+    },
+    "irr": 0.1306623862918076,
+    "npv_10pct_mm": 3.9399280547338407,
+    "payback_years": 2.6666666666666665,
+    "payback_years_late_loss": null
+  },
+  "campus_run": {
+    "base": {
+      "irr": -0.3257183983806041,
+      "npv_pre_tax_usd_bn": {
+        "10%": -0.09262269411290502,
+        "8%": -0.09212339305161228
+      },
+      "npv_usd_bn": {
+        "10%": -0.0746930127915333,
+        "8%": -0.074196104499444
+      }
+    },
+    "base_case": {
+      "amortisation_years": 5,
+      "block_shares": [
+        1.0
+      ],
+      "block_start_years": [
+        2
+      ],
+      "delay_it_already_bought": false,
+      "delay_years": 0,
+      "expensed_fraction": 0.85,
+      "facility_phasing": [
+        1.0
+      ],
+      "facility_rate_mm_per_mw": 10.0,
+      "it_generations": 1,
+      "it_life_years": 2,
+      "it_mw": 10.0,
+      "it_rate_mm_per_mw": 5.0,
+      "later_revenue_factor": 1.0,
+      "other_opex_mm_per_mw_year": 0.5,
+      "power_usd_per_mwh": 50.0,
+      "pue": 1.25,
+      "revenue_mm_per_mw_year": 4.0,
+      "tax_rate": 0.2,
+      "utilisation": 0.8
+    },
+    "breakeven_revenue_mm_per_mw_year": {
+      "10%": 10.206476190476192,
+      "8%": 9.837285384615384
+    },
+    "cash_flow_usd_bn": {
+      "facility_capex": [
+        0.1,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "it_capex": [
+        0.0,
+        0.05,
+        0.0,
+        0.0
+      ],
+      "net": [
+        -0.0824,
+        -0.040600000000000004,
+        0.025396,
+        0.026595999999999998
+      ],
+      "other_opex": [
+        0.0,
+        0.0,
+        0.005,
+        0.005
+      ],
+      "power": [
+        0.0,
+        0.0,
+        0.00438,
+        0.00438
+      ],
+      "pre_tax": [
+        -0.1,
+        -0.05,
+        0.030619999999999998,
+        0.030619999999999998
+      ],
+      "revenue": [
+        0.0,
+        0.0,
+        0.04,
+        0.04
+      ],
+      "tax": [
+        -0.0176,
+        -0.0094,
+        0.005224,
+        0.004024
+      ]
+    },
+    "cited": {
+      "arithmetic": [
+        {
+          "expression": "(14 + 16) / 2 USD per W",
+          "key": "facility_rate_mm_per_mw",
+          "operands": [
+            "14",
+            "16"
+          ],
+          "operands_in_note": true,
+          "table": 15.0,
+          "value": 15.0
+        },
+        {
+          "expression": "5,800 / 200",
+          "key": "it_rate_mm_per_mw",
+          "operands": [
+            "5.8",
+            "200",
+            "29"
+          ],
+          "operands_in_note": true,
+          "table": 30.0,
+          "value": 29.0
+        },
+        {
+          "expression": "9,700 / 5 / 200",
+          "key": "revenue_mm_per_mw_year",
+          "operands": [
+            "9.7",
+            "five years",
+            "200"
+          ],
+          "operands_in_note": true,
+          "table": 9.7,
+          "value": 9.7
+        },
+        {
+          "expression": "8.51 cents per kWh x 10",
+          "key": "power_usd_per_mwh",
+          "operands": [
+            "8.51"
+          ],
+          "operands_in_note": true,
+          "table": 85.1,
+          "value": 85.1
+        },
+        {
+          "expression": "(143 + 120 + 40 + 6) / 1,000",
+          "key": "other_opex_mm_per_mw_year",
+          "operands": [
+            "143",
+            "120",
+            "40",
+            "6",
+            "1 GW"
+          ],
+          "operands_in_note": true,
+          "table": 0.309,
+          "value": 0.309
+        },
+        {
+          "expression": "(128 + 28) / 52 weeks",
+          "key": "block_start_years",
+          "operands": [
+            "128",
+            "28",
+            "156"
+          ],
+          "operands_in_note": true,
+          "table": 3.0,
+          "value": 3.0
+        },
+        {
+          "expression": "60 / 3",
+          "key": "facility_rate_2026_mm_per_mw",
+          "operands": [
+            "60",
+            "One third"
+          ],
+          "operands_in_note": true,
+          "table": 20.0,
+          "value": 20.0
+        },
+        {
+          "expression": "60 x 2 / 3",
+          "key": "it_rate_2026_mm_per_mw",
+          "operands": [
+            "60",
+            "Two thirds"
+          ],
+          "operands_in_note": true,
+          "table": 40.0,
+          "value": 40.0
+        },
+        {
+          "expression": "468 x 2.75",
+          "key": "lng_fee_revenue_mm_per_year",
+          "operands": [
+            "468",
+            "2.75"
+          ],
+          "operands_in_note": true,
+          "table": 1287.0,
+          "value": 1287.0
+        },
+        {
+          "expression": "0.81 x 520",
+          "key": "lng_om_mm_per_year",
+          "operands": [
+            "0.81",
+            "520"
+          ],
+          "operands_in_note": true,
+          "table": 421.2,
+          "value": 421.20000000000005
+        }
+      ],
+      "lng_inputs": {
+        "facility_phasing": [
+          0.15,
+          0.3,
+          0.35,
+          0.2
+        ],
+        "lng_capex_mm": 11800.0,
+        "lng_contract_years": 20.0,
+        "lng_fee_revenue_mm_per_year": 1287.0,
+        "lng_om_mm_per_year": 421.2
+      },
+      "lng_terminal": {
+        "irr": 0.034105623109724426,
+        "npv_pre_tax_usd_bn": {
+          "10%": -4.420761553329259,
+          "12%": -5.007851621730193,
+          "8%": -3.573816381900377
+        },
+        "npv_usd_bn": {
+          "10%": -3.543136445635544,
+          "12%": -4.0129525110482085,
+          "8%": -2.866941710310576
+        }
+      }
+    },
+    "f29": {
+      "list_it_mw": "ValueError: it_mw takes one value, not 2",
+      "list_lng_capex": "ValueError: lng_capex_mm takes one value, not 2"
+    },
+    "irr_at_zero_irr_revenue": 1.1102230246251565e-16,
+    "irr_by_revenue": {
+      "8": -0.026605387614426934,
+      "8.5": 0.0037005240604558454
+    },
+    "landlord": {
+      "irr": -0.39212648454432986,
+      "npv_pre_tax_usd_bn": {
+        "10%": -0.0757898887619712,
+        "8%": -0.0755701236357367
+      },
+      "npv_usd_bn": {
+        "10%": -0.06106773868748607,
+        "8%": -0.06081929308798814
+      }
+    },
+    "late_2026_prices": {
+      "breakeven_revenue_mm_per_mw_year": {
+        "10%": 12.06017142857143,
+        "8%": 11.61714246153846
+      },
+      "irr": -0.2959642440767861,
+      "npv_pre_tax_usd_bn": {
+        "10%": -0.10531642595470209,
+        "8%": -0.10438972745544377
+      },
+      "npv_usd_bn": {
+        "10%": -0.08496696976521281,
+        "8%": -0.08410865003414
+      }
+    },
+    "lng_terminal": {
+      "irr": -0.345672023414484,
+      "npv_pre_tax_usd_bn": {
+        "10%": -0.053977014349853775,
+        "8%": -0.05332636231198188
+      },
+      "npv_usd_bn": {
+        "10%": -0.0435314770911434,
+        "8%": -0.04295095294769718
+      }
+    },
+    "loaded": {
+      "amortisation_years": 5.0,
+      "block_shares": [
+        1.0
+      ],
+      "block_start_years": [
+        2.0
+      ],
+      "discount_rates": [
+        0.08,
+        0.1
+      ],
+      "expensed_fraction": 0.85,
+      "facility_phasing": [
+        1.0
+      ],
+      "facility_rate_2026_mm_per_mw": 12.0,
+      "facility_rate_mm_per_mw": 10.0,
+      "it_generations": 1.0,
+      "it_life_years": 2.0,
+      "it_mw": 10.0,
+      "it_rate_2026_mm_per_mw": 6.0,
+      "it_rate_mm_per_mw": 5.0,
+      "lng_capex_mm": 100.0,
+      "lng_contract_years": 2.0,
+      "lng_fee_revenue_mm_per_year": 30.0,
+      "lng_om_mm_per_year": 5.0,
+      "other_opex_mm_per_mw_year": 0.5,
+      "power_usd_per_mwh": 50.0,
+      "pue": 1.25,
+      "rent_usd_per_kw_month": 150.0,
+      "revenue_2026_mm_per_mw_year": 5.0,
+      "revenue_mm_per_mw_year": 4.0,
+      "tax_rate": 0.2,
+      "utilisation": 0.8
+    },
+    "main_matches_run": true,
+    "scan_points": 37,
+    "sensitivity_rows": [
+      "Revenue rate, 20 % lower or higher",
+      "All capital, 20 % higher or lower",
+      "Later contracts, 20 % lower",
+      "Power price, 50 % higher or lower",
+      "Power one year late",
+      "Power one year late, IT already bought"
+    ],
+    "table": "tests/power/datacenter/data/campus_synthetic_inputs_7106.csv",
+    "zero_irr_revenue": 8.438
+  },
+  "campus_sensitivity": {
+    "base_npv_10pct_mm": -74.6930127915333,
+    "delay": {
+      "facility_capex_mm": [
+        100.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "it_capex_mm": [
+        0.0,
+        0.0,
+        50.0,
+        0.0,
+        0.0
+      ],
+      "net_mm": [
+        -82.4,
+        0.6000000000000001,
+        -40.6,
+        25.395999999999997,
+        25.996
+      ],
+      "other_opex_mm": [
+        0.0,
+        0.0,
+        0.0,
+        5.0,
+        5.0
+      ],
+      "power_mm": [
+        0.0,
+        0.0,
+        0.0,
+        4.38,
+        4.38
+      ],
+      "revenue_mm": [
+        0.0,
+        0.0,
+        0.0,
+        40.0,
+        40.0
+      ],
+      "tax_mm": [
+        -17.6,
+        -0.6000000000000001,
+        -9.4,
+        5.224,
+        4.624
+      ]
+    },
+    "delay_bought": {
+      "facility_capex_mm": [
+        100.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "it_capex_mm": [
+        0.0,
+        50.0,
+        0.0,
+        0.0
+      ],
+      "net_mm": [
+        -82.4,
+        -40.6,
+        0.9000000000000002,
+        26.595999999999997
+      ],
+      "other_opex_mm": [
+        0.0,
+        0.0,
+        0.0,
+        5.0
+      ],
+      "power_mm": [
+        0.0,
+        0.0,
+        0.0,
+        4.38
+      ],
+      "revenue_mm": [
+        0.0,
+        0.0,
+        0.0,
+        40.0
+      ],
+      "tax_mm": [
+        -17.6,
+        -9.4,
+        -0.9000000000000002,
+        4.024
+      ]
+    },
+    "f28_one_year_life": "ValueError: the delay must be shorter than the IT life",
+    "inputs": {
+      "amortisation_years": 5,
+      "block_shares": [
+        1.0
+      ],
+      "block_start_years": [
+        2
+      ],
+      "expensed_fraction": 0.85,
+      "facility_phasing": [
+        1.0
+      ],
+      "facility_rate_mm_per_mw": 10.0,
+      "it_generations": 1,
+      "it_life_years": 2,
+      "it_mw": 10.0,
+      "it_rate_mm_per_mw": 5.0,
+      "later_revenue_factor": 0.75,
+      "other_opex_mm_per_mw_year": 0.5,
+      "power_usd_per_mwh": 50.0,
+      "pue": 1.25,
+      "rate": 0.1,
+      "revenue_mm_per_mw_year": 4.0,
+      "tax_rate": 0.2,
+      "utilisation": 0.8
+    },
+    "later_generation": {
+      "facility_capex_mm": [
+        100.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "it_capex_mm": [
+        0.0,
+        50.0,
+        0.0,
+        50.0,
+        0.0,
+        0.0
+      ],
+      "net_mm": [
+        -82.4,
+        -40.6,
+        25.395999999999997,
+        -15.804000000000002,
+        17.696,
+        17.696
+      ],
+      "other_opex_mm": [
+        0.0,
+        0.0,
+        5.0,
+        5.0,
+        5.0,
+        5.0
+      ],
+      "power_mm": [
+        0.0,
+        0.0,
+        4.38,
+        4.38,
+        4.38,
+        4.38
+      ],
+      "revenue_mm": [
+        0.0,
+        0.0,
+        40.0,
+        40.0,
+        30.0,
+        30.0
+      ],
+      "tax_mm": [
+        -17.6,
+        -9.4,
+        5.224,
+        -3.5760000000000005,
+        2.9240000000000004,
+        2.9240000000000004
+      ]
+    },
+    "sensitivity": {
+      "All capital, 20 % higher or lower": [
+        {
+          "changed": {
+            "facility_rate_mm_per_mw": 12.0,
+            "it_rate_mm_per_mw": 6.0
+          },
+          "npv_10pct_mm": -97.0016590960362
+        },
+        {
+          "changed": {
+            "facility_rate_mm_per_mw": 8.0,
+            "it_rate_mm_per_mw": 4.0
+          },
+          "npv_10pct_mm": -52.38436648703039
+        }
+      ],
+      "Later contracts, 20 % lower": [
+        {
+          "changed": {
+            "later_revenue_factor": 0.8
+          },
+          "npv_10pct_mm": -74.6930127915333
+        }
+      ],
+      "Power one year late": [
+        {
+          "changed": {
+            "delay_years": 1
+          },
+          "npv_10pct_mm": -74.91570664237574
+        }
+      ],
+      "Power one year late, IT already bought": [
+        {
+          "changed": {
+            "delay_it_already_bought": true,
+            "delay_years": 1
+          },
+          "npv_10pct_mm": -93.99550831728538
+        }
+      ],
+      "Power price, 50 % higher or lower": [
+        {
+          "changed": {
+            "power_usd_per_mwh": 75.0
+          },
+          "npv_10pct_mm": -77.32860975498363
+        },
+        {
+          "changed": {
+            "power_usd_per_mwh": 25.0
+          },
+          "npv_10pct_mm": -72.05741582808297
+        }
+      ],
+      "Revenue rate, 20 % lower or higher": [
+        {
+          "changed": {
+            "revenue_mm_per_mw_year": 3.2
+          },
+          "npv_10pct_mm": -84.32076425619202
+        },
+        {
+          "changed": {
+            "revenue_mm_per_mw_year": 4.8
+          },
+          "npv_10pct_mm": -65.06526132687458
+        }
+      ]
+    },
+    "sensitivity_order": [
+      "Revenue rate, 20 % lower or higher",
+      "All capital, 20 % higher or lower",
+      "Later contracts, 20 % lower",
+      "Power price, 50 % higher or lower",
+      "Power one year late",
+      "Power one year late, IT already bought"
+    ]
+  },
+  "commissioning": {
+    "at_limit": {
+      "errors": [],
+      "failed": 0,
+      "not_run": 5,
+      "passed": 1
+    },
+    "below_limit": {
+      "errors": [],
+      "failed": 1,
+      "not_run": 5,
+      "passed": 0
+    },
+    "below_limit_punch": [
+      "FAT-001 critical: Insulation resistance test: 99.9 MOhm (criterion: R >= 100 MOhm)"
+    ],
+    "f20_duplicate": "ValueError: duplicate result for FAT-001",
+    "fat_001_criterion": "R >= 100 MOhm",
+    "fat_dependencies": [
+      [],
+      [
+        "FAT-001"
+      ],
+      [
+        "FAT-002"
+      ],
+      [
+        "FAT-003"
+      ],
+      [
+        "FAT-004"
+      ],
+      [
+        "FAT-005"
+      ]
+    ],
+    "fat_step_ids": [
+      "FAT-001",
+      "FAT-002",
+      "FAT-003",
+      "FAT-004",
+      "FAT-005",
+      "FAT-006"
+    ],
+    "inputs": {
+      "at_limit": "0.1 GOhm",
+      "below_limit": "99.9 MOhm",
+      "subsystems": [
+        "UPS"
+      ]
+    }
+  },
+  "critical_power": {
+    "availability": {
+      "availability": 0.998816,
+      "capacity_outage_table": [
+        {
+          "capacity_out": 0.0,
+          "cumulative_probability": 1.0,
+          "probability": 0.941192
+        },
+        {
+          "capacity_out": 500.0,
+          "cumulative_probability": 0.058808,
+          "probability": 0.057624
+        },
+        {
+          "capacity_out": 1000.0,
+          "cumulative_probability": 0.001184,
+          "probability": 0.001176
+        },
+        {
+          "capacity_out": 1500.0,
+          "cumulative_probability": 8e-06,
+          "probability": 8e-06
+        }
+      ],
+      "installed_kw": 1500.0,
+      "load_kw": 900.0,
+      "loss_of_load_h_per_yr": 10.371839999999999,
+      "loss_of_load_probability": 0.001184,
+      "meets_n_plus_k": true,
+      "review": [],
+      "units_installed": 3,
+      "units_required_n": 2,
+      "warnings": [
+        "Independent two-state units assumed. Common-cause failure, repair crews and switching are outside this capacity screen. Dependencies can change availability in either direction."
+      ]
+    },
+    "inputs": {
+      "availability_load_kw": 900.0,
+      "derating": 0.8,
+      "forced_outage_rates": [
+        0.02,
+        0.02,
+        0.02
+      ],
+      "load_at_limit_kw": 1200.0,
+      "load_over_limit_kw": 1300.0,
+      "module_kw": [
+        500.0,
+        500.0,
+        500.0,
+        500.0
+      ],
+      "unit_kw": [
+        500.0,
+        500.0,
+        500.0
+      ]
+    },
+    "screen_at_limit": {
+      "concurrently_maintainable": true,
+      "derating_product": 0.8,
+      "design_it_load_kw": 1200.0,
+      "fault_tolerant": false,
+      "installed_kw": 1600.0,
+      "maintenance_unit": null,
+      "normal_shortfall_kw": 0.0,
+      "path_load_kw": [
+        300.0,
+        300.0,
+        300.0,
+        300.0
+      ],
+      "review": [],
+      "single_points_of_failure": [
+        "parallel bus: the common output bus of the paralleled modules is shared by all of them (assumed from the topology; not modelled)"
+      ],
+      "topology": "N+1",
+      "usable_kw": 1600.0,
+      "usable_kw_per_path": [
+        400.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "utilisation": 0.75,
+      "warnings": [
+        "capacity view only: switchgear, transfer switches, cables, controls, transfer time and ride-through are not checked"
+      ],
+      "worst_single_failure": {
+        "remaining_kw": 1200.0,
+        "shortfall_kw": 0.0,
+        "unit": "module 1"
+      }
+    },
+    "screen_over_limit": {
+      "concurrently_maintainable": false,
+      "derating_product": 0.8,
+      "design_it_load_kw": 1300.0,
+      "fault_tolerant": false,
+      "installed_kw": 1600.0,
+      "maintenance_unit": null,
+      "normal_shortfall_kw": 0.0,
+      "path_load_kw": [
+        325.0,
+        325.0,
+        325.0,
+        325.0
+      ],
+      "review": [],
+      "single_points_of_failure": [
+        "module 1: its loss leaves 100 kW of load not carried",
+        "module 2: its loss leaves 100 kW of load not carried",
+        "module 3: its loss leaves 100 kW of load not carried",
+        "module 4: its loss leaves 100 kW of load not carried",
+        "parallel bus: the common output bus of the paralleled modules is shared by all of them (assumed from the topology; not modelled)"
+      ],
+      "topology": "N+1",
+      "usable_kw": 1600.0,
+      "usable_kw_per_path": [
+        400.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "utilisation": 0.8125,
+      "warnings": [
+        "declared N+1 fails: loss of the 1 largest modules leaves 100 kW unserved",
+        "capacity view only: switchgear, transfer switches, cables, controls, transfer time and ride-through are not checked"
+      ],
+      "worst_single_failure": {
+        "remaining_kw": 1200.0,
+        "shortfall_kw": 100.0,
+        "unit": "module 1"
+      }
+    }
+  },
+  "datacenter": {
+    "bottleneck_kva": 100.0,
+    "cascaded_efficiency": 0.30000000000000004,
+    "effective_capacity_kva": 30.000000000000004,
+    "f25_spofs_repeated_in_one_path": [],
+    "inputs": {
+      "efficiencies": [
+        0.5,
+        0.75,
+        0.8
+      ],
+      "ratings_kva": [
+        400.0,
+        200.0,
+        100.0
+      ],
+      "sts_kva": 500.0,
+      "switchgear_kva": 2000.0,
+      "ups_kva": 500.0
+    },
+    "spofs_independent": [],
+    "spofs_shared": [
+      "switchgear"
+    ],
+    "tier_empty": 1,
+    "tier_independent": 3,
+    "tier_shared": 2
+  },
+  "ems": {
+    "f21_boolean_load": "ValueError: load_kw must be a real number",
+    "f21_nan_load": "ValueError: load_kw must be finite and >= 0",
+    "f21_negative_load": "ValueError: load_kw must be finite and >= 0",
+    "f22_bess_dispatch_kw": 30.0,
+    "grid_dispatch_kw": {
+      "bess": 50.0,
+      "diesel": 250.0,
+      "pv": 300.0
+    },
+    "inputs": {
+      "assets": [
+        [
+          "diesel",
+          "genset",
+          400.0,
+          0.25,
+          2
+        ],
+        [
+          "bess",
+          "bess",
+          50.0,
+          0.05,
+          1
+        ],
+        [
+          "pv",
+          "pv",
+          300.0,
+          0.0,
+          1
+        ]
+      ],
+      "bess": {
+        "capacity_kwh": 100.0,
+        "max_power_kw": 50.0,
+        "soc": 0.32,
+        "soc_max": 0.9,
+        "soc_min": 0.1
+      },
+      "dispatch_load_kw": 600.0,
+      "f22_bess_asset_kw": 30.0,
+      "update_load_kw": 900.0
+    },
+    "island_dispatch_kw": {
+      "bess": 19.99999999999996,
+      "diesel": 280.00000000000006,
+      "pv": 300.0
+    },
+    "island_update": {
+      "frequency_hz": 59.7,
+      "generation_kw": 720.0,
+      "grid_import_kw": 0.0,
+      "mode": "islanded",
+      "unserved_kw": 180.0
+    }
+  },
   "fault": {
     "infinite_bus": {
       "fault_current_a": 31377.732021175314,
@@ -129,6 +1134,74 @@
       "source_percent_impedance": 0.9734122423617917,
       "total_percent_impedance": 6.723412242361792,
       "x_over_r": null
+    }
+  },
+  "goose": {
+    "app_id_above_range": "ValueError: app_id must be an integer in range 0x0000–0x3FFF",
+    "bind_app_id_and_missing": {
+      "issues": [
+        "app_id mismatch: subscriber=153, publisher=1",
+        "input 'mag' is not an attribute of dataset 'IED1/LLN0$DS_GOOSE1'",
+        "input 't' is not an attribute of dataset 'IED1/LLN0$DS_GOOSE1'"
+      ],
+      "pass": false
+    },
+    "bind_carried": {
+      "issues": [],
+      "pass": true
+    },
+    "bind_missing": {
+      "issues": [
+        "input 'mag' is not an attribute of dataset 'IED1/LLN0$DS_GOOSE1'"
+      ],
+      "pass": false
+    },
+    "f23_min_above_max": "accepted",
+    "f23_zero_min": "accepted",
+    "inputs": {
+      "access_point": "AP1",
+      "app_id": 1,
+      "attributes": [
+        [
+          "stVal",
+          "BOOLEAN",
+          true
+        ],
+        [
+          "q",
+          "QUALITY",
+          "good"
+        ]
+      ],
+      "cb_ref": "IED1/LLN0$GO$gcb01",
+      "conf_rev": 1,
+      "dataset_ref": "IED1/LLN0$DS_GOOSE1",
+      "f23_times_ms": [
+        2000,
+        0
+      ],
+      "ied": "IED1",
+      "logical_device": "LD0",
+      "max_time_ms": 1000,
+      "min_time_ms": 4
+    },
+    "scl_fcda": [
+      {
+        "daName": "stVal",
+        "daType": "BOOLEAN"
+      },
+      {
+        "daName": "q",
+        "daType": "QUALITY"
+      }
+    ],
+    "scl_goose_control": {
+      "appID": "0x1",
+      "cbRef": "IED1/LLN0$GO$gcb01",
+      "confRev": 1,
+      "datSet": "IED1/LLN0$DS_GOOSE1",
+      "maxTime": 1000,
+      "minTime": 4
     }
   },
   "grading": {

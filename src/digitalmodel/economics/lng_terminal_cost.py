@@ -302,6 +302,8 @@ def fit_unit_cost_model(
     if not present.all():
         missing = [name for name, ok in zip(FACTORS, present) if not ok]
         raise ValueError(f"no project carries factor(s) {missing}")
+    if np.linalg.matrix_rank(x) < k:
+        raise ValueError("unit cost design matrix is rank deficient")
     xtx_inv = np.linalg.inv(x.T @ x)
     beta = xtx_inv @ x.T @ yv
     resid = yv - x @ beta
@@ -369,6 +371,7 @@ def overrun_reference(
         if p.status == "operating"
         and p.region in regions
         and p.cost_growth_pct is not None
+        and math.isfinite(p.cost_growth_pct)
         and p.cost_growth_basis in ("latest_vs_announced", "reported_on_budget")
     }
     if len(growth) < 3:
@@ -410,6 +413,7 @@ def sensitivity(
     model: UnitCostModel,
     spec: ProjectSpec,
     *,
+    confidence: float = 0.8,
     capacity_range: tuple[float, float] = (5.0, 20.0),
     overrun: OverrunReference | None = None,
     adders_usd_bn: dict[str, float] | None = None,
@@ -430,7 +434,7 @@ def sensitivity(
     region changes, so that a region is compared on the basis its projects
     reported (for example ``{"australia": "integrated_upstream"}``).
     """
-    base = estimate(model, spec)
+    base = estimate(model, spec, confidence)
     bars: list[SensitivityBar] = []
 
     def total(**changes) -> float:
@@ -581,6 +585,7 @@ def worked_example(
     bars = sensitivity(
         model,
         TYPICAL,
+        confidence=confidence,
         overrun=overruns[region_key],
         adders_usd_bn=adders,
         support={f["factor"]: f["projects"] for f in factors},

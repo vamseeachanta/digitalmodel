@@ -14,7 +14,7 @@ Cross-flow amplitude (F105 Sec 4.4.4, Fig 4-5):
     Vr_1 = 7 − (7 − Vr_onset)/1.15 × (1.3 − A1_CF)        peak (Feb 2006 edition)
     Piecewise from Vr_onset → Vr_1 → Vr_end=16
 
-Stress (F105 Feb 2006 Sec 6.7 Eq 6.9, Table 6-1; Sec 4.3.3 / 4.4.3):
+Stress (F105 Feb 2006, clause and equation locators assumed, Sec 6.7 Eq 6.9, Table 6-1, Sec 4.3.3 / 4.4.3):
     A_unit = C4 (1 + CSF) D (D − t) E / L²      unit-diameter stress amplitude
     S      = 2 × A_unit × (A/D)                 stress range (ψ = γ_s = 1)
 CSF is the opt-in PipeSpanInput.concrete_stiffness_factor (default 0, F105 Sec. 6.2.3).
@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import math
 
-from .models import BoundaryConditionF105, PipeSpanInput, hydrodynamic_diameter
+from .models import BoundaryConditionF105, PipeSpanInput, combined_velocity, hydrodynamic_diameter, validated_csf
 from .span_natural_frequency import SpanNaturalFrequency, _validate_finite
 
 # Fixed-pinned C4 from Euler-Bernoulli beam theory (assumed; not in Table 6-1).
@@ -66,6 +66,7 @@ class SpanVIVAmplitude:
         m_e: float,
     ) -> None:
         self._inp = inp
+        _validate_finite("Ks", Ks, minimum=0.0)
         self._Ks = Ks
         self._fn_IL = fn_IL
         self._fn_CF = fn_CF
@@ -79,9 +80,7 @@ class SpanVIVAmplitude:
     def _Ur(self, fn: float) -> float:
         SpanNaturalFrequency(self._inp).require_axial_stability()
         _validate_finite("fn", fn, strictly_positive=True)
-        wave_v = self._inp.wave_velocity_ms
-        total_v = self._inp.current_velocity_ms + (0.0 if wave_v is None else wave_v)
-        return total_v / (fn * hydrodynamic_diameter(self._inp))
+        return combined_velocity(self._inp) / (fn * hydrodynamic_diameter(self._inp))
 
     def _seabed_prox(self) -> float:
         e_D = self._inp.seabed_gap_m / hydrodynamic_diameter(self._inp)
@@ -179,16 +178,19 @@ class SpanVIVAmplitude:
         beam-theory C4 = 10.2160 (assumed, see _C4_FIXED_PINNED_BEAM).
         E is taken as EI / I_steel so that it matches the supplied EI.
         """
+        inp = self._inp
+        csf = validated_csf(inp.concrete_stiffness_factor)
         if A_over_D <= 0.0:
             return 0.0
-        inp = self._inp
-        c4 = _C4_TABLE_6_1.get(inp.bc, _C4_TABLE_6_1[BoundaryConditionF105.PINNED_PINNED])
+        if not isinstance(inp.bc, BoundaryConditionF105):
+            raise ValueError("bc must be a BoundaryConditionF105")
+        c4 = _C4_TABLE_6_1[inp.bc]
         D_s = inp.od_m
         t = inp.wt_m
         id_m = D_s - 2.0 * t
         I_sec = math.pi / 64.0 * (D_s**4 - id_m**4)
         E = self._EI / I_sec
-        unit_stress_pa = (c4 * (1.0 + inp.concrete_stiffness_factor)
+        unit_stress_pa = (c4 * (1.0 + csf)
                           * hydrodynamic_diameter(inp) * (D_s - t) * E / inp.span_length_m**2)
         return 2.0 * unit_stress_pa * A_over_D / 1.0e6  # Pa → MPa
 

@@ -211,9 +211,7 @@ def _build_html_report(
                 and math.isfinite(hs.displacement_volume)
                 and hs.displacement_volume > 0
             ):
-                # OrcaWave WebHelp, Results: Hydrostatics, Hydrostatic stiffness
-                # matrix (online edition accessed 2026-10-19): C44=rho*g*V*GM_T,
-                # C55=rho*g*V*GM_L for a free-floating displacement body.
+                # Remove coupling to heave before assessing free-floating stability.
                 stability = compute_stability(
                     report_data.hydrostatics,
                     rho=environment.water_density,

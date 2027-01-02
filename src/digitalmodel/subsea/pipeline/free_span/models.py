@@ -8,6 +8,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum
 
+from digitalmodel.common import validate
+
 
 class BoundaryConditionF105(Enum):
     """Span end conditions (F105 Table 6-1)."""
@@ -164,12 +166,45 @@ class PipeSpanInput:
     # Concrete stiffness factor CSF (#7298), appended likewise. Opt-in: the default
     # 0.0 keeps the bare steel stiffness, as F105 (2006) Sec. 6.2.3 normally
     # disregards the coating's stiffening. When given (for example from
-    # concrete_stiffening.concrete_stiffness_factor), it enters as in F105 (2006)
+    # concrete_stiffening.concrete_stiffness_factor), it enters as assumed for F105 (2006)
     # Sec. 6.7.2, f1 ~ C1 sqrt(1 + CSF) ..., Pcr = (1 + CSF) C2 pi^2 EI / Leff^2,
     # and Sec. 6.7.5, A = C4 (1 + CSF) D (Ds - t) E / Leff^2. EI stays the steel
-    # value. Sec. 6.2.5 then requires the field-joint bending stresses to be
-    # accounted for; that check is not made here.
+    # value. Check field-joint bending separately (Sec. 6.2.5 assumed).
     concrete_stiffness_factor: float = 0.0
+
+
+def combined_velocity(inp: PipeSpanInput) -> float:
+    """Add finite, non-negative real current and wave speeds at the pipe [m/s].
+
+    A sea state requires three positive finite real scalars and an explicit
+    wave speed, which may be zero. Only a missing sea state permits omitted Uw.
+    """
+    if not isinstance(inp, PipeSpanInput):
+        raise TypeError("inp must be a PipeSpanInput")
+    current = validate.non_negative("current_velocity_ms", inp.current_velocity_ms)
+    if any(value is not None for value in (inp.Hs_m, inp.Tp_s, inp.water_depth_m)):
+        if inp.wave_velocity_ms is None:
+            raise ValueError("Resolve wave_velocity_ms before screening a sea state")
+        for name in ("Hs_m", "Tp_s", "water_depth_m"):
+            validate.positive(name, getattr(inp, name))
+    if inp.wave_velocity_ms is None:
+        return current
+    wave = validate.non_negative("wave_velocity_ms", inp.wave_velocity_ms)
+    return validate.finite("combined_velocity", current + wave)
+
+
+def validated_csf(value: float, name: str = "concrete_stiffness_factor") -> float:
+    """Check the opt-in factor before crediting stiffness or computing stress.
+
+    Accepted domain: a finite real scalar >= 0 (Python or NumPy integer or
+    float), through ``digitalmodel.common.validate.non_negative``. Booleans,
+    None, NaN, infinities, text, complex, datetime and timedelta values are
+    refused with ValueError.
+    """
+    try:
+        return validate.non_negative(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def hydrodynamic_diameter(inp: PipeSpanInput) -> float:
@@ -226,7 +261,7 @@ class SpanVIVResult:
     span_utilization: float   # span_length_m / allowable_span_m
     # Criterion that gives allowable_span_m. The ULS check (F105 Sec. 2.5) is not included.
     allowable_span_criterion: str = ""
-    # F105 (2006) Sec. 2.3.6: direct wave action needs its own fatigue analysis.
+    # F105 (2006) Sec. 2.3.6 (location assumed pending edition verification).
     wave_fatigue_check_required: bool = False
 
     # Origin of fn_IL / fn_CF. A plain class attribute, not a dataclass field,

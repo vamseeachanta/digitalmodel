@@ -58,8 +58,10 @@ You cannot:
   connected-tank geometry, published as aggregate results only;
 - validate the result against a real vessel: no model or full-scale test is cited;
 - treat the result as a design value: it is a screening estimate on invented tank
-  geometry, and the 18 s results lie below the 20 s band in which the tank moment
-  fit is validated.
+  geometry. The 20 s lower limit of the tank moment fit applies to forcing
+  period. For the 18 s natural period at both damping ratios, the coupled peaks
+  fall below 20 s for alpha 0.02, 0.05 and 0.10 and above it for 0.15 and 0.20.
+  Each sweep still includes forcing periods below the limit.
 
 Output: a table of your values against the expected values, and a file
 my-results.json in this form, with the result ids of

@@ -1,0 +1,1 @@
+- Riser screening preserves weld hoop stress, inclusive campaign depth limits, blank scan stations and distinct joint IDs. FFS helpers reject invalid array inputs and missing inspection timestamps.

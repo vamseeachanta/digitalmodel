@@ -10,16 +10,23 @@ Process sources, cited by document and section name:
 * ASHRAE Guideline 0, The Commissioning Process: the phase structure (pre-design,
   design, construction, occupancy and operations), the Owner's Project
   Requirements, the commissioning plan, construction checklists and the systems
-  manual.
+  manual. Title, phase structure and content are assumed: no ASHRAE table of
+  contents or scope page was confirmed in this run.
 * ASHRAE Guideline 1.1, HVAC&R Technical Requirements for the Commissioning
   Process: the technical content of HVAC&R construction checklists and
-  functional performance tests.
-* NETA Acceptance Testing Specifications (ATS): the two test categories for
-  each electrical device, visual and mechanical inspection and electrical
-  tests, named by category.
-* NFPA 70E, Standard for Electrical Safety in the Workplace: establishing an
-  electrically safe work condition and the approach boundaries, for the gate
-  before any energized work.
+  functional performance tests. Title and content are assumed: no ASHRAE table
+  of contents or scope page was confirmed in this run.
+* ANSI/NETA ATS, Standard for Acceptance Testing Specifications for Electrical
+  Power Equipment and Systems (title as on the NETA standard page): field
+  acceptance tests and inspections. The grouping of each device's tests into
+  visual and mechanical inspection and electrical tests is assumed: the NETA
+  page does not name these categories and its table of contents was not
+  confirmed.
+* Factory witness tests are held at the maker's works under the product standard
+  and the purchase specification, not under ATS; they are credited to an
+  assumed project purchase specification.
+* NFPA 70E, Standard for Electrical Safety in the Workplace, informs the
+  assumed project screening rule for enclosure work.
 
 Locators are given to document and section-name level. Section, clause and
 table numbers were not checked against the standards in this run, so they are
@@ -32,12 +39,31 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 
+import numpy as np
+
 from digitalmodel.common import validate
 
-ASHRAE_0 = "ASHRAE Guideline 0, The Commissioning Process (phase structure and construction checklists)"
-ASHRAE_11 = "ASHRAE Guideline 1.1, HVAC&R Technical Requirements for the Commissioning Process"
-NETA_ATS = "NETA Acceptance Testing Specifications (ATS), visual and mechanical inspection and electrical test categories"
-NFPA_70E = "NFPA 70E, Standard for Electrical Safety in the Workplace (electrically safe work condition, approach boundaries)"
+ASHRAE_0 = (
+    "ASHRAE Guideline 0, The Commissioning Process (phase structure and construction "
+    "checklists; title and structure assumed, table of contents not confirmed)"
+)
+ASHRAE_11 = (
+    "ASHRAE Guideline 1.1, HVAC&R Technical Requirements for the Commissioning Process "
+    "(title and content assumed, table of contents not confirmed)"
+)
+NETA_ATS = (
+    "ANSI/NETA ATS, Standard for Acceptance Testing Specifications for Electrical Power "
+    "Equipment and Systems (field acceptance tests; the visual and mechanical inspection "
+    "and electrical test categories are assumed, table of contents not confirmed)"
+)
+FACTORY_WITNESS_SOURCE = (
+    "project purchase specification (assumed): factory witness tests are held at the "
+    "maker's works under the product standard and the purchase specification"
+)
+NFPA_70E = (
+    "assumed project screening rule informed by NFPA 70E, Standard for Electrical "
+    "Safety in the Workplace (electrically safe work condition, approach boundaries)"
+)
 
 SCREENING_NOTICE = (
     "Generated checklist for screening and planning. It is not a sign-off, not a "
@@ -337,14 +363,22 @@ def _tags(entry: Mapping, index: int) -> list[str]:
     if not isinstance(tag, str) or not tag.strip():
         raise ValueError(f"equipment_list[{index}] must have a non-empty string tag")
     etype = entry.get("type")
-    if etype not in _EQUIPMENT:
+    if not isinstance(etype, str) or etype not in _EQUIPMENT:
         raise ValueError(
             f"equipment_list[{index}] type {etype!r} is unknown; use one of "
             f"{', '.join(sorted(_EQUIPMENT))}"
         )
-    quantity = entry.get("quantity", 1)
-    if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity < 1:
-        raise ValueError(f"equipment_list[{index}] quantity must be an integer >= 1")
+    raw = entry.get("quantity", 1)
+    name = f"equipment_list[{index}] quantity"
+    try:
+        # validate refuses booleans, NumPy booleans, timedelta and datetime
+        # (NumPy kinds m and M), complex, masked, text, None and non-finite values.
+        number = validate.positive(name, raw)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must be an integer >= 1: {exc}") from None
+    if not isinstance(raw, (int, np.integer)) or number < 1:
+        raise ValueError(f"{name} must be an integer >= 1, got {raw!r}")
+    quantity = int(raw)
     if quantity == 1:
         return [tag]
     return [f"{tag}-{n}" for n in range(1, quantity + 1)]
@@ -361,13 +395,16 @@ def commissioning_script_generator(
     ----------
     equipment_list:
         Equipment in the system, each ``{"tag": str, "type": str,
-        "quantity": int (optional, default 1)}``. A quantity above 1 is
+        "quantity": int (optional, default 1)}``. Accepted quantity: a
+        Python or NumPy integer >= 1, checked with ``validate.positive``;
+        booleans, floats, text, timedelta, datetime, complex, masked and
+        non-finite values are refused. A quantity above 1 is
         expanded to ``<tag>-1 ... <tag>-n``. Accepted types are the keys of
         the module's equipment table.
     system_type:
-        One of :data:`SYSTEM_TYPES`.
+        One of :data:`SYSTEM_TYPES` (text); anything else is refused.
     phase:
-        One of :data:`PHASES`. ``predesign`` and ``design`` return process
+        One of :data:`PHASES` (text); anything else is refused. ``predesign`` and ``design`` return process
         deliverables only; ``construction`` returns the pre-functional
         checklist and the functional tests; ``occupancy_operations`` returns
         the deferred and seasonal testing and the systems-manual items.
@@ -375,9 +412,9 @@ def commissioning_script_generator(
     The result lists, for each item, the equipment tag, the step, the pass
     criterion and the source document. Nothing in it is a sign-off.
     """
-    if phase not in PHASES:
+    if not isinstance(phase, str) or phase not in PHASES:
         raise ValueError(f"phase must be one of {', '.join(PHASES)}")
-    if system_type not in SYSTEM_TYPES:
+    if not isinstance(system_type, str) or system_type not in SYSTEM_TYPES:
         raise ValueError(f"system_type must be one of {', '.join(sorted(SYSTEM_TYPES))}")
     if not isinstance(equipment_list, Sequence) or isinstance(equipment_list, (str, bytes)):
         raise ValueError("equipment_list must be a sequence of mappings")
@@ -412,14 +449,6 @@ def commissioning_script_generator(
             pre_source = ASHRAE_11 if mech else NETA_ATS
             fun_source = ASHRAE_11 if mech else NETA_ATS
             sources.add(pre_source)
-            for step, criterion in spec["prefunctional"]:
-                prefunctional.append({
-                    "equipment_tag": tag,
-                    "equipment_type": etype,
-                    "step": step,
-                    "pass_criteria": criterion,
-                    "source": pre_source,
-                })
             for step, criterion in spec.get("safety", []):
                 sources.add(NFPA_70E)
                 prefunctional.append({
@@ -428,6 +457,14 @@ def commissioning_script_generator(
                     "step": step,
                     "pass_criteria": criterion,
                     "source": NFPA_70E,
+                })
+            for step, criterion in spec["prefunctional"]:
+                prefunctional.append({
+                    "equipment_tag": tag,
+                    "equipment_type": etype,
+                    "step": step,
+                    "pass_criteria": criterion,
+                    "source": pre_source,
                 })
             for step, criterion in spec["functional"]:
                 sources.add(fun_source)
@@ -480,10 +517,15 @@ def commissioning_script_generator(
     if system["discipline"] == "electrical":
         witness_points.append({
             "witness": "engineer of record",
-            "activity": "factory witness test and protective-device settings verification",
+            "activity": "protective-device settings verification",
             "source": NETA_ATS,
         })
-        sources.add(NETA_ATS)
+        witness_points.append({
+            "witness": "engineer of record",
+            "activity": "factory witness test",
+            "source": FACTORY_WITNESS_SOURCE,
+        })
+        sources.update((NETA_ATS, FACTORY_WITNESS_SOURCE))
 
     trend_logs = [
         {"point": point, "minimum_duration_hours": 24,
@@ -522,6 +564,15 @@ def commissioning_script_generator(
     }
 
 
+def _ohm_text(value: float) -> str:
+    """Shortest text that reads back as exactly ``value`` (``repr``), without a
+    trailing ``.0``: 1.0 -> "1", 0.9999999 -> "0.9999999". The ``:g`` format
+    keeps only six significant digits and can print two different values alike.
+    ``value`` is a float already accepted by ``validate``."""
+    text = repr(float(value))
+    return text[:-2] if text.endswith(".0") else text
+
+
 def energization_readiness_check(
     equipment_type: str,
     test_records_present: Sequence[str],
@@ -540,7 +591,7 @@ def energization_readiness_check(
     Parameters
     ----------
     equipment_type:
-        One of the module's equipment types.
+        One of the module's equipment types (text); anything else is refused.
     test_records_present:
         Records of passed acceptance tests, by name. Unknown names are refused so a
         misspelled record cannot pass as present.
@@ -548,9 +599,12 @@ def energization_readiness_check(
         Measured ground-electrode resistance [ohm], or ``None`` when no
         measurement exists. Where the equipment type requires a ground
         resistance record, ``None`` leaves the screen unevaluated and the
-        verdict is not ready. Accepted: a finite real scalar >= 0 (Python or
-        NumPy); booleans, text, complex, masked and non-finite values are
-        refused.
+        verdict is not ready. For a type whose record set has no
+        ground_resistance record the value is recorded in ``inputs`` and a
+        warning says it was not screened; it does not change the verdict.
+        Accepted: a finite real scalar >= 0 (Python or NumPy), checked with
+        ``validate.non_negative``; booleans, NumPy booleans, text, complex,
+        timedelta, datetime, masked and non-finite values are refused.
     protection_settings_set:
         Protective-device settings applied from the approved coordination
         study (electrical equipment) or safety and interlock set points
@@ -559,12 +613,16 @@ def energization_readiness_check(
         As-built drawings and the one-line diagram issued for the scope.
     ground_resistance_limit_ohm:
         Project ground-resistance limit [ohm] from the specification or the
-        authority having jurisdiction. Accepted: a finite real scalar > 0.
+        authority having jurisdiction. Accepted: a finite real scalar > 0
+        (Python or NumPy), checked with ``validate.positive``; booleans, NumPy
+        booleans, text, complex, timedelta, datetime, masked and non-finite
+        values are refused. The result names its basis ``caller-supplied
+        limit``, since the call does not say which document set it.
         ``None`` screens against ``GROUND_RESISTANCE_THRESHOLD_OHM`` and the
         result names that default as its basis. A reading equal to the limit
         (within a relative 1e-9) passes.
     safe_work_condition_confirmed:
-        Electrical equipment only: the caller confirms the NFPA 70E gate
+        Electrical equipment only: the caller confirms the assumed project rule
         returned as ``energized_work_gate`` (an electrically safe work
         condition established and the approach boundaries posted before any
         work inside the enclosure). The default ``False`` is not confirmed,
@@ -572,7 +630,7 @@ def energization_readiness_check(
         gate does not apply (``safe_work_gate_applies`` is false) and the flag
         does not change the verdict. Accepted: ``True`` or ``False``.
     """
-    if equipment_type not in _REQUIRED_RECORDS:
+    if not isinstance(equipment_type, str) or equipment_type not in _REQUIRED_RECORDS:
         raise ValueError(
             f"equipment_type must be one of {', '.join(sorted(_REQUIRED_RECORDS))}"
         )
@@ -580,6 +638,8 @@ def energization_readiness_check(
         test_records_present, Sequence
     ):
         raise ValueError("test_records_present must be a sequence of record names")
+    if any(not isinstance(record, str) for record in test_records_present):
+        raise ValueError("test_records_present must contain only record names")
     unknown = sorted(set(test_records_present) - _KNOWN_RECORDS)
     if unknown:
         raise ValueError(
@@ -598,7 +658,7 @@ def energization_readiness_check(
             limit_basis = "screening default: assumed pending project confirmation"
         else:
             limit = validate.positive("ground_resistance_limit_ohm", ground_resistance_limit_ohm)
-            limit_basis = "caller: project specification"
+            limit_basis = "caller-supplied limit"
     except TypeError as exc:
         raise ValueError(str(exc)) from None
 
@@ -606,7 +666,9 @@ def energization_readiness_check(
     electrical = _EQUIPMENT[equipment_type]["discipline"] == "electrical"
     record_source = NETA_ATS if electrical else ASHRAE_11
     gaps: list[dict] = []
+    warnings: list[str] = []
     sources = {record_source, ASHRAE_0}
+    screens_ground = "ground_resistance" in required
 
     present = set(test_records_present)
     for record in required:
@@ -624,14 +686,22 @@ def energization_readiness_check(
                 "source": record_source,
             })
 
-    if "ground_resistance" in required and r_ground is None and "ground_resistance" in present:
+    if not screens_ground:
+        if r_ground is not None:
+            # The record set of this type has no ground resistance record, so the
+            # electrical grounding screen does not apply: record the value only.
+            warnings.append(
+                f"measured ground resistance {_ohm_text(r_ground)} ohm recorded but not screened: "
+                f"the {equipment_type} record set has no ground_resistance record"
+            )
+    elif r_ground is None and "ground_resistance" in present:
         # The record name alone leaves the criterion unevaluated: without the
         # measured value the verdict cannot be ready. When the record itself is
         # absent the missing-record gap above already says so.
         gaps.append({
             "gap": (
                 "ground_resistance: no measured ground resistance value given, so the "
-                f"{limit:g} ohm screen cannot be evaluated"
+                f"{_ohm_text(limit)} ohm screen cannot be evaluated"
             ),
             "source": limit_basis,
         })
@@ -640,8 +710,8 @@ def energization_readiness_check(
           and not math.isclose(r_ground, limit, rel_tol=1e-9)):
         gaps.append({
             "gap": (
-                f"measured ground resistance {r_ground:g} ohm exceeds the screening "
-                f"limit of {limit:g} ohm ({limit_basis})"
+                f"measured ground resistance {_ohm_text(r_ground)} ohm exceeds the screening "
+                f"limit of {_ohm_text(limit)} ohm ({limit_basis})"
             ),
             "source": limit_basis,
         })
@@ -663,8 +733,8 @@ def energization_readiness_check(
         })
 
     energized_work_gate = (
-        "an electrically safe work condition shall be established, and the "
-        "approach boundaries posted, before any work inside the enclosure"
+        "assumed project screening rule: establish an electrically safe work "
+        "condition and post the approach boundaries before any work inside the enclosure"
         if electrical else
         "stored energy shall be isolated and the equipment locked out before any "
         "work inside the enclosure"
@@ -679,15 +749,15 @@ def energization_readiness_check(
         sources.add(NFPA_70E)
 
     not_established = []
-    if "ground_resistance" in required and r_ground is None:
+    if r_ground is None:
         not_established.append(
             "measured ground resistance value: not given, so the resistance screen "
-            "is not evaluated"
+            "was not performed"
         )
     if ground_resistance_limit_ohm is None:
         not_established.append(
             "project ground-resistance limit: not established. The assumed "
-            f"{limit:g} ohm screen needs confirmation against the project specification "
+            f"{_ohm_text(limit)} ohm default needs confirmation against the project specification "
             "and the requirements of the authority having jurisdiction. A supporting "
             "standard edition and clause are not established."
         )
@@ -713,6 +783,7 @@ def energization_readiness_check(
         "ground_resistance_limit_basis": limit_basis,
         "ready": not gaps,
         "gaps": gaps,
+        "warnings": warnings,
         "energized_work_gate": energized_work_gate,
         "safe_work_gate_applies": electrical,
         "is_signoff": False,

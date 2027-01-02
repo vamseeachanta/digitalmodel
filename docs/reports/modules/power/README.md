@@ -61,6 +61,65 @@ trips first) and F18 (NaN, infinite or negative differential settings and a
 non-positive instantaneous pickup were stored); both are now refused with
 ValueError.
 
+Revision O reviews `protection/arc_flash`: the Lee case at 34.5 kV, 20 kA, 0.1 s and
+914.4 mm is worked by hand (176.765 J/cm2, boundary 5425.60 mm) and agrees
+with the Inshaw and Wilson (2004) cal/cm2 form to 1e-4. F19 is open: the Lee
+interface accepts a working distance below 305 mm. The IEEE 1584-2018 VCB path
+is not evaluated.
+
+Revision P reviews `commissioning/test_sequence_validator`: the FAT sequence with one subsystem
+(six chained steps) and the inclusive FAT-001 limit of 100 MOhm are worked by
+hand; 0.1 GOhm passes at the limit and a stated pass at 99.9 MOhm becomes a
+fail with a critical punch item. Revision U closes F20 by rejecting duplicate
+results before counting steps. Each prerequisite must pass and its entire
+timestamp period must end by the dependent step's start. Two date-only
+entries on the same day leave the dependent step unrun.
+
+Revision Q reviews `microgrid/microgrid_ems`: the merit-order dispatch of a PV, BESS and
+diesel fleet is worked by hand (600 kW as 300, 50 and 250 kW grid-connected;
+300, 20 and 280 kW islanded) and one islanded cycle at 900 kW leaves 180 kW
+unserved. It fixes F21 (a NaN, infinite, negative or boolean load was taken;
+NaN was dispatched to every asset). Revision U closes F22 by applying each
+battery rating and sharing one discharge limit across the fleet.
+
+Revision R reviews `protocols/iec61850_goose`: the SCL structure of one publisher is
+worked by hand (appID 0x1, two FCDA entries) with three binding cases. It
+fixes F24 (a subscriber input the dataset does not carry passed
+`validate_binding`). F23 is open: retransmission times are not checked.
+
+Revision S reviews `datacenter/topology` and `datacenter/validator`: a three-component path
+is worked by hand (cascaded efficiency 0.3, effective capacity 30 kVA
+against a propagated 80 kVA), with SPOF cases and local tier levels. It
+fixes F25 (a component listed twice in one path was reported as shared by
+two paths).
+
+Revision T reviews `datacenter/critical_power_capacity`: an N+1 screen of four 500 kW modules
+derated 0.8 at and over its limit, and the capacity-outage table of three
+500 kW units at q 0.02 (LOLP 0.001184 at 900 kW), both worked by hand. No
+defect found.
+
+Revision V reviews `npv`, `irr` and `payback_year` of `datacenter/campus_economics`: the
+flows -100, 60 and 60 USD million give a mid-year NPV of 3.939928 at 10 %,
+an IRR of 0.130662 and a payback of 2.667 years, all worked by hand. F26 is
+open: a cash history that is never negative gets no payback instead of 0.
+
+Revision W reviews `cash_flows` and `breakeven_revenue` of `datacenter/campus_economics` for
+one synthetic 10 MW block: the yearly capital, revenue, power, other cost and
+tax (-17.6, -9.4, 5.224 and 4.024 USD million) and a break-even revenue of
+10.206476 USD million per MW a year at 10 %, all worked by hand.
+
+Revision X reviews `sensitivity` of `datacenter/campus_economics` and the delay and
+later-generation paths of `cash_flows` on the same block, all worked by hand.
+F27 is open: with one IT generation the later-contracts row equals the base
+case. F28 is open: a one-year IT life makes `sensitivity` refuse the case.
+
+Revision Y reviews `load_inputs`, `base_case`, `run` and `main` of
+`datacenter/campus_economics` on a synthetic table: the landlord, LNG terminal and late-2026
+cases and the revenue scan, all worked by hand. It repeats the arithmetic in
+the notes of the cited table copy and the LNG pre-tax NPV of that copy in
+closed form. It fixes F29: a non-numeric value or a list for a single-valued
+input is now refused by name.
+
 Rebuild from the repository root:
 
 ```sh

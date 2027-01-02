@@ -6,6 +6,8 @@ DNV RP F105 free-spanning pipeline VIV assessment.
 Public API
 ----------
 FreespanVIVFatigue   Top-level facade — runs the complete F105 assessment
+                     (``assess_long_term``: annual damage over current and
+                     wave-scatter states, see ``span_long_term``)
 PipeSpanInput        Input dataclass
 SpanVIVResult        Output dataclass
 BoundaryConditionF105
@@ -35,7 +37,7 @@ from .models import (
     SpanVIVResult,
     hydrodynamic_diameter,
 )
-from .span_allowable_length import SpanAllowableLength
+from .span_allowable_length import SpanAllowableLength, _validate_frequencies
 from .span_fatigue_damage import SpanFatigueDamage
 from .span_natural_frequency import (
     SpanNaturalFrequency,
@@ -53,24 +55,6 @@ __all__ = [
     "BoundaryConditionF105",
     "EnvironmentType",
 ]
-
-
-def _validate_frequencies(
-    fn: tuple[float, float] | None,
-) -> tuple[float, float] | None:
-    """Return (fn_IL, fn_CF) as floats, or None; ValueError if not finite > 0."""
-    if fn is None:
-        return None
-    try:
-        il, cf = fn
-    except (TypeError, ValueError):
-        raise ValueError("natural_frequencies must be (fn_IL_hz, fn_CF_hz)") from None
-    for name, v in (("fn_IL_hz", il), ("fn_CF_hz", cf)):
-        if isinstance(v, bool) or not isinstance(v, (int, float)):
-            raise ValueError(f"{name} must be a number")
-        if not math.isfinite(v) or v <= 0.0:
-            raise ValueError(f"{name} must be finite and strictly positive")
-    return float(il), float(cf)
 
 
 class FreespanVIVFatigue:
@@ -295,6 +279,46 @@ class FreespanVIVFatigue:
         if velocity is None:
             velocity = 0.0
         return replace(inp, wave_velocity_ms=velocity), alpha, KC
+
+    # ------------------------------------------------------------------
+    # Long-term current and wave-scatter damage (#3839 item 4)
+    # ------------------------------------------------------------------
+
+    def assess_long_term(
+        self,
+        states=None,
+        *,
+        current_bins=None,
+        sea_states=None,
+        modes=None,
+        gamma_s: float | None = None,
+        psi_alpha_IL: float = 1.0,
+    ):
+        """Annual VIV damage summed over (Uc, Hs, Tp) states, with the governing state.
+
+        Give either ``states`` (a joint table of ``{current_ms, hs_m, tp_s,
+        probability}``) or both ``current_bins`` ((speed, probability) pairs) and
+        ``sea_states`` (``{hs_m, tp_s, probability}``, for example
+        ``span_cases.scatter_sea_states(...)["sea_states"]``), which are combined as
+        independent. Each state replaces the input's current, Hs and Tp and resolves
+        its own Uw, alpha and KC; ``water_depth_m`` must be set and the alpha and KC
+        overrides must be omitted. With ``modes`` (a FE mode table), each state's
+        damage is :meth:`assess_modes` at that state, with ``gamma_s`` and
+        ``psi_alpha_IL`` passed on; ``natural_frequencies`` must then be omitted.
+        Returns :class:`span_long_term.LongTermDamageResult`; see that module for the
+        method (DNV-RP-F105 (2006) Sec. 2.6.2) and what is not included.
+        """
+        from .span_long_term import independent_states, joint_states, long_term_damage
+
+        modal = {"modes": modes, "gamma_s": gamma_s, "psi_alpha_IL": psi_alpha_IL}
+        if states is not None:
+            if current_bins is not None or sea_states is not None:
+                raise ValueError("give states, or current_bins with sea_states, not both")
+            return long_term_damage(self, joint_states(states), "joint", **modal)
+        if current_bins is None or sea_states is None:
+            raise ValueError("give states, or both current_bins and sea_states")
+        return long_term_damage(
+            self, independent_states(current_bins, sea_states), "independent", **modal)
 
     # ------------------------------------------------------------------
     # Multi-current probability-weighted assessment

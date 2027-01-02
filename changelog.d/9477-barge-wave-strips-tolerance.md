@@ -1,0 +1,1 @@
+- `box_barge_wave_load_strips` accepts exactly 20 pieces per wave length despite rounding, for example a 99 m strip on a 99 m wave (follow-up to #9763, part of #9477).

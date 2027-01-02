@@ -761,6 +761,18 @@ def test_report_records_revision_r_and_f44_f45_fixed():
     assert "F44, open" not in text and "F45, open" not in text
 
 
+def test_atlas_configuration_sources_and_stackup_lookup():
+    from digitalmodel.drilling_riser.operability_screening import atlas_configuration
+
+    config = atlas_configuration("rsu_a__drilling")
+    assert (config["smys_pa"], config["youngs_modulus_pa"]) == (448e6, 207e9)
+    assert atlas_configuration("rsu_a__bogus") == config
+    assert atlas_configuration("unknown__drilling") == {}
+    html = (REPORT / "index.html").read_text(encoding="utf-8")
+    row = html.split("operability_screening.atlas_configuration", 1)[1].split("</tr>", 1)[0]
+    assert "RiserSection defaults" in row and "unknown stack-up" in row
+
+
 def _item(text, anchor):
     start = text.index(anchor)
     return text[start:text.index("</li>", start)]
@@ -870,3 +882,9 @@ def test_report_f36_and_f42_state_boolean_outcomes_by_input():
     assert "made a 1,501 m string" in _item(text, "<b>F42, fixed (revision Q).</b>")
     changes = (REPORT / "changes.json").read_text(encoding="utf-8")
     assert "True and 1,500 m, a 1,501 m string" in changes
+
+
+def test_closed_end_buoyancy_sign():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    displacement = -math.pi / 4 * 1.75 ** 2 * 1000 * 64
+    assert f"&minus;2,405.3 ft&sup3; &times; 64 &asymp; {displacement:,.0f} lb" in page

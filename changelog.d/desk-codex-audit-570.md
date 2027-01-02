@@ -1,0 +1,1 @@
+- Pressure FFS decisions withhold ratings for a zero measured wall and reject out-of-range strength fractions. Decision text preserves short repair lives and custom screening bands.
