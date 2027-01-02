@@ -1,0 +1,1 @@
+- ANSYS cylinder reference agreement: `evaluate_agreement_row` replays each of the 126 checker-versus-producer rows through the shared `absolute_residual` operator (1e-10 MPa, 1e-12 mm), and `verify_prepared_reference` refuses a reference whose row fails it. The hash-frozen `cylinder_agreement.py` is unchanged (part of #6994).
