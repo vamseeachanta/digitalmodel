@@ -137,11 +137,13 @@ def test_turned_part_with_drag_area_turns_its_drag(tmp_path):
     assert not any("drag of the turned" in gap for gap in hydro["not_established"])
 
 
-def test_turned_part_with_slam_area_leaves_slam_not_established(tmp_path):
+def test_turned_part_with_slam_area_adds_to_the_slam_sums(tmp_path):
+    # The slam of a lumped buoy acts along the surface normal whatever its
+    # attitude (test_lift_assembly_turned_slam_7305.py); Block B entry and exit are 0.
     copy = _edited_copy(tmp_path, {"Block B": {"InitialAttitude": [10.0, 0.0, 0.0],
                                                "DragArea": [0.0, 0.0, 0.0],
                                                "LumpedBuoySlamArea": 2.0}})
     hydro = assembly_lumped_hydrodynamics(copy, "Main Buoy")
-    for key in ("slam_area_m2", "slam_entry_cs_area_m2", "slam_exit_cs_area_m2"):
-        assert hydro[key] is None
-    assert any("Block B" in gap and "slam" in gap for gap in hydro["not_established"])
+    assert hydro["slam_area_m2"] == pytest.approx(56 * 1.3125 + 2.0, rel=1e-12)
+    assert hydro["slam_entry_cs_area_m2"] == pytest.approx(5.0 * 56 * 1.3125, rel=1e-12)
+    assert not any("slam" in gap for gap in hydro["not_established"])

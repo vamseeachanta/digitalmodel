@@ -1125,10 +1125,21 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
     ``slam_area_m2`` is the sum of the constant-coefficient slam areas, and
     ``slam_entry_cs_area_m2`` and ``slam_exit_cs_area_m2`` the sums of
     coefficient x area. They are totals over all parts, not a peak slam
-    force: the parts reach the surface at different heights. The slam
-    direction of a turned part is not held, so a turned part with a non-zero
-    slam area leaves the three slam sums ``None``. ``turned_lumped_parts``
-    names the lumped parts with a non-zero attitude.
+    force: the parts reach the surface at different heights. A turned part
+    adds to them like any other: Orcina, "6D buoy theory: Slam force"
+    (retrieved 1 Jan 2027), takes each buoy as a cylinder with its axis
+    along the instantaneous surface normal, with the half-span of a lumped
+    buoy half its Height, and "Slamming theory" gives the constant-coefficient
+    slam force as +/- 1/2 rho C A_w v_n^2 n along the surface normal n. The
+    buoy's attitude turns neither the slam area nor the direction. Each entry
+    of ``lumped_drag_parts`` carries its ``slam_area_m2``,
+    ``slam_entry_cs_area_m2`` and ``slam_exit_cs_area_m2`` and its
+    ``slam_direction``, the upward unit surface normal n in parent axes at
+    the surface point above its centre of volume: (0, 0, 1) on a flat
+    surface, (-d eta/dx, -d eta/dy, 1) / sqrt(1 + (d eta/dx)^2 + (d eta/dy)^2)
+    with ``surface_slope``, and ``None`` without ``parent_depth_m`` (no surface
+    is placed, and the parent may be turned). ``turned_lumped_parts`` names
+    the lumped parts with a non-zero attitude.
     """
     source_dir = Path(source_dir)
     general = _include(source_dir, "01_general.yml")["General"]
@@ -1180,7 +1191,7 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
     rotational = [[0.0] * 3 for _ in range(3)]
     cd_area = [[0.0] * 3 for _ in range(3)]
     slam_area = slam_entry = slam_exit = 0.0
-    lumped, spars, turned, turned_slam = 0, [], [], []
+    lumped, spars, turned = 0, [], []
     drag_parts: list[dict[str, Any]] = []
     for b in parts:
         if b["BuoyType"] == "Spar buoy":
@@ -1236,6 +1247,7 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
         centre = own_centre if b is parent else _turned_offset(
             _hydro_axes(b, "InitialPosition"), attitude, own_centre)
         load_point = centre
+        normal = None
         if wet_by_part is not None:
             normal = (0.0, 0.0, 1.0)  # upward unit normal of the surface plane
             height = validate.non_negative("Height", _yaml_number(b["Height"]))
@@ -1267,7 +1279,17 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
             # Move from the centre of volume along the downward surface normal.
             offset = (1.0 - wet) * height / 2.0
             load_point = [centre[i] - offset * normal[i] for i in range(3)]
+        area = validate.non_negative("LumpedBuoySlamArea", _yaml_number(b["LumpedBuoySlamArea"]))
+        entry, exit_ = b["LumpedBuoySlamForceDataEntry"], b["LumpedBuoySlamForceDataExit"]
+        if not all(isinstance(v, (int, float)) for v in (entry, exit_)):
+            raise ValueError(f"lumped part {b['Name']!r}: variable slam data are not read")
+        entry_cs = _finite_number(entry, "LumpedBuoySlamForceDataEntry") * area
+        exit_cs = _finite_number(exit_, "LumpedBuoySlamForceDataExit") * area
         drag_parts.append({"name": b["Name"], "proportion_wet": wet,
+                           "slam_area_m2": area,
+                           "slam_entry_cs_area_m2": entry_cs,
+                           "slam_exit_cs_area_m2": exit_cs,
+                           "slam_direction": None if normal is None else list(normal),
                            "load_point_m": load_point,
                            # where the surface snapshot was read (the centre of volume)
                            "surface_point_m": [centre[0], centre[1]],
@@ -1285,17 +1307,11 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
                 added[i][j] += wet * part_added[i][j]
                 rotational[i][j] += wet * part_rot[i][j]
                 cd_area[i][j] += wet * part_drag[i][j]
-        area = validate.non_negative("LumpedBuoySlamArea", _yaml_number(b["LumpedBuoySlamArea"]))
         if is_turned:
             turned.append(b["Name"])
-            if area != 0.0:
-                turned_slam.append(b["Name"])
-        entry, exit_ = b["LumpedBuoySlamForceDataEntry"], b["LumpedBuoySlamForceDataExit"]
-        if not all(isinstance(v, (int, float)) for v in (entry, exit_)):
-            raise ValueError(f"lumped part {b['Name']!r}: variable slam data are not read")
         slam_area += area
-        slam_entry += _finite_number(entry, "LumpedBuoySlamForceDataEntry") * area
-        slam_exit += _finite_number(exit_, "LumpedBuoySlamForceDataExit") * area
+        slam_entry += entry_cs
+        slam_exit += exit_cs
         lumped += 1
     not_established = [
         "partial submergence: the proportion wet scaling of each part is not applied "
@@ -1315,10 +1331,6 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
         not_established.insert(0, "added mass and drag of the spar parts "
                                   f"({', '.join(spars)}): spar-buoy added-mass reference "
                                   "volume not held")
-    if turned_slam:
-        not_established.append(f"slam of the turned lumped parts ({', '.join(turned_slam)}): "
-                               "slam direction of a turned lumped buoy not held")
-    no_slam = bool(turned_slam)
     return {
         "parent": parent_name,
         "lumped_part_count": lumped,
@@ -1336,9 +1348,9 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
         "drag_cd_area_tensor_m2": cd_area,
         "drag_cd_area_m2": [cd_area[axis][axis] for axis in range(3)],
         "lumped_drag_parts": drag_parts,
-        "slam_area_m2": None if no_slam else slam_area,
-        "slam_entry_cs_area_m2": None if no_slam else slam_entry,
-        "slam_exit_cs_area_m2": None if no_slam else slam_exit,
+        "slam_area_m2": slam_area,
+        "slam_entry_cs_area_m2": slam_entry,
+        "slam_exit_cs_area_m2": slam_exit,
         "not_established": not_established,
     }
 
