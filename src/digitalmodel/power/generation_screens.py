@@ -20,14 +20,21 @@ deviation ``x = df / f0``:
   ``2 H Tg s^2 + (2 H + D Tg) s + (D + 1/R) = 0``, under-, critically or
   over-damped (derived here from the two equations above). An overdamped
   response can have an interior nadir below the steady-state frequency.
-- Settling time: the time after which ``|x(t) - x_ss|`` stays within 2 % of
-  ``|x_ss|``, from the envelope of the exact transient (amplitude
-  ``hypot(a, b) e^(-sigma t)`` when underdamped, ``|c1 + c2 t| exp(rr t)``
-  after the last peak for critical damping, and the sum of magnitudes
-  ``|c1| exp(r1 t) + |c2| exp(r2 t)`` when overdamped).
-  The amplitude of the transient is several times the final
-  deviation in a lightly damped system, so a fixed ``4 / (zeta wn)`` would
-  report settling while the response is still far outside the band.
+- Settling time: the last time ``|x(t) - x_ss|`` leaves 2 % of ``|x_ss|``,
+  found on the exact transient, not on a bound of it. Between two stationary
+  points the transient is monotonic, so the exit is bisected in the interval
+  after the last stationary point outside the band: when underdamped the
+  stationary points fall every half period ``pi / wd``, and critically or
+  overdamped there is at most one interior one. A bound such as
+  ``hypot(a, b) e^(-sigma t)`` or ``|c1| exp(r1 t) + |c2| exp(r2 t)`` grows
+  without limit as the damping ratio nears 1, and a fixed ``4 / (zeta wn)``
+  reports settling while a lightly damped response is still far outside the band.
+- Load shed: the largest of the reserve shortfall, the shed that puts the
+  linear nadir at ``nadir_limit_hz`` and the shed that puts the initial RoCoF at
+  ``rocof_limit_hz_per_s``. The nadir shed leaves a step whose nadir is at the
+  limit; when it is at least the reserve shortfall that step is within the
+  reserve, where the linear model holds, and when it is smaller the reserve
+  shed already meets the limit.
 
 The model is linear. It does not limit the governor to the spinning reserve,
 does not model turbine or engine dynamics beyond ``Tg``, inverter-based
@@ -83,48 +90,97 @@ RELIABILITY_REFERENCES = [
 HOURS_PER_YEAR = 8760.0
 
 
-def _finite(name: str, value: Any, *, positive: bool = True, allow_zero: bool = False) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{name} must be a number")
-    v = float(value)
-    if not math.isfinite(v):
-        raise ValueError(f"{name} must be finite")
-    if positive and (v < 0 or (v == 0 and not allow_zero)):
-        raise ValueError(f"{name} must be {'>= 0' if allow_zero else '> 0'}")
-    return v
-
-
-def _settling_from_envelope(
-    envelope, x_ss_abs: float, time_scale: float, band: float = 0.02, start: float = 0.0
-) -> float:
-    """Time after which the transient envelope stays within ``band`` of ``x_ss``.
-
-    ``envelope(t)`` bounds ``|x(t) - x_ss|`` and decays to zero monotonically from
-    ``start`` onward; the search begins there, so a response whose transient
-    passes through zero and grows again (a critically damped one with terms of
-    opposite sign) is not cut off at its first entry into the band. The crossing
-    is bracketed by doubling and then bisected.
-    """
-    target = band * x_ss_abs
-    if target <= 0:
-        return math.inf
-    lo = max(0.0, start)
-    hi = max(lo + time_scale, lo + 1e-9)
-    for _ in range(200):
-        if envelope(hi) <= target:
-            break
-        hi *= 2.0
-    else:
-        return math.inf
-    if envelope(lo) <= target:
-        return lo
+def _band_exit(err, target: float, lo: float, hi: float) -> float:
+    """Bisect the single switch of ``|err(t)| > target`` from true at ``lo`` to false at ``hi``."""
     for _ in range(200):
         mid = 0.5 * (lo + hi)
-        if envelope(mid) > target:
+        if mid in (lo, hi):
+            break
+        if abs(err(mid)) > target:
             lo = mid
         else:
             hi = mid
     return hi
+
+
+def _monotone_tail_exit(err, target: float, start: float, time_scale: float) -> float:
+    """Band exit of a transient that decays monotonically to zero from ``start``."""
+    hi = start + max(time_scale, 1e-9)
+    for _ in range(200):
+        if abs(err(hi)) <= target:
+            return _band_exit(err, target, start, hi)
+        hi = start + 2.0 * (hi - start)
+    return math.inf
+
+
+def _settling_time(h: float, r: float, d: float, tg: float, band: float = 0.02) -> float:
+    """Last time ``|x(t) - x_ss|`` leaves ``band * |x_ss|``, from the exact transient.
+
+    The transient is linear in the step, so it is taken for a unit step and
+    normalised by ``|x_ss|``. Between two stationary points the transient is
+    monotonic, so ``|x - x_ss| > band |x_ss|`` switches from true to false once
+    (it can pass through zero but then stays inside the band up to the next
+    stationary point); the exit is bisected in the interval after the last
+    stationary point that lies outside the band. At ``t = 0`` the normalised
+    transient is 1, outside any band below 100 %.
+    """
+    a2 = 2.0 * h * tg
+    a1 = 2.0 * h + d * tg
+    a0 = d + 1.0 / r
+    x_ss = -1.0 / a0
+    dx0 = -1.0 / (2.0 * h)
+    wn = math.sqrt(a0 / a2)
+    zeta = a1 / (2.0 * math.sqrt(a0 * a2))
+    sigma = zeta * wn
+    if zeta < 1.0 - 1e-9:
+        wd = wn * math.sqrt(1.0 - zeta**2)
+        a = -x_ss / abs(x_ss)
+        b = (dx0 / abs(x_ss) + sigma * a) / wd
+
+        def err(t: float) -> float:
+            return math.exp(-sigma * t) * (a * math.cos(wd * t) + b * math.sin(wd * t))
+
+        # Stationary points of the transient: t0 + k pi / wd, magnitudes falling by
+        # exp(-sigma pi / wd) each half period.
+        half = math.pi / wd
+        t0 = (math.atan2(wd * b - sigma * a, sigma * b + wd * a) % math.pi) / wd
+        e0 = abs(err(t0))
+        if e0 <= band:
+            return _band_exit(err, band, 0.0, t0)
+        k = max(0, math.ceil(math.log(e0 / band) / (sigma * half)) - 1)
+        while k > 0 and abs(err(t0 + k * half)) <= band:
+            k -= 1
+        while abs(err(t0 + (k + 1) * half)) > band:
+            k += 1
+        return _band_exit(err, band, t0 + k * half, t0 + (k + 1) * half)
+    if zeta > 1.0 + 1e-9:
+        root = math.sqrt(a1**2 - 4.0 * a2 * a0)
+        r1 = (-a1 + root) / (2.0 * a2)  # slow root
+        r2 = (-a1 - root) / (2.0 * a2)  # fast root
+        c2 = (dx0 + r1 * x_ss) / (r2 - r1) / abs(x_ss)
+        c1 = -x_ss / abs(x_ss) - c2
+
+        def err(t: float) -> float:
+            return c1 * math.exp(r1 * t) + c2 * math.exp(r2 * t)
+
+        ratio = -r2 * c2 / (r1 * c1) if c1 != 0 else 0.0
+        t_ext = math.log(ratio) / (r1 - r2) if ratio > 0 else 0.0
+        scale = 1.0 / abs(r1)
+    else:
+        rr = -a1 / (2.0 * a2)
+        c1 = -x_ss / abs(x_ss)
+        c2 = dx0 / abs(x_ss) - rr * c1
+
+        def err(t: float) -> float:
+            return (c1 + c2 * t) * math.exp(rr * t)
+
+        t_ext = -1.0 / rr - c1 / c2 if c2 != 0 else 0.0
+        scale = 1.0 / abs(rr)
+    # At most one interior stationary point; the transient is monotonic after it.
+    t_ext = max(0.0, t_ext)
+    if abs(err(t_ext)) <= band:
+        return _band_exit(err, band, 0.0, t_ext)
+    return _monotone_tail_exit(err, band, t_ext, scale)
 
 
 def _step_response(h: float, r: float, d: float, tg: float, p: float) -> dict[str, float]:
@@ -143,9 +199,6 @@ def _step_response(h: float, r: float, d: float, tg: float, p: float) -> dict[st
         b = (dx0 + sigma * a) / wd
         t_n = (math.atan2(wd * b - sigma * a, sigma * b + wd * a) % math.pi) / wd
         x_n = x_ss + math.exp(-sigma * t_n) * (a * math.cos(wd * t_n) + b * math.sin(wd * t_n))
-        settling = _settling_from_envelope(
-            lambda t: math.hypot(a, b) * math.exp(-sigma * t), abs(x_ss), 1.0 / sigma
-        )
     elif zeta > 1.0 + 1e-9:
         root = math.sqrt(a1**2 - 4.0 * a2 * a0)
         r1 = (-a1 + root) / (2.0 * a2)  # slow root
@@ -158,11 +211,6 @@ def _step_response(h: float, r: float, d: float, tg: float, p: float) -> dict[st
             x_n = x_ss + c1 * math.exp(r1 * t_n) + c2 * math.exp(r2 * t_n)
         else:
             t_n, x_n = math.inf, x_ss
-        settling = _settling_from_envelope(
-            lambda t: abs(c1) * math.exp(r1 * t) + abs(c2) * math.exp(r2 * t),
-            abs(x_ss),
-            1.0 / abs(r1),
-        )
     else:
         rr = -a1 / (2.0 * a2)
         c1 = -x_ss
@@ -172,22 +220,12 @@ def _step_response(h: float, r: float, d: float, tg: float, p: float) -> dict[st
             x_n = x_ss + (c1 + c2 * t_n) * math.exp(rr * t_n)
         else:
             t_n, x_n = math.inf, x_ss
-        # |c1 + c2 t| exp(rr t) falls to zero at t = -c1 / c2 and rises again to a
-        # peak at c2 + rr (c1 + c2 t) = 0; search from that peak so the crossing
-        # found is the last one.
-        t_peak = -1.0 / rr - c1 / c2 if c2 != 0 else 0.0
-        settling = _settling_from_envelope(
-            lambda t: abs(c1 + c2 * t) * math.exp(rr * t),
-            abs(x_ss),
-            1.0 / abs(rr),
-            start=max(0.0, t_peak),
-        )
     return {
         "x_nadir": min(x_n, x_ss),
         "t_nadir": t_n,
         "zeta": zeta,
         "wn": wn,
-        "settling": settling,
+        "settling": _settling_time(h, r, d, tg),
     }
 
 
@@ -213,23 +251,33 @@ def microgrid_load_step_screen(
     needed for the nadir and settling time; without it they are not established.
     ``load_damping_pu`` is D [pu power per pu frequency]; 0 neglects load relief.
     Frequency deviations are negative for a load increase.
+
+    Accepted inputs (``digitalmodel.common.validate``): real, finite scalars;
+    ``inertia_constant_h_s``, ``droop_pct``, ``system_mva``, ``step_load_mw``,
+    ``nominal_frequency_hz``, ``governor_time_constant_s`` and
+    ``rocof_limit_hz_per_s`` positive; ``spinning_reserve_mw`` and
+    ``load_damping_pu`` non-negative; ``nadir_limit_hz`` in
+    ``(0, nominal_frequency_hz)``. The three optional inputs may be None.
+    Booleans, NaN, infinities, masked values, timedelta, datetime, complex and
+    text are refused.
     """
-    h = _finite("inertia_constant_h_s", inertia_constant_h_s)
-    r = _finite("droop_pct", droop_pct) / 100.0
-    s = _finite("system_mva", system_mva)
-    step = _finite("step_load_mw", step_load_mw)
-    reserve = _finite("spinning_reserve_mw", spinning_reserve_mw, allow_zero=True)
-    d = _finite("load_damping_pu", load_damping_pu, allow_zero=True)
-    f0 = _finite("nominal_frequency_hz", nominal_frequency_hz)
+    h = validate.positive("inertia_constant_h_s", inertia_constant_h_s)
+    r = validate.positive("droop_pct", droop_pct) / 100.0
+    s = validate.positive("system_mva", system_mva)
+    step = validate.positive("step_load_mw", step_load_mw)
+    reserve = validate.non_negative("spinning_reserve_mw", spinning_reserve_mw)
+    d = validate.non_negative("load_damping_pu", load_damping_pu)
+    f0 = validate.positive("nominal_frequency_hz", nominal_frequency_hz)
     tg = None
     if governor_time_constant_s is not None:
-        tg = _finite("governor_time_constant_s", governor_time_constant_s)
+        tg = validate.positive("governor_time_constant_s", governor_time_constant_s)
     if nadir_limit_hz is not None:
-        nadir_limit_hz = _finite("nadir_limit_hz", nadir_limit_hz)
-        if nadir_limit_hz >= f0:
-            raise ValueError("nadir_limit_hz must be below nominal_frequency_hz")
+        nadir_limit_hz = validate.in_range(
+            "nadir_limit_hz", nadir_limit_hz, 0.0, f0,
+            low_inclusive=False, high_inclusive=False,
+        )
     if rocof_limit_hz_per_s is not None:
-        rocof_limit_hz_per_s = _finite("rocof_limit_hz_per_s", rocof_limit_hz_per_s)
+        rocof_limit_hz_per_s = validate.positive("rocof_limit_hz_per_s", rocof_limit_hz_per_s)
 
     p = step / s
     warnings: list[str] = []
@@ -259,22 +307,25 @@ def microgrid_load_step_screen(
     if nadir_limit_hz is not None:
         if nadir_dev is None:
             warnings.append("nadir limit not checked: nadir not established")
-        elif shed_reserve > 0:
-            # The governor cannot deliver the step, so the linear nadir is not a
-            # result to judge the limit by; the shed requirement stands on its own.
-            warnings.append(
-                "nadir limit not resolved: the step exceeds the spinning reserve, so the "
-                "linear nadir is not valid; judge the limit on the post-shed step"
-            )
         else:
             allowed = nadir_limit_hz - f0
-            within = nadir_dev >= allowed
-            if not within:
-                # Deviation is linear in the step in this model.
+            if nadir_dev < allowed:
+                # The deviation is linear in the step, so this shed leaves a step
+                # whose nadir is at the limit. When it is at least the reserve
+                # shortfall, that post-shed step is within the reserve, where the
+                # linear model holds; when it is smaller, the reserve shed already
+                # meets the limit. Either way the larger of the two is required.
                 shed_nadir = step * (1.0 - allowed / nadir_dev)
-    if shed_reserve > 0:
-        # Only the nadir-derived requirement rests on the saturated governor.
-        shed_nadir = 0.0
+            if shed_reserve > 0:
+                # The governor cannot deliver the full step, so the linear nadir of
+                # the full step is not a result to judge the limit by.
+                warnings.append(
+                    "nadir limit not resolved for the full step: it exceeds the spinning "
+                    "reserve, so its linear nadir is not valid; the load shed required "
+                    "covers both the reserve shortfall and the nadir limit"
+                )
+            else:
+                within = nadir_dev >= allowed
     rocof_within = None
     shed_rocof = 0.0
     if rocof_limit_hz_per_s is not None:
