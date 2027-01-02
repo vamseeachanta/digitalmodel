@@ -74,7 +74,8 @@ CHANGES = [{
 }, {
     "revision": "F", "date": "2026-12-27",
     "change": (
-        "Fix F7: GridRAO takes mirror_xz for a hull symmetric about its xz plane. A "
+        "Fix F7: GridRAO takes mirror_xz for a hull symmetric about its xz plane, "
+        "with both the RAO origin and phase origin on the centreline. A "
         "0-180 deg grid is extended to -180-180 deg by the reflection y -> -y (heading "
         "beta to -beta): surge, heave and pitch keep their sign, sway, roll and yaw "
         "change it (derived here). Worked by hand on a three-heading grid: yaw at 270 "
@@ -216,6 +217,7 @@ SOURCES = [f"{PACKAGE}/{name}" for name in (
     "tests/motion_forecast/test_wave_source_inputs_7107.py",
     "tests/motion_forecast/test_wave_forecast_inputs_7107.py",
     "tests/motion_forecast/test_rao_mirror_7107.py",
+    "src/digitalmodel/marine_ops/marine_analysis/parsers/orcaflex_yml_parser.py",
     "tests/motion_forecast/test_measured_inputs_7107.py",
     "tests/motion_forecast/test_reference_compare_inputs_7107.py",
     "tests/motion_forecast/test_recalibrate_inputs_7107.py",
@@ -247,7 +249,7 @@ INVENTORY = {
     "WaveComponent": ("omega [rad/s]; amplitude [m]; phase [rad]; heading [deg, going-to].", "One phased cosine component."),
     "WaveForecast": ("Components; horizon [s]; origin time [s]; phase reference (x, y) [m]; depth [m] or None.", "Phase-resolved forecast at a reference point."),
     "MotionForecast": ("Time grid [s]; DOF series (m, deg); horizon bounds.", "Reconstructed motion; significant (2 x std) and max_abs helpers."),
-    "GridRAO": ("DisplacementRAO or RAO file; RAOSource.", "Complex H(dof, omega, heading) by bilinear complex interpolation; outside the grid raises."),
+    "GridRAO": ("DisplacementRAO or RAO file; RAOSource; mirror_xz; phase_origin_y_m [m].", "Complex H(dof, omega, heading) by bilinear complex interpolation; outside the grid raises."),
     "AnalyticRAO": ("Callable per DOF.", "Complex H(dof, omega, heading); a missing DOF gives 0."),
     "wavenumber": ("omega [rad/s]; depth [m] or None.", "k [1/m] from omega2 = g k tanh(k h), deep water omega2 / g."),
     "reconstruct_motion": ("WaveForecast; RAO; asset (x, y) [m]; dt [s] or time grid.", "MotionForecast inside the predictable zone; outside it raises."),
@@ -814,8 +816,8 @@ def calculate_rao_mirror():
            "unmirrored_270_refusal": refusal(
                lambda: GridRAO(half, RAOSource.ORCAFLEX).H("yaw", 0.5, 270.0)),
            "quarter_grid_refusal": refusal(
-               lambda: GridRAO(grid([0.0, 90.0]), RAOSource.ORCAFLEX, mirror_xz=True))}
-    g = GridRAO(half, RAOSource.ORCAFLEX, mirror_xz=True)
+               lambda: GridRAO(grid([0.0, 90.0]), RAOSource.ORCAFLEX, mirror_xz=True, phase_origin_y_m=0))}
+    g = GridRAO(half, RAOSource.ORCAFLEX, mirror_xz=True, phase_origin_y_m=0)
     for dof in ("sway", "yaw", "heave"):
         h = g.H(dof, 0.5, 270.0)
         # Rounded to 1e-12: the last binary digit of |e^(i phase)| differs between
@@ -1001,7 +1003,7 @@ nav a {{ margin-right: 1em; }}
 <h3>5.4 Short-crested forecast and horizons: wave_forecast</h3>
 <p>Revision E covers <code>wave_forecast</code> (<code>coherence_horizon</code>, <code>dpz_horizon</code>, <code>directional_spread</code>, <code>synthesize_directional_forecast</code>, <code>surface_elevation</code>). <code>dpz_horizon</code> takes the deep-water group velocity c<sub>g</sub> = g / (2 &omega;), so 1 / c<sub>g</sub> = 2 &omega; / g. Two equal components at 0.5 and 1.0 rad/s both fall in the default 0.9 energetic fraction, and a 1000 m aperture gives a group-arrival time spread &tau; = 1000 x (2 x 1.0 - 2 x 0.5) / 9.80665 = 101.971621 s. Without the location of the observed interval relative to the target, the prediction horizon is NOT_EVALUATED. Revision R assumes a 1000 m upstream aperture ending at the target. For this pair of frequencies the fastest group takes the same time to cross it, &tau; = 1000 x (2 x 0.5) / 9.80665 = 101.971621 s (API {wf['dpz_two_components']['horizon_s']:.6f} s) [H, T]. Zero frequency bins are now refused ("{esc(wf['zero_frequencies_refusal'])}"), and so are a NaN mean heading ("{esc(wf['nan_mean_heading_refusal'])}"), a NaN aperture ("{esc(wf['nan_aperture_refusal'][:80])}") and an energetic fraction of 0 ("{esc(wf['zero_fraction_refusal'])}") [T].</p>
 <h3>5.5 Port-starboard mirror of a half-symmetric RAO: GridRAO</h3>
-<p>Revision F fixes F7 with the option <code>mirror_xz</code> of <code>GridRAO</code>. For a hull symmetric about its xz plane, with the RAO origin on the centreline, the reflection y &rarr; -y sends the wave heading &beta; to -&beta;. Surge, heave and pitch keep their sign; sway, roll and yaw change it, so H(&omega;, -&beta;) = -H(&omega;, &beta;) for those three (derived here, not a cited clause). A grid from 0 to 180 deg is then extended to -180 to 180 deg, and 180 to 360 deg is reached by the existing 360 deg shift [S].</p>
+<p>Revision F fixes F7 with the option <code>mirror_xz</code> of <code>GridRAO</code>. For a hull symmetric about its xz plane, with both the RAO origin and phase origin on the centreline, the reflection y &rarr; -y sends the wave heading &beta; to -&beta;. Surge, heave and pitch keep their sign; sway, roll and yaw change it, so H(&omega;, -&beta;) = -H(&omega;, &beta;) for those three (derived here, not a cited clause). The two origins may differ along the centreline. If the grid lacks a PhaseOrigin, supply <code>phase_origin_y_m=0</code> only after checking the phase reference. Sway, roll and yaw must be zero at 0 and 180 deg. Mirroring requires distinct grid headings and one OrcaFlex YAML block per heading, including when <code>Headings</code> is supplied. Each block gives a finite direction and at most one row per frequency. For an explicit <code>Frequencies</code> or <code>Periods</code> axis, the reader matches each distinct row frequency (2&pi;/T) to exactly one node within 1e-9 relative tolerance. Zero matches only zero. The reader rejects unmatched rows, multiple candidates and distinct frequencies that would share one node. Missing period rows may still leave zero-filled cells. The parser records repeated direction-frequency pairs before a later row can hide an earlier response. Mirroring rejects these pairs in either row order, even if the values agree. Without mirroring, the last row still supplies the transfer. A grid passed in memory without parser metadata is refused for mirroring when two sorted frequencies lie within 1e-9 relative of each other, so the mirrored response cannot depend on row order. <code>from_unified</code> checks both origins in the displacement and the container metadata, and refuses two records that give different points. See <a href="https://www.orcina.com/webhelp/OrcaFlex/Content/html/Vesseltypes,Conventions.htm">OrcaFlex vessel symmetry conventions</a>. A grid from 0 to 180 deg is then extended to -180 to 180 deg, and 180 to 360 deg is reached by the existing 360 deg shift [S].</p>
 <p>On a 0, 90 and 180 deg grid with sway 0.6 at 40 deg and yaw 0.2 at 100 deg at 90 deg, the mirrored transfer at 270 deg is sway {rm['sway_270']['amplitude']:.6f} at {rm['sway_270']['phase_deg']:.6f} deg (hand 0.6 at 40 - 180 = -140 deg) and yaw {rm['yaw_270']['amplitude']:.6f} at {rm['yaw_270']['phase_deg']:.6f} deg (hand 0.2 at -80 deg). Heave keeps {rm['heave_270']['amplitude']:.6f} at {rm['heave_270']['phase_deg']:.6f} deg [H, T]. Without the option the 270 deg query still raises "{esc(rm['unmirrored_270_refusal'][:80])}". A 0 to 90 deg grid is refused for mirroring ("{esc(rm['quarter_grid_refusal'][:72])}"), because its mirror would leave 90 to 270 deg uncovered [T]. The symmetry of the hull is the caller's statement and is not checked.</p>
 <h3>5.6 Measured-motion record and ingest: measured and measured_source</h3>
 <p>Revision G covers <code>measured</code> (<code>MeasuredMotion</code>, <code>now</code>, <code>at_now</code>, <code>window</code>) and <code>measured_source</code> (<code>MeasuredMotionSource</code>, <code>SyntheticMMS</code>, <code>from_csv</code>). A record's now is its last sample. A record from 100 to 160 s at 1 s with heave 0.01 t m, cut to a 20 s window, keeps t &ge; 160 - 20 = 140 s, so 160 - 140 + 1 = 21 samples (API {me['window']['n_samples']}, first {me['window']['first_t_s']:.1f} s, now {me['window']['now_s']:.1f} s), and heave now is 1.600 m (API {me['window']['heave_now_m']:.6f} m) [H, T]. A two-row CSV at 10.0 and 10.5 s has now = 10.5 s (API {me['csv']['now_s']:.1f} s) with the second row's heave 0.75 m and roll 1.5 deg (API {me['csv']['heave_now_m']:.2f} m, {me['csv']['roll_now_deg']:.1f} deg) [H, T].</p>
@@ -1043,7 +1045,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F4, fixed.</b> The YAML loader now rejects booleans, text and non-finite numbers in thresholds, offsets and alpha [S, T].</li>
 <li><b>F5, fixed.</b> One harmonic sample gives both displacement and velocity. Sample-only velocity requires at least two strictly increasing times. Both forecast paths reject unordered or repeated times and require one finite value per governing component at each time. Measured dropouts propagate to the measured status check [S, T].</li>
 <li><b>F6, open.</b> The AQWA phase sign (lag, negated) is an assumption stated in <code>conventions</code> and not checked against a matched vessel; the sign matters for nonzero phase. The fixture assumes a phase lead in degrees relative to a crest. Check the source file conventions before applying this assumption to an OrcaFlex export [S].</li>
-<li><b>F7, fixed (revision F).</b> A half-symmetric RAO (0-180 deg) was not mirrored for headings strictly between 180 and 360 deg, and those queries raised. <code>GridRAO(..., mirror_xz=True)</code> now mirrors it by the xz-plane sign rule of section 5.5; without the option the queries still raise [S, T].</li>
+<li><b>F7, fixed (revision F).</b> A half-symmetric RAO (0-180 deg) was not mirrored for headings strictly between 180 and 360 deg, and those queries raised. <code>GridRAO(..., mirror_xz=True, phase_origin_y_m=0)</code> now mirrors it by the xz-plane sign rule of section 5.5; without the option the queries still raise [S, T].</li>
 <li><b>F8, fixed.</b> The harmonic derivative gives {data['crane_tip_velocity_at_t0_ms']:.5f} m/s at t = 0. At amplitude 0.65 m with 1 s spacing it gives 0.50310 m/s at 2 s, above the limit of 0.50 m/s. The central difference gave 0.47064 m/s. Peaks between samples may still be missed [H, S, T].</li>
 <li><b>F9, fixed.</b> <code>aggregate_skill</code> reported RMSE 0.0 and bias 0.0 for a DOF with no finite residual, such as an unrecorded MRU channel: a perfect skill from zero samples. Both are now None, with <code>n_samples</code> 0 [S, T].</li>
 <li><b>F10, fixed.</b> <code>operability_summary</code> counted any value other than <code>DecisionState.GO</code> as not operable, so the text "GO" gave an operable fraction of 0 with no error. A value that is not a <code>DecisionState</code> now raises ValueError [S, T].</li>
@@ -1106,10 +1108,20 @@ equal components (1000 / g = 101.971621 s for a 1000 m aperture). The prediction
 horizon is NOT_EVALUATED. Three input faults are fixed (F14: zero frequency bins; F15: a non-finite
 mean heading; F16: a NaN aperture or an energetic fraction outside (0, 1]).
 
-Revision F fixes F7: `GridRAO(..., mirror_xz=True)` extends a 0-180 deg RAO
-to the port side by the xz-plane sign rule (sway, roll and yaw change sign;
-derived here). Hand case: yaw 0.2 at 100 deg at 90 deg gives 0.2 at -80 deg
-at 270 deg.
+Revision F fixes F7: `GridRAO(..., mirror_xz=True, phase_origin_y_m=0)` extends a 0-180 deg RAO
+to the port side for an xz-symmetric hull with both the RAO origin and phase
+origin on the centreline. Sway, roll and yaw change sign and must vanish at
+0 and 180 deg. Mirroring requires distinct headings and one OrcaFlex YAML
+direction block per heading, even when the file lists `Headings` separately.
+A repeated period within a block prevents mirroring in either row order.
+A grid supplied in memory with repeated frequencies (within 1e-9 relative)
+is also refused for mirroring.
+Ordinary reads keep the last row for each direction and frequency.
+For explicit `Frequencies` or `Periods`, the reader matches each distinct row
+frequency to one unique node within 1e-9 relative tolerance. Zero matches
+only zero. Missing period rows can still leave zero-filled cells.
+At 90 deg, yaw of 0.2 with a phase of 100 deg gives 0.2 with a phase of
+-80 deg at 270 deg.
 
 Revision G reviews `measured` and `measured_source`: a 20 s window on a
 record from 100 to 160 s at 1 s keeps 21 samples, worked by hand, and three

@@ -28,8 +28,9 @@ Revision G fixes F7 except isochronous saturation: a droop governor takes an
 optional no-load frequency setting (`no_load_freq_hz`), so a droop unit can
 carry load at nominal frequency.
 
-Revision H completes F7 with isochronous saturation: demand above the
-isochronous rating goes to the droop units at a lower frequency (700 kW at
+Revision H completes F7 with isochronous saturation. Above the sum of
+isochronous capacity and droop output at nominal frequency, droop units
+carry additional load up to their ratings at a lower frequency (700 kW at
 57.9 Hz for a 500 kW isochronous and a 1000 kW, 5 % droop unit at 1200 kW)
 instead of being reported as unserved.
 

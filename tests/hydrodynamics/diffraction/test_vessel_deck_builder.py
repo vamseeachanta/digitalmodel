@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import copy
 import json
 
 import pytest
@@ -20,7 +19,7 @@ from digitalmodel.hydrodynamics.diffraction.vessel_deck_builder import (
 from digitalmodel.marine_ops.vessel_db.loader import Record
 
 
-def _rec(name, vtype, loa=250.0, beam=46.0, draft=12.0, depth=24.0, displ=120000.0):
+def _rec(name, vtype, loa=250.0, beam=55.0, draft=12.0, depth=24.0, displ=120000.0):
     fields = {"loa_m": loa, "beam_m": beam, "draft_m": draft, "depth_m": depth}
     if displ is not None:
         fields["displacement_t"] = displ
@@ -60,6 +59,35 @@ def test_parametric_hull_profile_valid_and_tapered():
     assert half[0] < max(half) and half[-1] < max(half)
     # never exceeds half-beam
     assert max(half) <= 20.0 + 1e-6
+
+
+@pytest.mark.parametrize("mass", [20000.0, None])
+def test_deck_rejects_impossible_principal_moments_before_export(tmp_path, mass):
+    # LOA fallback gives k = (11.2, 42.5, 44.2) m. For 20,000 t,
+    # Izz - Ixx - Iyy = 439,000 t m², but -2 integral(z² dm) cannot be positive.
+    rec = _rec("Synthetic", "barge", loa=170, beam=32, draft=4, displ=mass)
+    with pytest.raises(ValueError, match="inertia triangle"):
+        build_deck(rec, tmp_path)
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize(
+    "missing, expected",
+    [
+        ("kxx_m", [10.5, 19, 20]),  # 0.35 × 30
+        ("kyy_m", [10, 20, 20]),  # 0.25 × 80
+        ("kzz_m", [10, 19, 20.8]),  # 0.26 × 80
+    ],
+)
+def test_free_floating_estimates_only_missing_axis(tmp_path, missing, expected):
+    record = _rec("Partial", "spar", loa=80, beam=30, draft=20, displ=None)
+    radii = {"kxx_m": 10, "kyy_m": 19, "kzz_m": 20}
+    record.raw_fields.update({key: value for key, value in radii.items() if key != missing})
+
+    deck = build_deck(record, tmp_path)
+
+    spec = DiffractionSpec.from_yaml(deck.spec_path)
+    assert spec.vessel.inertia.radii_of_gyration == expected
 
 
 def test_build_deck_parametric(tmp_path):
@@ -169,7 +197,7 @@ def test_explicit_cog_converted_to_mesh_frame(tmp_path):
     to the parametric mesh/deck frame (x=0 at aft perpendicular spanning
     0..LOA, z=0 at waterline; hull_library.mesh_generator) before emission."""
     rec = _rec(
-        "Datum FPSO", "FPSO", loa=300.0, beam=50.0, draft=20.0, depth=32.0,
+        "Datum FPSO", "FPSO", loa=300.0, beam=62.0, draft=20.0, depth=32.0,
         displ=250000.0,
     )
     rec.raw_fields["vcg_m"] = 15.0   # KG: 15 m above keel
@@ -200,12 +228,6 @@ def test_explicit_cog_defaults_land_amidships_at_keel(tmp_path):
     assert any("VCG unknown" in n for n in res.notes)
 
 
-#: Column-and-pontoon meshes by parameters, shared by the symmetry cases below.
-#: The export is replaced there, so the mesh only has to exist: one build (17 s)
-#: instead of four (PRO-133). The repeatability tests build independently.
-_COLUMN_MESHES = {}
-
-
 @pytest.mark.parametrize("symmetry,flags", [("none", "0 0"), ("xz", "0 1"), ("yz", "1 0"), ("xz+yz", "1 1")])
 @pytest.mark.parametrize("vessel_type", ["barge", "drilling semi-submersible"])
 def test_exported_flags_determine_declaration(tmp_path, monkeypatch, symmetry, flags, vessel_type):
@@ -219,18 +241,11 @@ def test_exported_flags_determine_declaration(tmp_path, monkeypatch, symmetry, f
         path.write_text(contents, encoding="utf-8", newline="\n")
         return path
 
-    generate = builder.generate_column_pontoon
-
-    def shared_column_mesh(parameters):
-        key = repr(parameters)
-        if key not in _COLUMN_MESHES:
-            _COLUMN_MESHES[key] = generate(parameters)
-        return copy.deepcopy(_COLUMN_MESHES[key])
-
     monkeypatch.setattr(builder, "export_gdf", export_with_flags)
-    monkeypatch.setattr(builder, "generate_column_pontoon", shared_column_mesh)
+    # A 1/40 model keeps the columns square and the real mesh cheap to build.
+    # Only the exported GDF supplies the symmetry flags under test.
     result = builder.build_deck(
-        _rec("synthetic", vessel_type, loa=80, beam=70, draft=20),
+        _rec("synthetic", vessel_type, loa=2, beam=1.75, draft=0.5, depth=0.6, displ=1.875),
         tmp_path, target_panels=20,
     )
     spec = DiffractionSpec.from_yaml(result.spec_path)

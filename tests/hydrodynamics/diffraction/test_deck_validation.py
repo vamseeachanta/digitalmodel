@@ -28,6 +28,7 @@ def _fpso(tmp_path):
         vessel_type="FPSO",
         raw_fields={
             "loa_m": 258.0,
+            "kzz_m": 65.0,
             "beam_m": 46.0,
             "draft_m": 14.0,
             "depth_m": 28.0,

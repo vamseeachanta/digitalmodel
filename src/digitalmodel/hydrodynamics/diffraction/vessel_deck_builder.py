@@ -24,12 +24,13 @@ from __future__ import annotations
 import json
 import math
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Optional
 
 import numpy as np
 
+from digitalmodel.common.validate import finite, finite_values, positive, real
 from digitalmodel.hydrodynamics.diffraction.mesh_preflight import FLAGS, read_gdf_panels
 from digitalmodel.hydrodynamics.diffraction.input_schemas import (
     DiffractionSpec,
@@ -170,41 +171,44 @@ class DeckResult:
     notes: list[str] = field(default_factory=list)
 
 
-_GYRADII = ("kxx_roll", "kyy_pitch", "kzz_yaw")
+_GYRADII = {"kxx": "kxx_roll", "kyy": "kyy_pitch", "kzz": "kzz_yaw"}
 
 
-def _estimated_radius(estimates: dict, name: str, record: Record) -> float:
-    """Return an estimated radius of gyration (m), or raise when there is none."""
-    if name not in estimates:
-        raise ValueError(
-            f"{record.name}: radius of gyration {name} is neither stated nor "
-            "estimable; beam and length are needed"
-        )
-    return estimates[name].value
+class InertiaTriangleError(ValueError):
+    """A principal moment exceeds the sum of the other two moments."""
 
 
 def _inertia_for(record: Record, dims: dict) -> tuple[VesselInertia, str, list[str]]:
-    """Build explicit inertia when displacement is known, otherwise free-floating.
+    """Use the record's canonical dimensions in metres and displacement in tonnes.
 
-    In free-floating mode, displaced volume supplies the solver's mass.
+    Both modes retain finite positive radii in metres. Only absent axes and
+    database gap or estimate markers allow estimates from beam and LBP (or
+    LOA). Without displacement the solver obtains mass from displaced volume.
     """
     notes: list[str] = []
     mp = from_record(record)
-    if mp is not None and mp.mass_te and mp.mass_te > 0:
-        rog = [
-            mp.gyradii_m.get("kxx"),
-            mp.gyradii_m.get("kyy"),
-            mp.gyradii_m.get("kzz"),
-        ]
-        if any(v is None for v in rog):
-            # fall back to estimates for any missing axis
-            est = estimate_gyradii(
-                dims.get("beam"), dims.get("lbp") or dims.get("loa"), record.vessel_type
-            )
-            rog = [
-                mp.gyradii_m.get(axis) or _estimated_radius(est, name, record)
-                for axis, name in zip(("kxx", "kyy", "kzz"), _GYRADII)
-            ]
+    # Mass properties already include per-axis estimates when mass is known.
+    estimates = {}
+    if mp is None and any(axis not in dims for axis in _GYRADII):
+        estimates = estimate_gyradii(
+            dims.get("beam"), dims.get("lbp") or dims.get("loa"), record.vessel_type
+        )
+    rog = []
+    for axis, name in _GYRADII.items():
+        radius, marker, _ = record.dimension(axis)
+        if marker in ("missing", "gap", "estimated"):
+            if mp is not None:
+                radius = mp.gyradii_m.get(axis)
+            elif name in estimates:
+                radius = estimates[name].value
+            if radius is None:
+                raise ValueError(
+                    f"{record.name}: radius of gyration {name} is neither stated nor "
+                    "estimable; beam and length are needed"
+                )
+        rog.append(positive(axis, radius))
+
+    if mp is not None:
         if "vcg" in mp.gaps:
             notes.append(
                 "VCG unknown (CoG z defaulted to keel datum) — set before running"
@@ -227,23 +231,19 @@ def _inertia_for(record: Record, dims: dict) -> tuple[VesselInertia, str, list[s
                 mode="explicit",
                 mass=mp.mass_te * 1000.0,  # tonnes -> kg
                 centre_of_gravity=[loa / 2.0 + cx, cy, cz - draft],
-                radii_of_gyration=[float(v) for v in rog],
+                radii_of_gyration=rog,
             ),
             "explicit",
             notes,
         )
     # No displacement: let the solver compute mass from displaced volume.
-    est = estimate_gyradii(
-        dims.get("beam"), dims.get("lbp") or dims.get("loa"), record.vessel_type
-    )
-    rog = [_estimated_radius(est, name, record) for name in _GYRADII]
     notes.append("displacement unknown -> free_floating mode (mass from mesh volume)")
     return (
         VesselInertia(
             mode="free_floating",
             mass=1.0,
             centre_of_gravity=[0.0, 0.0, 0.0],
-            radii_of_gyration=[float(v) for v in rog],
+            radii_of_gyration=rog,
             cog_z=0.0,
         ),
         "free_floating",
@@ -262,8 +262,19 @@ def build_deck(
 ) -> Optional[DeckResult]:
     """Prepare one OrcaWave diffraction deck for a vessel record.
 
-    Returns None if the record lacks the principal dimensions needed to build a
-    mesh/spec. Writes ``<out_dir>/<vessel_id>/{hull.gdf, spec.yml, <name>.yml,
+    The record needs finite positive length, beam and draft in metres. Missing
+    or unusable principal dimensions return None. Supplied LBP, depth and
+    radii (m) and displacement (t) must be finite and positive. Centre of
+    gravity coordinates (m) must be finite. Both mass modes estimate only
+    omitted radii or axes marked as gaps or estimates in the database.
+    Impossible principal moments raise InertiaTriangleError
+    before creating the vessel directory.
+
+    Periods (positive seconds) and headings (degrees) are nonempty, finite
+    vectors or None for the defaults. Water depth is positive metres or deep
+    water as defined by EnvironmentSpec. The panel count is a positive integer.
+
+    Writes ``<out_dir>/<vessel_id>/{hull.gdf, spec.yml, <name>.yml,
     manifest.json}`` (``spec.yml`` = canonical DiffractionSpec, ``<name>.yml`` =
     OrcaWave-native deck).
 
@@ -272,13 +283,52 @@ def build_deck(
     for compatibility; ``mesh_kind`` and the manifest identify current output.
     Existing files at that destination are preserved.
     """
+    period_values = finite_values("periods", DEFAULT_PERIODS if periods is None else periods)
+    if period_values.ndim != 1 or not period_values.size or (period_values <= 0).any():
+        raise ValueError("periods must be a nonempty vector of positive seconds")
+    heading_values = finite_values("headings", DEFAULT_HEADINGS if headings is None else headings)
+    if heading_values.ndim != 1 or not heading_values.size:
+        raise ValueError("headings must be a nonempty vector of degrees")
+    periods, headings = period_values.tolist(), heading_values.tolist()
+    if not isinstance(water_depth, str):
+        water_depth = real("water_depth", water_depth)
+    environment = EnvironmentSpec(water_depth=water_depth)
+    panels = positive("target_panels", target_panels)
+    if not panels.is_integer():
+        raise ValueError("target_panels must be a positive integer")
+    target_panels = int(panels)
+
+    # Record parses native numbers and unit-bearing strings. Preserve NumPy
+    # numeric scalars as numbers for both dimension and mass-property reads.
+    numeric_fields = {
+        key: real(key, value)
+        for key, value in record.raw_fields.items()
+        if isinstance(value, np.generic) and value.dtype.kind in "iuf"
+    }
+    if numeric_fields:
+        record = replace(record, raw_fields=record.raw_fields | numeric_fields)
     dims = record.canonical_dimensions()
-    loa = dims.get("loa") or dims.get("lbp")
-    beam = dims.get("beam")
-    draft = dims.get("draft")
-    if not all(v and math.isfinite(v) and v > 0 for v in (loa, beam, draft)):
+    try:
+        loa = positive("loa", dims.get("loa", dims.get("lbp")))
+        beam = positive("beam", dims.get("beam"))
+        draft = positive("draft", dims.get("draft"))
+    except (TypeError, ValueError):
         return None
+    # Refuse malformed optional values before the database applies defaults.
+    for key in ("lbp", "depth", "displacement", "lcg", "tcg", "vcg"):
+        value, marker, _ = record.dimension(key)
+        if marker not in ("missing", "gap", "estimated"):
+            check = finite if key in ("lcg", "tcg", "vcg") else positive
+            check(key, value)
     depth = dims.get("depth") or round(draft * 1.6, 2)
+
+    inertia, mass_basis, inertia_notes = _inertia_for(record, dims)
+    # I = m k². The common positive mass cancels even in free-floating mode.
+    a, b, c = sorted(k * k for k in inertia.radii_of_gyration)
+    if c > a + b and not math.isclose(c, a + b, rel_tol=1e-14):
+        raise InertiaTriangleError(
+            "radii of gyration violate the principal inertia triangle inequality"
+        )
 
     form = select_form(record)
     vid = record.vessel_id()
@@ -331,7 +381,6 @@ def build_deck(
         flags, _ = read_gdf_panels(mesh_path)
         mesh_symmetry = next(name for name, pair in FLAGS.items() if pair == flags)
 
-    inertia, mass_basis, inertia_notes = _inertia_for(record, dims)
     if column_mesh is not None and mass_basis == "explicit":
         # Column-and-pontoon x=0 is amidships; the single-surface x=0 is aft.
         inertia.centre_of_gravity[0] -= loa / 2.0
@@ -349,12 +398,12 @@ def build_deck(
             geometry=VesselGeometry(mesh_file=mesh_file, symmetry=mesh_symmetry),
             inertia=inertia,
         ),
-        environment=EnvironmentSpec(water_depth=water_depth),
+        environment=environment,
         frequencies=FrequencySpec(
             input_type=FrequencyInputType.PERIOD,
-            values=periods or DEFAULT_PERIODS,
+            values=periods,
         ),
-        wave_headings=WaveHeadingSpec(values=headings or DEFAULT_HEADINGS),
+        wave_headings=WaveHeadingSpec(values=headings),
     )
     # Canonical spec on disk: this is what the batch runner / licensed-run lane
     # consumes (DiffractionSpec.from_yaml); the OrcaWave-native deck alongside
@@ -390,9 +439,9 @@ def build_deck(
         },
         "particulars": {"loa": loa, "beam": beam, "draft": draft, "depth": depth},
         "mass_basis": mass_basis,
-        "water_depth": water_depth,
-        "periods_s": periods or DEFAULT_PERIODS,
-        "headings_deg": headings or DEFAULT_HEADINGS,
+        "water_depth": environment.water_depth,
+        "periods_s": periods,
+        "headings_deg": headings,
         "deck": None if mesh_kind == "placeholder" else deck_path.name,
         "spec": spec_path.name,
         "notes": notes,

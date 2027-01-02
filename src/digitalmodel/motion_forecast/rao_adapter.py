@@ -16,7 +16,7 @@ sidesteps the ``UnifiedRAOData`` vs ``rao_processor.RAOData`` shape mismatch.
 
 from __future__ import annotations
 
-from typing import Callable, Dict
+from typing import Callable, Dict, Optional
 
 import numpy as np
 
@@ -71,7 +71,9 @@ def _interp_complex(
 class GridRAO:
     """Complex transfer built from a parsed ``DisplacementRAO`` grid."""
 
-    def __init__(self, displacement_rao, source: RAOSource, *, mirror_xz: bool = False):
+    def __init__(self, displacement_rao, source: RAOSource, *, mirror_xz: bool = False,
+                 phase_origin_y_m: Optional[float] = None,
+                 container_metadata: object = None):
         """Wrap a ``DisplacementRAO`` with a known ``RAOSource``.
 
         Supply nonempty vectors of nonnegative frequencies (rad/s) and
@@ -86,7 +88,9 @@ class GridRAO:
         ``np.interp``/``searchsorted`` assumptions always hold.
 
         ``mirror_xz`` (default off, #7107 F7) is for a hull symmetric about its
-        xz plane with the RAO origin on the centreline. The reflection
+        xz plane with both the RAO origin and phase origin on the centreline.
+        Supply phase_origin_y_m=0 when the grid lacks PhaseOrigin metadata.
+        Sway, roll and yaw must vanish at both 0 and 180 deg. The reflection
         y -> -y sends heading beta to -beta and keeps surge, heave and pitch,
         while sway, roll and yaw change sign (derived here)::
 
@@ -97,6 +101,22 @@ class GridRAO:
         covers -180 to 180 deg without a gap; 180 to 360 deg is then reached by
         the 360 deg shift of :meth:`H`. The symmetry itself is the caller's
         statement about the hull and is not checked.
+
+        Frequencies are nonnegative finite reals in rad/s. Headings in
+        degrees and each DOF's amplitude and phase arrays must be finite
+        reals, with one value per frequency and heading.
+
+        With ``mirror_xz=True``, headings must be distinct
+        (-0 and 0 count as one) and running from 0 to 180 deg, and sorted
+        frequencies must differ by more than 1e-9 relative (repeated zeros
+        are refused) whatever the source of the grid. OrcaFlex
+        RAODirections must match the grid with one block per heading and
+        at most one row per frequency in each block.
+        Each ``RAOOrigin`` and ``PhaseOrigin`` must be a 3-vector of finite reals with
+        y = 0 m, in the displacement metadata and in ``container_metadata``
+        (the ``UnifiedRAOData`` metadata, passed by :meth:`from_unified`); the
+        same key in both records must give the same point. Booleans, text,
+        NaN and None are refused.
         """
         if not isinstance(source, RAOSource):
             raise ValueError(f"source must be a RAOSource, got {source!r}")
@@ -126,37 +146,76 @@ class GridRAO:
             self._H[dof] = grid[np.ix_(fo, ho)]
         self.mirror_xz = mirror_xz
         if mirror_xz:
-            self._mirror()
+            records = [_mirror_info(getattr(rao, "metadata", None))]
+            if container_metadata is not None:
+                records.append(_mirror_info(container_metadata))
+            if (not any("PhaseOrigin" in info for info in records)
+                    and phase_origin_y_m is None):
+                raise ValueError("mirror_xz requires phase_origin_y_m=0 or a centreline PhaseOrigin")
+            for key in ("RAOOrigin", "PhaseOrigin"):
+                points = [_centreline_origin(key, info[key]) for info in records if key in info]
+                if any(not np.array_equal(points[0], q) for q in points[1:]):
+                    raise ValueError(
+                        f"mirror_xz refuses conflicting {key} records: "
+                        + " and ".join(str(q.tolist()) for q in points))
+            if phase_origin_y_m is not None:
+                _require_centreline("phase_origin_y_m", phase_origin_y_m)
+            self._mirror(records)
 
-    def _mirror(self) -> None:
-        """Extend a 0-180 deg grid to -180-180 deg by the xz-plane sign rule."""
+    def _mirror(self, records: list[dict]) -> None:
+        """Reflect a half-grid with distinct finite headings and unique source rows."""
         h = self.headings
         if not (h.size >= 2 and abs(h[0]) <= 1e-9 and abs(h[-1] - 180.0) <= 1e-9
                 and np.all(h >= -1e-9) and np.all(h <= 180.0 + 1e-9)):
             raise ValueError(
                 "mirror_xz needs a heading grid from 0 to 180 deg, ends included; "
                 f"got [{h[0]:.6g}, {h[-1]:.6g}] deg with {h.size} headings")
+        axes = [h]
+        for info in records:
+            if "RAODirections" in info:
+                directions = finite_values("RAODirections", info["RAODirections"])
+                if directions.ndim != 1 or not directions.size:
+                    raise ValueError("RAODirections must be a nonempty vector")
+                axes.append(np.sort(directions))
+        if any(np.any(np.diff(axis) <= 1e-9) for axis in axes):
+            raise ValueError(
+                "mirror_xz refuses repeated headings: the zero-motion check and the "
+                "reflection use one column per heading")
+        if any(not np.array_equal(axis, h) for axis in axes[1:]):
+            raise ValueError("mirror_xz refuses missing or extra RAODirections relative to Headings")
+        f = self.freqs
+        if np.any(np.diff(f) <= 1e-9 * f[1:]):
+            raise ValueError(
+                "mirror_xz refuses repeated frequencies (within 1e-9 relative): "
+                "the mirrored response would depend on row order")
+        if any("RepeatedRAOPairs" in info for info in records):
+            raise ValueError("mirror_xz refuses repeated direction-frequency pairs in OrcaFlex rows")
+        h[0], h[-1] = 0.0, 180.0
         port = np.flatnonzero(h > 1e-9)[::-1]
         self.headings = np.concatenate([-h[port], h])
         for dof, grid in self._H.items():
             sign = -1.0 if dof in _XZ_ODD_DOFS else 1.0
+            if sign < 0 and np.any(grid[:, [0, -1]] != 0):
+                raise ValueError(f"mirror_xz requires zero {dof} at 0 and 180 deg")
             self._H[dof] = np.concatenate([sign * grid[:, port], grid], axis=1)
 
     @classmethod
     def from_unified(cls, unified, source: RAOSource, *,
-                     mirror_xz: bool = False) -> "GridRAO":
+                     mirror_xz: bool = False, phase_origin_y_m: Optional[float] = None) -> "GridRAO":
         if not unified.has_displacement():
             raise ValueError("UnifiedRAOData has no displacement RAO")
-        return cls(unified.displacement, source, mirror_xz=mirror_xz)
+        return cls(unified.displacement, source, mirror_xz=mirror_xz,
+                   phase_origin_y_m=phase_origin_y_m,
+                   container_metadata=getattr(unified, "metadata", None))
 
     @classmethod
     def from_file(cls, file_path: str, source: RAOSource, *,
-                  mirror_xz: bool = False) -> "GridRAO":
+                  mirror_xz: bool = False, phase_origin_y_m: Optional[float] = None) -> "GridRAO":
         from digitalmodel.marine_ops.marine_analysis.unified_rao_reader import (
             read_rao_file,
         )
         unified = read_rao_file(file_path)
-        return cls.from_unified(unified, source, mirror_xz=mirror_xz)
+        return cls.from_unified(unified, source, mirror_xz=mirror_xz, phase_origin_y_m=phase_origin_y_m)
 
     def H(self, dof: str, omega: float, heading: float = 0.0) -> complex:
         """Complex transfer at ``omega`` (rad/s) and ``heading`` (deg, going-to).
@@ -191,6 +250,37 @@ class GridRAO:
 
 #: DOFs that change sign under the reflection y -> -y (#7107 F7).
 _XZ_ODD_DOFS = frozenset({"sway", "roll", "yaw"})
+
+
+def _mirror_info(metadata: object) -> dict:
+    """The ``additional_info`` mapping of a metadata record; empty when absent."""
+    info = getattr(metadata, "additional_info", None)
+    if info is None:
+        return {}
+    if not isinstance(info, dict):
+        raise ValueError(f"RAO metadata additional_info must be a mapping, got {info!r}")
+    return info
+
+
+def _centreline_origin(key: str, origin: object) -> np.ndarray:
+    """Return a centreline origin as three finite floats, or raise ValueError."""
+    if not isinstance(origin, (list, tuple)) or len(origin) != 3:
+        raise ValueError(f"{key} must contain three coordinates")
+    try:
+        point = finite_values(key, list(origin))
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    _require_centreline(key, origin[1])
+    return point + 0.0                                   # -0.0 -> 0.0
+
+
+def _require_centreline(name: str, y: object) -> None:
+    try:
+        if finite(name, y) == 0.0:
+            return
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    raise ValueError(f"mirror_xz requires {name} on the centreline (y = 0 m)")
 
 
 def _on_axis(value: float, axis: np.ndarray) -> bool:

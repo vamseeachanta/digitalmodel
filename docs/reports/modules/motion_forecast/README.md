@@ -16,10 +16,20 @@ equal components (1000 / g = 101.971621 s for a 1000 m aperture). The prediction
 horizon is NOT_EVALUATED. Three input faults are fixed (F14: zero frequency bins; F15: a non-finite
 mean heading; F16: a NaN aperture or an energetic fraction outside (0, 1]).
 
-Revision F fixes F7: `GridRAO(..., mirror_xz=True)` extends a 0-180 deg RAO
-to the port side by the xz-plane sign rule (sway, roll and yaw change sign;
-derived here). Hand case: yaw 0.2 at 100 deg at 90 deg gives 0.2 at -80 deg
-at 270 deg.
+Revision F fixes F7: `GridRAO(..., mirror_xz=True, phase_origin_y_m=0)` extends a 0-180 deg RAO
+to the port side for an xz-symmetric hull with both the RAO origin and phase
+origin on the centreline. Sway, roll and yaw change sign and must vanish at
+0 and 180 deg. Mirroring requires distinct headings and one OrcaFlex YAML
+direction block per heading, even when the file lists `Headings` separately.
+A repeated period within a block prevents mirroring in either row order.
+A grid supplied in memory with repeated frequencies (within 1e-9 relative)
+is also refused for mirroring.
+Ordinary reads keep the last row for each direction and frequency.
+For explicit `Frequencies` or `Periods`, the reader matches each distinct row
+frequency to one unique node within 1e-9 relative tolerance. Zero matches
+only zero. Missing period rows can still leave zero-filled cells.
+At 90 deg, yaw of 0.2 with a phase of 100 deg gives 0.2 with a phase of
+-80 deg at 270 deg.
 
 Revision G reviews `measured` and `measured_source`: a 20 s window on a
 record from 100 to 160 s at 1 s keeps 21 samples, worked by hand, and three
