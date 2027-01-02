@@ -51,3 +51,29 @@ python -m pytest tests/data_systems/test_environmental_load_cases_case_spec.py -
   not storm counts. The [preparation script](https://github.com/tidyverse/dplyr/blob/v1.2.0/data-raw/storms.R)
   filters NOAA NHC HURDAT2, 1851–2024 edition of 4 April 2025. The absence of
   tracks in that subset does not certify conditions at the buoy.
+
+## Observed wind at 42040
+
+With `observed_wind=True` at `gom_shelf_edge_ndbc_42040`, the wind of each case is
+the buoy's own WSPD and WDIR at the same extract hour, and each alignment holds
+only `current_deg`. Pass no `wind_speed_m_s`. The current stays **assumed**.
+
+| UTC hour | WSPD (m/s) | WDIR (° true, from) | Wind travel (°) |
+|---|---:|---:|---:|
+| 01 | 4.6 | 171 | 99 |
+| 02 | 5.6 | 168 | 102 |
+| 03 | 5.0 | 170 | 100 |
+
+NOAA NDBC 42040h2019, hourly WSPD and WDIR from
+`data/regional_metocean/ndbc_42040_2019_2023_wind_hourly.csv.gz`. Travel is
+270° − WDIR, wrapped to [0°, 360°).
+
+- WSPD is an eight-minute mean at the 4.1 m anemometer
+  ([station page](https://www.ndbc.noaa.gov/station_page.php?station=42040),
+  [measurement descriptions](https://www.ndbc.noaa.gov/faq/measdes.shtml)).
+  It is not converted to 10 m or to a one-hour mean.
+- The wind record is the one nearest the hour within 30 minutes
+  ([extractor](../../../scripts/data/ndbc_stdmet_wind_hourly.py)). It can be a
+  different ten-minute record from the wave record of the same hour.
+- A calm hour (0 m/s, no WDIR) or an hour without WSPD is refused. The 42001 and
+  42002 wind is not extracted and is refused.

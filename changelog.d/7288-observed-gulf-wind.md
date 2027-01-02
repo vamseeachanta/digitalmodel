@@ -1,0 +1,1 @@
+- Gulf operational cases at NDBC 42040 can take the buoy's own hourly wind (WSPD, WDIR) with `observed_wind=True`; calm or missing wind hours are refused (#7288).

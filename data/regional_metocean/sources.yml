@@ -125,6 +125,27 @@ sources:
       row ndbc-42040-2019-2023, whose citation (same source, with file hashes, file
       spans and the station page read for position and depth) is in
       data/wave_scatter/sources.yml.
+  ndbc_42040_stdmet_2019_2023_wind:
+    publisher: NOAA National Data Buoy Center
+    title: "Station 42040 (Luke Offshore Test Platform, 3 m foam buoy) historical standard meteorological data, 2019 to 2023: wind columns"
+    edition_or_date: "Annual historical files 42040h2019 to 42040h2023, as fetched 1 Jan 2027 (sha256 as listed for ndbc-42040-stdmet-2019-2023 in data/wave_scatter/sources.yml, checked equal on 1 Jan 2027)"
+    url: https://www.ndbc.noaa.gov/data/historical/stdmet/
+    locators:
+      gom_shelf_edge_ndbc_42040: "file data/regional_metocean/ndbc_42040_2019_2023_wind_hourly.csv.gz, columns wspd_ms and wdir_deg (stdmet WSPD and WDIR); processing in scripts/data/ndbc_stdmet_wind_hourly.py; read by environmental_load_cases.generate_operational_case_specs(observed_wind=True)"
+    retrieved: "2027-01-01"
+    licence: United States Government work, public domain (https://www.weather.gov/disclaimer)
+    note: >-
+      WSPD is the wind speed averaged over an eight-minute period for buoys and
+      WDIR the direction the wind comes from, clockwise from true north, over the
+      same period (NDBC, Measurement Descriptions and Units,
+      https://www.ndbc.noaa.gov/faq/measdes.shtml, read 1 Jan 2027); 99.0 and 999
+      mark missing values. Hours with WSPD and calm hours per year, printed by the
+      script: 2019 8705 (16 calm), 2020 6185 (6), 2021 6223 (47), 2022 8759 (14),
+      2023 8759 (14); 38,631 hours from 231,130 records. The anemometer height,
+      4.1 m above site elevation (sea level), is from the station page
+      https://www.ndbc.noaa.gov/station_page.php?station=42040 read 1 Jan 2027
+      and is not established for the 2019-2023 deployments. Wind statistics of
+      the region are not counted from this file.
   hywind_buchan_deep_mdb_rev2:
     publisher: posted by Marine Scotland (marine.gov.scot); the document author is not recorded in the transcription
     title: Hywind Buchan Deep Metocean Design Basis, RE2014-002
