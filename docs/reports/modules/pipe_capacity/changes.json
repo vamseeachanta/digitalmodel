@@ -43,5 +43,10 @@
     "change": "Retain signed burst limits, document zero-wall collapse and qualify the RP 1111 attribution.",
     "date": "2026-12-29",
     "revision": "I"
+  },
+  {
+    "change": "Refresh wall, load case and strength calculations. Preserve the pressure and required wall envelope across each sweep.",
+    "date": "2027-01-01",
+    "revision": "J"
   }
 ]

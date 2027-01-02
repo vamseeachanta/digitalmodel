@@ -73,6 +73,12 @@ class PipeLayer:
     color: str = "#808080"
     coating_type: CoatingType = CoatingType.CUSTOM
 
+    def __post_init__(self):
+        if not (0 <= self.inner_diameter_mm < self.outer_diameter_mm < math.inf):
+            raise ValueError("layer diameters must satisfy 0 <= ID < OD and be finite")
+        if not 0 < self.density_kg_m3 < math.inf:
+            raise ValueError("density_kg_m3 must be finite and positive")
+
     @property
     def thickness_mm(self) -> float:
         """Wall/coating thickness in mm."""

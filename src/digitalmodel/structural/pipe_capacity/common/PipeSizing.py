@@ -2,8 +2,10 @@
 
 import math
 
+from digitalmodel.structural.pipe_capacity.PipeSizing import PipeSizing as BaseSizing
 
-class PipeSizing:
+
+class PipeSizing(BaseSizing):
     def __init__(self, cfg):
         self.cfg = cfg
         self.cfg["equivalent_pipe"] = {}
@@ -16,28 +18,6 @@ class PipeSizing:
             self.pipe_properties(pipe_flag="Inner_Pipe")
 
         self.system_properties()
-
-    def pipe_properties(self, pipe_flag):
-        if self.cfg[pipe_flag]["Geometry"]["Nominal_ID"] == None:
-            self.cfg[pipe_flag]["Geometry"]["Nominal_ID"] = (
-                self.cfg[pipe_flag]["Geometry"]["Nominal_OD"]
-                - 2 * self.cfg[pipe_flag]["Geometry"]["Design_WT"]
-            )
-
-        if self.cfg[pipe_flag]["Geometry"]["Nominal_OD"] == None:
-            self.cfg[pipe_flag]["Geometry"]["Nominal_OD"] = (
-                self.cfg[pipe_flag]["Geometry"]["Nominal_ID"]
-                + 2 * self.cfg[pipe_flag]["Geometry"]["Design_WT"]
-            )
-
-        if self.cfg[pipe_flag]["Geometry"]["Design_WT"] == None:
-            self.cfg[pipe_flag]["Geometry"]["Design_WT"] = (
-                self.cfg[pipe_flag]["Geometry"]["Nominal_OD"]
-                - self.cfg[pipe_flag]["Geometry"]["Nominal_ID"]
-            ) / 2
-
-        self.pipe_section_properties(pipe_flag)
-        self.get_fea_properties(pipe_flag)
 
     def pipe_section_properties(self, pipe_flag):
         Ao = (math.pi / 4) * (self.cfg[pipe_flag]["Geometry"]["Nominal_OD"] ** 2)
@@ -134,9 +114,9 @@ class PipeSizing:
                 + self.cfg["Inner_Pipe"]["section_properties"]["pipe"]["GJ"]
             )
 
-            self.cfg["equivalent_pipe"]["section_properties"]["pipe"].update(
-                {"MassPerUnitLength": MassPerUnitLength, "EI": EI, "EA": EA, "GJ": GJ}
-            )
+            self.cfg["equivalent_pipe"]["section_properties"] = {"pipe": {
+                "MassPerUnitLength": MassPerUnitLength, "EI": EI, "EA": EA, "GJ": GJ,
+            }}
 
         else:
             self.cfg["equivalent_pipe"]["section_properties"] = self.cfg["Outer_Pipe"][
@@ -174,7 +154,7 @@ class PipeSizing:
         )
         ID = cfg["geometry"]["NominalOD"]
         data = {"OD": OD, "ID": ID}
-        cfg["InsulationSection"] = sectionProperties(data)
+        cfg["InsulationSection"] = self.sectionProperties(data)
 
         return cfg
 
@@ -185,7 +165,7 @@ class PipeSizing:
         )
         ID = cfg["InsulationSection"]["OD"]
         data = {"OD": OD, "ID": ID}
-        cfg["BuoyancySection"] = sectionProperties(data)
+        cfg["BuoyancySection"] = self.sectionProperties(data)
 
         return cfg
 

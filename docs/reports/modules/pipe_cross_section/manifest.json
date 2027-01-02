@@ -1,8 +1,8 @@
 {
   "artifacts": {
     "README.md": "e0db3ed52e43850a16c8b64d5ac9edacd3a30a555b01fe70da1902a114415ac3",
-    "changes.json": "6bc36ec742c6fe61cafaada9a8450c54af19f8857f2d1d8a398748ab94ea2783",
-    "index.html": "bab73966fdebac1d121be972836635f5a531d2aef197ddfe351452cd0cdc09da",
+    "changes.json": "b1ecbe26e3ac17083928867d22168c48106edcea5b77f4507b08d8fbeeeefe91",
+    "index.html": "79bed620740651f894bd68715a68b704f2de91035c9c63a27176321c9f040275",
     "results.json": "c87124b20157b7c77e30d4a314b71adf3ac3bdbafd66258141d4d828e53c684d"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,13 +10,14 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_pipe_cross_section_module_report.py": "d943a4d72010580e5d0db1288100eff1cd29f5653837cf6469f5d4ae65b91125",
+    "scripts/reports/build_pipe_cross_section_module_report.py": "a75df397542fab8270986229933e02180c66cf02f7487bbc73b183a91eea97df",
     "src/digitalmodel/structural/pipe_cross_section/__init__.py": "2c834f4b75a73733c22efc959f65d9d396054b8880b561f2a18a415668b57bd7",
-    "src/digitalmodel/structural/pipe_cross_section/calculator.py": "105b4c91e66ace698ca727869f97ceeea0b224ef8007d3ff9423d45496eabd25",
+    "src/digitalmodel/structural/pipe_cross_section/calculator.py": "bcbf012b92fb29114067e86ac21b8c7e095b2a33959ab328078103efe329bc26",
     "src/digitalmodel/structural/pipe_cross_section/docs/worked-layered-pipe-buoyancy.md": "b7b77ed682968175c482ef77251e84442f246506b7bca9bdf5ebe27ef257c33d",
-    "src/digitalmodel/structural/pipe_cross_section/models.py": "349447452ad8fb43f0234446ef472a91605831759d39884c3e05d83e8d63a06b",
+    "src/digitalmodel/structural/pipe_cross_section/models.py": "0f5ec2d2ec8fea474f34ed394e4179ce0eb01bea5b9946535cbcbc353ece6200",
     "src/digitalmodel/structural/pipe_cross_section/visualization.py": "7c7b18723bebc5ed48c151fc74aa9ac4d302ea7775e23c6ee0e61588080bc88a",
     "tests/reporting/test_pipe_cross_section_module_report.py": "b1ba6d3dec8643e6e3b2ef542872adece1b7b04f660077332446e54a2fcaf1d7",
+    "tests/structural/pipe_cross_section/test_mass_inputs.py": "ec4a7e1a16757629e7c88a6dfc40caba17089ac07e09cfbdf2977f969fda4c0d",
     "tests/structural/pipe_cross_section/test_section_properties.py": "d805bc5521efed4fca86b36214cb1ee6fbf6da29c5362676748fed28917fefec"
   }
 }

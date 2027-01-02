@@ -1,4 +1,8 @@
-"""API STD 2RD pipe capacity calculation methods."""
+"""API STD 2RD pipe capacity calculation methods.
+
+Conformity with licensed API STD 2RD clauses is assumed. The tests
+check the implemented equations and the selected coefficient.
+"""
 
 import logging
 import math
@@ -10,16 +14,20 @@ from digitalmodel.subsea.pipeline.pipeline_pressure import (
     api_collapse_pressure,
     api_elastic_collapse_pressure,
 )
+from digitalmodel.common import validate
 from digitalmodel.units import Q_
 
 
 def APISTD2RDBurst(data):
     # No corrosion allowance considered for test pressure
-    Pb = 0.45 * (data["S"] + data["U"]) * math.log(data["OD"] / data["ID"])
+    k = data.get("k", 0.45)
+    if isinstance(k, bool) or not 0 < k <= 1:
+        raise ValueError("k must be in (0, 1]")
+    Pb = k * (data["S"] + data["U"]) * math.log(data["OD"] / data["ID"])
     Pt = data["designFactors"]["internalPressure"]["hydroStaticTest"] * Pb
     # Corrosion allowance considered for design and accidental pressure design
     Pb = (
-        0.45
+        k
         * (data["S"] + data["U"])
         * math.log(data["OD"] / (data["ID"] + 2 * data["CorrosionAllowance"]))
     )
@@ -111,8 +119,17 @@ def APISTD2RDCollapse(data):
     Pc = api_collapse_pressure(
         data["OD"], data["t"], data["S"], data["E"], data["Poissionsratio"]
     )
+    # Collapse of the wall left after corrosion, as Pb uses ID + 2 CA. Domain:
+    # a real, finite allowance with 0 <= CorrosionAllowance < t.
+    allowance = validate.in_range(
+        "CorrosionAllowance", data.get("CorrosionAllowance", 0), 0, data["t"],
+        high_inclusive=False,
+    )
+    PcCorroded = api_collapse_pressure(
+        data["OD"], data["t"] - allowance, data["S"], data["E"], data["Poissionsratio"]
+    )
 
-    data.update({"Py": Py, "Pel": Pel, "Pp": Pp, "Pc": Pc})
+    data.update({"Py": Py, "Pel": Pel, "Pp": Pp, "Pc": Pc, "PcCorroded": PcCorroded})
     return data
 
 
@@ -121,25 +138,49 @@ def APISTD2RDMethod1(data):
     # Moment Used in method 1
     # SigmaA = (data["AllowableStressFac"])*(data["S"])
     # Tension Check
-    Ty = Q_((data["S"] * data["A"]) / 1000, 'kip').to('kN').magnitude  # kN
+    # Ty, My and the pressure resistance all use the wall left after corrosion:
+    # internal loss, so OD stays, the bore becomes ID + 2 CA and the wall t - CA,
+    # as Pb (ID + 2 CA) and PcCorroded (t - CA) do. Domain: 0 <= CA < t.
+    allowance = validate.in_range(
+        "CorrosionAllowance", data.get("CorrosionAllowance", 0), 0, data["t"],
+        high_inclusive=False,
+    )
+    wall = data["t"] - allowance
+    area = math.pi / 4 * (data["OD"] ** 2 - (data["ID"] + 2 * allowance) ** 2)
+    Ty = Q_((data["S"] * area) / 1000, 'kip').to('kN').magnitude  # kN
     # Ta = SigmaA*data["A"]/1000
     # Te = (Ta-data["internalPressure"]*data["Ai"]+data["externalPressure"]*data["Ao"])/1000 # Unit lbs
     My = (
         math.pi
         / 4
-        * (data["S"] * (data["OD"] - data["t"]) ** 2 * data["t"])
+        * (data["S"] * (data["OD"] - wall) ** 2 * wall)
         / 1000
         / 12
         * 1.355818
     )  # Unit kN.m
+    data.update({"ACorroded": area, "tCorroded": wall, "Ty": Ty, "My": My})
     Mp = (4 / math.pi) * My
 
     # Method 1 Calculation
-    # Action: Check if internal overpresssure
-    FDPressureCorrected = math.sqrt(
-        (data["designFactors"]["internalPressure"][data["LimitState"]] ** 2)
-        - ((data["internalPressure"] - data["externalPressure"]) / data["Pb"]) ** 2
+    # The pressure resistance is at the corroded wall too: Pb from ID + 2 CA
+    # and, for external overpressure, PcCorroded (Pc when no allowance was evaluated).
+    delta = (validate.finite("internalPressure", data["internalPressure"])
+             - validate.finite("externalPressure", data["externalPressure"]))
+    if delta >= 0:
+        regime, resistance = "internalPressure", data["Pb"]
+    else:
+        regime, resistance = "externalPressure", data.get("PcCorroded", data["Pc"])
+    factor = validate.in_range(
+        "design factor", data["designFactors"][regime][data["LimitState"]], 0, 1,
+        low_inclusive=False,
     )
+    pressure_ratio = delta / validate.positive("pressure resistance", resistance)
+    if abs(pressure_ratio) >= factor:
+        raise ValueError(
+            f"{regime} difference {abs(delta):.2f} psi reaches the factored resistance "
+            f"{factor * resistance:.2f} psi: no allowable tension remains"
+        )
+    FDPressureCorrected = math.sqrt(factor**2 - pressure_ratio**2)
     Tlimiting = FDPressureCorrected * Ty
     # Method1 calculation
     Mlimiting1 = FDPressureCorrected * My
@@ -148,12 +189,7 @@ def APISTD2RDMethod1(data):
     Mlimiting2 = (FDPressureCorrected * Mp) * math.cos(0)
 
     # Method 4 Calculation
-    TensionLimitCheck = (
-        math.sqrt(
-            ((data["internalPressure"] - data["externalPressure"]) / data["Pb"]) ** 2
-        )
-        + (Tlimiting / Ty) ** 2
-    ) / (data["designFactors"]["internalPressure"][data["LimitState"]])
+    TensionLimitCheck = math.hypot(pressure_ratio, Tlimiting / Ty) / factor
     if TensionLimitCheck <= 1:
         print("TensionLimitCheckPass = True")
     else:

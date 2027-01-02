@@ -138,3 +138,11 @@ def test_supplied_axial_force_stays_fixed(legacy_chain, module_name):
     fixed = vm.T
     vm.P_i = 3000.0
     assert vm._wall_tension() == fixed
+
+
+@pytest.mark.parametrize("module_name", MODULES[1:])
+@pytest.mark.parametrize("start_psi", [500, 8500])
+def test_pressure_outside_original_grid(legacy_chain, module_name, start_psi):
+    vm = _pipe(module_name, start_psi)
+    assert vm.get_burst_pressure() == pytest.approx(2913.92, abs=.01)
+    assert vm.P_i == start_psi

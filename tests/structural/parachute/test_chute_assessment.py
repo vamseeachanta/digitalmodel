@@ -166,6 +166,28 @@ class TestExportResultsYaml:
         assert abs(data["governing_force_lbs"] - governing.drag_force_lbs) < 1.0
 
 
+    @pytest.mark.parametrize("force", [float("nan"), None, -1.0, True, "52730.7"])
+    def test_incomplete_force_refused(self, force):
+        # Case 3 complete gives 52,730.7 lbf; with it unknown, case 2 (37,966.1 lbf) was exported.
+        results = assess_all_load_cases(
+            vehicle_weight_lbs=3600.0, single_chute_diameter_ft=12.0,
+            dual_chute_diameter_ft=10.0, cd_single=1.4, cx=1.5, rho=RHO,
+        )
+        assert yaml.safe_load(export_results_yaml(3600, results))[
+            "governing_force_lbs"] == pytest.approx(52730.7, abs=.05)
+        results[2].drag_force_lbs = force
+        results[2].drag_force_n = force
+        with pytest.raises((ValueError, TypeError), match="case 3"):
+            export_results_yaml(3600, results)
+
+    @pytest.mark.parametrize("weight", [0, float("nan"), None, True])
+    def test_bad_weight_or_empty(self, weight):
+        with pytest.raises((ValueError, TypeError)):
+            export_results_yaml(weight, _r35_load_cases())
+        with pytest.raises(ValueError, match="empty"):
+            export_results_yaml(3600, [])
+
+
 class TestTransientDeploymentModel:
     """Reduced-order transient deployment model for WRK-5095."""
 
@@ -245,8 +267,9 @@ class TestTransientDeploymentModel:
         )
 
         assert result.time_s[-1] == 1.0
-        assert result.vehicle_speed_mph[-1] == pytest.approx(156.60, abs=0.5)
-        assert result.total_drag_lbs[-1] == pytest.approx(14480.86, abs=20.0)
+        # Effective chute time = 1 - 0.35 * (1 - exp(-1/0.35)) seconds.
+        assert result.vehicle_speed_mph[-1] == pytest.approx(151.7558, abs=0.0001)
+        assert result.total_drag_lbs[-1] == pytest.approx(13598.51, abs=0.01)
 
     def test_lift_sensitive_case_updates_cfd_recommendation(self):
         low_lift = simulate_deployment_transient(
@@ -276,3 +299,19 @@ class TestTransientDeploymentModel:
 
         assert max(high_lift.aero_lift_lbs) > max(low_lift.aero_lift_lbs)
         assert "vehicle-only CFD next" in high_lift.cfd_recommendation
+
+
+def test_published_load_case_table():
+    """Compare the WRK-1362 example with the three full-precision load cases."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[3]
+    example = root / "examples/reporting/parachute-drag-chute-assessment-wrk-1362.yaml"
+    report = yaml.safe_load(example.read_text(encoding="utf-8"))
+    cases = assess_all_load_cases(3600, 12, CD, CX, RHO, cl=.35, frontal_area_ft2=25,
+                                  mu=.8, dual_chute_diameter_ft=10)
+    rows = report["data_tables"][0]["rows"]
+    for case, row in zip(cases, rows, strict=True):
+        assert row[4:6] == [round(case.drag_force_lbs), round(case.drag_force_n)]
+        assert row[6] == round(case.drag_force_lbs / 3600, 1)
+    assert report["outputs"][3]["value"] == round(max(c.drag_force_lbs for c in cases))

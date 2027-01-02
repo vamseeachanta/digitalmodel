@@ -21,6 +21,7 @@ def test_peak_chute_load_alone_drives_all_four_supports():
         (250, "single"),
         (250, "dual"),
     ]
+    assert "comparison" in report["cases"][0]["scope"]
     assert "hypothetical" in report["cases"][2]["scope"]
     for case, count, radius in zip(report["cases"], (1, 1, 2), (6, 6, 5)):
         velocity = case["speed_mph"] * 22 / 15

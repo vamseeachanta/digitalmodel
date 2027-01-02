@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Pipe capacity module analysis",
     subtitle="Regime-aware burst pressure and required wall, and the collapse-wall inverse",
     package=PACKAGE,
-    reviewed_revision="4ee637112ffa856e418b14085de19a95ab8ba9dd",
+    reviewed_revision="73baf2d8f1b39183e9d14e9a9a35770139d5b745",
     builder="scripts/reports/build_pipe_capacity_module_report.py",
     report_test="tests/reporting/test_pipe_capacity_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -49,7 +49,9 @@ SPEC = kit.ReportSpec(
              {"revision": "H", "date": "2026-12-28", "change":
               "Retain signed gauge limits for external pressure and collapse propagation."},
              {"revision": "I", "date": "2026-12-29", "change":
-              "Retain signed burst limits, document zero-wall collapse and qualify the RP 1111 attribution."}],
+              "Retain signed burst limits, document zero-wall collapse and qualify the RP 1111 attribution."},
+             {"revision": "J", "date": "2027-01-01", "change":
+              "Refresh wall, load case and strength calculations. Preserve the pressure and required wall envelope across each sweep."}],
     readme_intro=("inventories the public pressure-capacity API of\n"
                   "`src/digitalmodel/structural/pipe_capacity`, works a synthetic pipe through the\n"
                   "API RP 1111 and modified Barlow burst routes and the collapse-wall inverse\n"
@@ -166,16 +168,19 @@ def sections(data):
     ])
     return [
         f"<p>The regime-aware burst functions of <code>structural/pipe_capacity</code> reproduce independent hand values for a synthetic 300 mm pipe: the factored API RP 1111 product f_d × P_b, {burst['15']:.3f} MPa at 15 mm (thin form) and {burst['25']:.3f} MPa at 25 mm (ln form), which is 0.9 times the unfactored minimum burst pressure P_b in the draft comparison [R2, H1]; the required walls for the synthetic targets f_d × P_b = 30 MPa and 60 MPa, {walls['30']:.3f} mm and {walls['60']:.3f} mm, return their target [H2]; modified Barlow gives {data['barlow_burst_MPa']:.3f} MPa and a {data['barlow_required_wall_mm']:.3f} mm wall [H3]. The collapse-wall inverse recovers the closed-form wall {data['collapse_inverse_wall_mm']:.3f} mm of a probe model [H4]. Fix F1: both burst functions now refuse a wall outside 0 < t < OD/2. The API STD 2RD collapse formula itself, ASME and DNV routes and standard conformance are NOT_EVALUATED.</p>",
-        f"<p>The source revision is <code>{SPEC.reviewed_revision}</code>. "
+        f"<p>The reviewed baseline is <code>{SPEC.reviewed_revision}</code>. The manifest records the current source digests. "
         "The common and custom structural engines share the burst calculations in [B] and the inverses in [I]. "
         "The asset integrity engine shares the regime selector and collapse inverse (F2). "
         "<code>tests/structural/test_duplicate_engines_pipe_pressure.py</code> compares the implementations.</p>"
+        "<p>Clause equivalence is assumed for API RP 16Q, STD 2RD and TR 5C3, ASME B31.4 and B31.8 "
+        "and DNV F101 and F201. The 16Q model uses the assumed mean bending radius (OD − t)/2. "
+        "The 5C3 route labelled 2018 uses the module’s 2008 basis. Licensed conformity is not established.</p>"
         "<p>Both structural engines accept null result placeholders. For each pipe, condition and code, "
         "<code>by_load_index</code> holds the current design rows. On recalculation the writer converts "
         "canonical decimal keys from JSON back to integers and rejects duplicate indices. It selects "
         "the largest required wall for each corrosion tag in <code>governing_load_index</code>. "
         "The highest index wins a tie. A new sweep clears both indices for that pipe, including removed "
-        "codes and empty designs. The unindexed summary retains the last result written for each code.</p>"
+        "codes and empty designs. The sweep summary gives the largest required wall and lowest pressure limit per tag. A single recalculation reports that case.</p>"
         "<p>For API STD 2RD and the shared 30 CFR Part 250 model [W], both engines record zero burst "
         "wall before corrosion allowance when internal pressure is at or below external pressure. "
         "The sweep continues to the next case. External collapse requires a separate load case.</p>"
@@ -210,10 +215,10 @@ def sections(data):
         "<p>The report test [Q] compares the delivered results and a fresh run with H1 to H4: relative 1e-12 for closed forms and 1e-9 for the bisection, whose pressure tolerance of 1e-10 maps to a wall tolerance of 3.3e-11 through the cube. A negative control regenerates a consistent report with a wrong wall and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. Fix F1 has its own tests [F], which fail on the reviewed revision.</p>",
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
-        "<p>F1 (corrected). <code>rp1111_burst_pressure</code> and <code>barlow_burst_pressure</code> accepted any wall. A negative wall returned a negative burst pressure. A zero wall raised <code>ZeroDivisionError</code> in both (D/t = 300/0). A wall of OD/2 raised <code>ZeroDivisionError</code> in the RP 1111 ln form but returned 2 × 150 × 324/(300 − 150) = 648 MPa from the Barlow thick form. Both now raise <code>ValueError</code> for a wall outside 0 &lt; t &lt; OD/2 or a non-finite value. Only the API RP 1111 configuration wrapper returns 0 for a consumed wall before calling [B]; the ASME B31 route passes the wall straight to <code>barlow_burst_pressure</code>. A design wall equal to the corrosion allowance on that route therefore now raises <code>ValueError</code> instead of <code>ZeroDivisionError</code>, and an OD/2 wall raises instead of returning 648 MPa. No valid wall changes its result.</p>"
+        "<p>F1 (corrected). <code>rp1111_burst_pressure</code> and <code>barlow_burst_pressure</code> accepted any wall. A negative wall returned a negative burst pressure. A zero wall raised <code>ZeroDivisionError</code> in both (D/t = 300/0). A wall of OD/2 raised <code>ZeroDivisionError</code> in the RP 1111 ln form but returned 2 × 150 × 324/(300 − 150) = 648 MPa from the Barlow thick form. Both now raise <code>ValueError</code> for a wall outside 0 &lt; t &lt; OD/2 or a non-finite value. The API RP 1111 configuration wrapper returns 0 for a consumed wall before calling [B]. The structural ASME B31 evaluators require a positive assessed wall before dispatch. A design wall equal to the corrosion allowance on that route therefore now raises <code>ValueError</code> instead of <code>ZeroDivisionError</code>, and an OD/2 wall raises instead of returning 648 MPa. No valid wall changes its result.</p>"
         "<p>F2 (open). Three copies of the capacity class remain (<code>structural/pipe_capacity/common</code>, <code>structural/pipe_capacity/custom</code> and <code>asset_integrity/custom</code>). The two <code>structural/pipe_capacity</code> copies call the burst and required-wall functions of [B], so fix F1 reaches them. <code>asset_integrity/custom</code> implements its own forward burst equations and imports only the regime selector <code>required_wall_in_its_regime</code> from [B] and the collapse inverse [I], so fix F1 does not reach it. Other routes are duplicated too; the agreement test guards them, and consolidation is a separate change.</p>"
         "<p>F3 (open). The collapse-wall inverse depends on the forward API STD 2RD allowance of each copy; this report checks the bisection with a probe model only. A worked example of the 2RD collapse formula against a published value is required before the inverse carries a design wall.</p>"
-        "<p>NOT_EVALUATED: API STD 2RD collapse and combined loading, ASME B31.4/B31.8 and DNV-ST-F101 routes against published worked examples; temperature de-rating (set to 1 by every routed code, #4349); material grades.</p>",
+        "<p>NOT_EVALUATED: API STD 2RD collapse and combined loading, ASME B31.4/B31.8 and DNV-ST-F101 routes against published worked examples; temperature de-rating (the configuration accepts supplied factors and applies the gas temperature curve for B31.8); material grades.</p>",
         "<p>A published 2RD collapse example should be added as the next value check (F3), followed by consolidation of the three copies (F2).</p>",
         f"<ul><li>[B] {kit.source_link(PACKAGE + '/burst_regime.py')}: regime-aware burst and required wall. The pressure function returns f_d × P_b with P_b from [R2].</li>"
         f"<li>[I] {kit.source_link(PACKAGE + '/api_std_2rd.py')}: burst and collapse wall inverses.</li>"

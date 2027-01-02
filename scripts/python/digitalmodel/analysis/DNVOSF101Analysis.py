@@ -5,12 +5,12 @@ Objective: To define pipe attributes (data) for offshore structural analysis
 '''
 
 from digitalmodel.structural.pipe_capacity.custom.DNV_OS_F101.RigidPipe import (
-    DNVOSF101Pipe,
+    CONFIGURED_TEMPERATURE, DNVOSF101Pipe,
 )
 
 
-def main(fluid_temperature=None):
-    """Print the installation checks and return the pipe with its calculated values."""
+def main(fluid_temperature=CONFIGURED_TEMPERATURE):
+    """Run installation checks at the configured or supplied finite temperature up to 200 °C."""
     pipe = DNVOSF101Pipe(42, 0.625)
     pipe.updateThicknessFabricationTolerance(0.1)
     pipe.updateCorrosionAllowance(0.2)
@@ -18,7 +18,6 @@ def main(fluid_temperature=None):
     pipe.updateOvality()
 
     pipe.temperatureDeratingValues(fluid_temperature)
-    pipe.updateStrengthValues()
     pipe.DNVThickness()
     thickness = pipe.thickness1["installation"]
 

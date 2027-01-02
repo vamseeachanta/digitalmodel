@@ -110,7 +110,8 @@ def test_weld_and_bolt_strength_members_agree(monkeypatch):
                            bolt_area_in2=0.5 * math.pi * d**2 / 4)
         values = {
             "bolt_shear_check": bolt_shear_check(v, d, n, 1.0)["demand_psi"],
-            "pin_shear_check": pin_shear_check(v, d, n, 1.0)["demand_psi"],
+            # n counts bolts. A pin in single shear takes one bolt's share.
+            "pin_shear_check": pin_shear_check(v / n, d, 1, 1.0)["demand_psi"],
             "clevis (2 planes)": dc.clevis(2.0 * v / n, spec)["pin_shear"]["demand_psi"],
         }
         for name, value in values.items():
@@ -186,6 +187,7 @@ def test_padeye_members_agree():
         lug = lug_checks(p, t, pin, hole, r, fy)
         plate = PlateGeometry(t, pin, hole, 2 * r, r).demands(p)
         spec = dc.Hardware(pin_diameter_in=pin, plate_thickness_in=t, bolt_diameter_in=pin,
+                           bolt_pitch_in=2 * pin, bolt_row_spacing_in=2 * pin,
                            bolt_area_in2=0.5 * math.pi * pin**2 / 4)
         pad = Padeye(t, pin, hole, r, fy)
         n001, dnv = n001_checks(pad, p, "pin_rotates"), dnv_273_checks(pad, p)

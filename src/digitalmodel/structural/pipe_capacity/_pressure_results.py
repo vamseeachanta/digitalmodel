@@ -10,7 +10,7 @@ _UNINDEXED = object()
 
 
 class PressureResults:
-    """Keep the legacy last-case summary and index the current sweep separately."""
+    """Index each case and report the wall and pressure envelope during a full sweep."""
 
     _result_key = "Result"
 
@@ -100,4 +100,12 @@ class PressureResults:
             update_deep_dictionary(cases, {load_condition_index: values})
             result["by_load_index"] = cases
             result.setdefault("governing_load_index", {})[custom_tag] = maximum[1]
+            if getattr(self, "_sweeping", False):
+                # Keep each indexed row intact. Only the sweep summary is an
+                # envelope. Recalculating one case still reports that case.
+                values["minimum_thickness"][custom_tag] = maximum[0]
+                values["Design_WT_Max_Pressure"][custom_tag] = min(
+                    row["Design_WT_Max_Pressure"][custom_tag] for row in cases.values()
+                    if custom_tag in row["Design_WT_Max_Pressure"]
+                )
         update_deep_dictionary(result, values)

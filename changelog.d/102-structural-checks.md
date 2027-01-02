@@ -1,0 +1,1 @@
+- Correct parachute deployment, frame and hardware checks, pipe pressure and stress limits, corrosion and temperature updates, concentric sections and submerged mass.

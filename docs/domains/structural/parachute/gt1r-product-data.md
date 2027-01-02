@@ -63,12 +63,19 @@
 
 | Configuration | Speed Range | Recommended Model |
 |---|---|---|
-| Single chute | Up to ~200 MPH | 430 Std. 32 |
-| Dual chute | 200–260 MPH | 430-24 Pro Stock |
-| Dual chute | 240–320 MPH | 430-26 / 450 |
-| Dual chute | 280–320 MPH | 450 / 470 |
+| Single chute | 130 to below 200 MPH | 430 Std. 32 |
+| Dual chute | 200–220 MPH | 430-30 Pro-Mod |
+| Dual chute | Above 220 MPH | No chart model for 3,600 lbs |
 
-**Critical note**: NHRA requires dual chutes above 200 MPH. If the GT1R kit
+The [Stroud Safety drag chute sizing chart (2013)](https://quartermax.com/content/StroudSizingChart-Chute-2013.pdf)
+and the [2017 catalogue, p. 6](https://www.msprodimages.com/PDFCatalogs/PGPCatalog/STR_Stroud_2017.pdf#page=6) show model regions.
+The exact coordinates and drawing order are unconfirmed. The lookup uses assumed
+straight edges and gives the first matching model priority on a shared edge.
+Confirm the selection with [Stroud Safety](https://stroudsafety.com/parachutes/drag-parachutes/).
+The assumed Pro-Mod edge drops from 4,000 to 3,400 lb over 30 mph. At 3,600 lb the last included speed is 200 + (4,000 − 3,600) / 20 = 220 mph.
+The 430-24 Pro Stock, 430-28, 430-26 and 450 / 470 regions stop at or below 3,400 lbs.
+
+**Critical note**: The 2026 NHRA Heritage Series rulebook (p. 78) sets the dual threshold at 200 MPH inclusive. If the GT1R kit
 is designed for single chute only, the 250 MPH load case represents an
 extreme/conservative scenario.
 

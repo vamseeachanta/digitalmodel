@@ -17,6 +17,7 @@ from digitalmodel.structural.parachute.stroud_sizing import (
     StroudRecommendation,
     recommend_stroud_chute,
 )
+from digitalmodel.common import validate
 from digitalmodel.common.inputs import require_inputs
 
 
@@ -132,8 +133,8 @@ def calculate_tire_traction(
         mu=(mu, 'nonnegative'),
     )
     effective_normal = vehicle_weight_lbs - aero_lift_lbs + downforce_lbs
-    friction = mu * effective_normal
-    liftoff = effective_normal < 0
+    friction = mu * max(effective_normal, 0.0)
+    liftoff = effective_normal <= 0
     return TractionAssessment(
         effective_normal_lbs=effective_normal,
         friction_capacity_lbs=friction,
@@ -223,10 +224,11 @@ def simulate_deployment_transient(
 ) -> DeploymentTransientResult:
     """Reduced-order transient deployment model.
 
-    Uses a simple explicit time-marching update with chute drag ramped by an
-    exponential inflation factor. This is intended as the minimum engineering
-    time-history model before any CFD refinement.
+    Integrate d(1/v)/dt = k(t)/m for quadratic drag and exponential inflation.
     """
+    tau = inflation_time_constant_s
+    if not math.isfinite(tau) or tau < 0:
+        raise ValueError("inflation_time_constant_s must be finite and nonnegative")
     if initial_speed_mph <= 0:
         raise ValueError("initial_speed_mph must be positive")
     if vehicle_weight_lbs <= 0:
@@ -245,24 +247,19 @@ def simulate_deployment_transient(
     total_drag_lbs: list[float] = []
     deceleration_g: list[float] = []
 
-    speed_mph = initial_speed_mph
+    v0 = mph_to_fps(initial_speed_mph)
+    chute_k = calculate_drag_force(
+        initial_speed_mph, chute_diameter_ft, cd, opening_shock_factor, rho
+    ).force_lbs / v0**2
+    car_k = 0.5 * rho * car_cd * frontal_area_ft2
     for step in range(steps + 1):
         t = min(round(step * dt_s, 10), duration_s)
-        inflation_factor = 1.0
-        if inflation_time_constant_s > 0.0:
-            inflation_factor = 1.0 - math.exp(-t / inflation_time_constant_s)
-
-        base_chute = calculate_drag_force(
-            speed_mph,
-            chute_diameter_ft,
-            cd,
-            opening_shock_factor,
-            rho,
-        ).force_lbs
-        chute_force = base_chute * inflation_factor
-
-        v_fps = mph_to_fps(speed_mph)
-        car_force = 0.5 * rho * v_fps**2 * car_cd * frontal_area_ft2
+        inflation_factor = -math.expm1(-t / tau) if tau else 1.0
+        integral = car_k * t + chute_k * (t - tau * inflation_factor)
+        v_fps = v0 / (1 + v0 * integral / mass_slugs)
+        speed_mph = initial_speed_mph * (v_fps / v0)
+        chute_force = chute_k * v_fps**2 * inflation_factor
+        car_force = car_k * v_fps**2
         lift_force = calculate_aero_lift(speed_mph, cl, frontal_area_ft2, rho)
         total_force = chute_force + car_force
         accel_fps2 = total_force / mass_slugs
@@ -276,15 +273,9 @@ def simulate_deployment_transient(
         total_drag_lbs.append(total_force)
         deceleration_g.append(accel_g)
 
-        step_dt = max(min((step + 1) * dt_s, duration_s) - t, 0.0)
-        speed_fps = max(v_fps - accel_fps2 * step_dt, 0.0)
-        speed_mph = speed_fps * 3600.0 / 5280.0
-
     peak_force = max(total_drag_lbs)
     peak_index = total_drag_lbs.index(peak_force)
-    impulse = 0.0
-    for t0, t1, a, b in zip(time_s, time_s[1:], total_drag_lbs, total_drag_lbs[1:]):
-        impulse += 0.5 * (a + b) * (t1 - t0)
+    impulse = mass_slugs * (v0 - v_fps)
 
     max_lift_ratio = max(aero_lift_lbs) / vehicle_weight_lbs if vehicle_weight_lbs else 0.0
     if max_lift_ratio >= 0.1:
@@ -318,8 +309,21 @@ def export_results_yaml(
     cases: list[LoadCaseResult],
     wrk_ref: str = "WRK-1362",
 ) -> str:
-    """Export load case results as YAML for downstream WRKs (1363/1364/1365)."""
-    governing = next(c for c in cases if c.is_governing)
+    """Export load case results as YAML for downstream WRKs (1363/1364/1365).
+
+    Accepted domain: a real, finite, positive ``vehicle_weight_lbs`` and at
+    least one case, each with a real, finite, nonnegative ``drag_force_lbs``
+    and ``drag_force_n`` (no Booleans, NaN, None, text, complex or time
+    values). A case with an unknown force is refused, so the governing load
+    is never chosen from the known cases alone.
+    """
+    validate.positive("vehicle_weight_lbs", vehicle_weight_lbs)
+    if not cases:
+        raise ValueError("cases is empty: no governing design load")
+    for case in cases:
+        for name in ("drag_force_lbs", "drag_force_n"):
+            validate.non_negative(f"case {case.case_id} {name}", getattr(case, name))
+    governing = max(cases, key=lambda case: case.drag_force_lbs)
     load_case_dicts = []
     for c in cases:
         load_case_dicts.append({
@@ -328,7 +332,7 @@ def export_results_yaml(
             "config": c.config,
             "drag_force_lbs": round(c.drag_force_lbs, 1),
             "drag_force_n": round(c.drag_force_n, 1),
-            "is_governing": c.is_governing,
+            "is_governing": c is governing,
         })
 
     data = {

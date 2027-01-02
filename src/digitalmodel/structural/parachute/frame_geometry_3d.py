@@ -186,6 +186,10 @@ def build_gt1r_frame_3d(
                  is_bend=True, bend_clr=bend_clr),
     ]
 
+    for member in members:
+        if member.is_bend and member.length(nodes) > 2 * bend_clr:
+            raise ValueError(f"bend_clr is below half the chord for member {member.id}")
+
     connections = [
         # Shared origin
         Connection(0, "C2", "free", "Weld — junction between assemblies"),

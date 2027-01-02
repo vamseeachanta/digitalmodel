@@ -17,7 +17,8 @@ The underbody bolts alone meet their combined stress limit. The corresponding
 weld ratios are 1.58, 2.47 and 3.44, so all three underbody connection checks fail.
 
 The [sizing chart implementation](../stroud_sizing.py) switches to dual
-canopies above 200 mph. The 250 mph single case is a speed comparison only.
+canopies at 200 mph under the 2026 NHRA Heritage Series rulebook (p. 78).
+Both single-canopy cases are speed comparisons only.
 The dual case is a hypothetical simultaneous resultant. The single-canopy
 mount excludes dual use. Neither case qualifies a 250 mph installation.
 

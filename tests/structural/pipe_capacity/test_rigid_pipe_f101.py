@@ -719,7 +719,7 @@ def test_displacement_controlled_d_over_t_warning(d_over_t, external, warns, cap
     assert (pipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin is None) is warns
 
 
-def test_burst_resistance_tracks_current_strengths_without_replacing_containment_result():
+def test_temperature_change_withholds_burst_resistance_until_rechecked():
     pipe = rp.DNVOSF101Pipe(42, 0.625)
     pipe.updateThicknessFabricationTolerance(0.1)
     pipe.updateCorrosionAllowance(0.2)
@@ -727,11 +727,14 @@ def test_burst_resistance_tracks_current_strengths_without_replacing_containment
     pipe.temperatureDeratingValues(25)
     pipe.updateStrengthValues()
     pipe.pressureContainment("installation")
-    pipe.temperatureDeratingValues(150)
-    pipe.updateStrengthValues()
-    # Eq. 5.8 with t1 = 0.525 and current fy = 55.438188589 ksi.
-    assert pipe._burstResistance(pipe.thickness1["installation"]) == pytest.approx(1.620620410391)
     assert pipe.burstResistance == pytest.approx(1.824134521389)
+    pipe.temperatureDeratingValues(150)
+    assert pipe.burstResistance is None
+    # Eq. 5.8 with t1 = 0.525 in and the assumed 50 MPa reduction.
+    assert pipe._burstResistance(pipe.thickness1["installation"]) == pytest.approx(1.620620410391)
+    assert pipe.burstResistance is None
+    pipe.pressureContainment("installation")
+    assert pipe.burstResistance == pytest.approx(1.620620410391)
 
 
 @pytest.mark.parametrize("history", ["fresh", "re-derated", "different thickness"])

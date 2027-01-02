@@ -120,7 +120,8 @@ def test_api_rp_16q_routing(monkeypatch):
         def __init__(self, cfg):
             self.cfg = cfg
 
-        def get_burst_pressure(self, pipe_flag, load_condition_index):
+        def get_burst_pressure(self, pipe_flag, load_condition_index, thickness):
+            assert thickness == 0.5
             return 123.0
 
         def get_burst_minimum_thickness(self, pipe_flag, load_condition_index):

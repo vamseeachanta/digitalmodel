@@ -143,8 +143,8 @@ def assess_deployment(
         scope = "single canopy"
         if load.config == "dual":
             scope = "hypothetical combined load only, incompatible with a single mount"
-        elif load.speed_mph > DUAL_CHUTE_SPEED_THRESHOLD_MPH:
-            scope = "single-canopy comparison above the sizing threshold"
+        elif load.speed_mph >= DUAL_CHUTE_SPEED_THRESHOLD_MPH:
+            scope = "single-canopy comparison at or above the dual threshold"
         cases.append(
             {
                 "speed_mph": load.speed_mph,

@@ -285,7 +285,7 @@ def group_weld_bolt() -> None:
             ),
             Member(
                 "structural/parachute/member_check.py:pin_shear_check",
-                lambda c: pin_shear_check(c["V"], c["d"], c["n"], 1.0)["demand_psi"],
+                lambda c: pin_shear_check(c["V"] / c["n"], c["d"], 1, 1.0)["demand_psi"],
             ),
             Member(
                 "structural/parachute/deployment_checks.py:clevis(pin_shear)",
@@ -505,6 +505,8 @@ def group_padeye() -> None:
             pin_diameter_in=c["pin"],
             plate_thickness_in=c["t"],
             bolt_diameter_in=c["pin"],
+            bolt_pitch_in=2 * c["pin"],
+            bolt_row_spacing_in=2 * c["pin"],
             bolt_area_in2=0.5 * math.pi * c["pin"] ** 2 / 4,
         )
 

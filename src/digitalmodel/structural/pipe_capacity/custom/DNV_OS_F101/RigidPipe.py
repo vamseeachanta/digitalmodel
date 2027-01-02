@@ -2,6 +2,9 @@
 Author : Vamsee Achanta
 Date: 2018-07-12
 Objective: To define pipe attributes (data) for offshore structural analysis
+
+Conformity with the cited DNV-OS-F101 clauses and figures is assumed.
+The checks exercise the model with the configured factors.
 """
 import ast
 import logging
@@ -12,6 +15,7 @@ from pathlib import Path
 
 import numpy as np
 
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 
 if __package__:
@@ -37,15 +41,15 @@ def _capacity_scale(units, key, scales):
     return scales[unit]
 
 
+CONFIGURED_TEMPERATURE = object()
 
-# DNV-OS-F101 (Oct 2013) Figure 2, C-Mn yield de-rating (MPa) against
-# temperature (C), read from the chart on PDF page 70 to +/-2 MPa.
 #: gamma_F for a favourable functional load effect under ULS combinations a and
 #: b. DNV-OS-F101 (August 2012) Table 4-4, footnote 1 (Sec.4, page 61): "If the
 #: functional load effect reduces the combined load effects, gammaF shall be
 #: taken as 1/1.1." Applied to both combinations by the ruling on #4636 item 2.
 _FAVOURABLE_FUNCTIONAL_FACTOR = 1 / 1.1
 _FAVOURABLE_FUNCTIONAL_STATES = ("ULS", "ULS_Local")
+# Assumed C-Mn chart points in °C and MPa. The Oct 2013 Figure 2 reading is unconfirmed.
 _C_MN_DERATING_POINTS = ((50.0, 0.0), (100.0, 30.0), (150.0, 50.0), (200.0, 70.0))
 _MPA_PER_KSI = 6.894757293168361
 
@@ -149,10 +153,36 @@ class DNVOSF101Pipe(RigidPipe):
         if self.thicknessFabricationTolerance is None:
             self.thicknessFabricationTolerance = thicknessFabricationTolerance
 
-    # ACTION: Find reference for corrosion allowance per DNV standards or default value
-    def updateCorrosionAllowance(self, CorrosionAllowance=None):
-        if self.corrosionAllowance is None:
-            self.corrosionAllowance = CorrosionAllowance
+    def _invalidate_checks(self):
+        """Withhold the previous section's limits and verdicts until recalculation."""
+        # Callers enumerate completed checks. Never create verdicts for
+        # checks that have not run, even during the initial configuration.
+        for name in vars(self):
+            if name.startswith(("incidentPressure", "systemPressureTest", "localBuckling",
+                                "propagationBuckling")) or name in {
+                "burstResistance", "dOverTRatio", "tOverDRatio", "elasticCollapseCapacity",
+                "plasticCollapseCapacity", "collapsePressure", "propagationPressure",
+                "plasticTensionCapacity", "plasticMomentCapacity", "Msd", "Ssd",
+            }:
+                setattr(self, name, None)
+
+    def updateCorrosionAllowance(self, CorrosionAllowance):
+        """Set finite corrosion (in) from zero to below nominal wall less tolerance.
+
+        A changed allowance invalidates prior checks and refreshes derived walls.
+        """
+        allowance = validate.non_negative("CorrosionAllowance", CorrosionAllowance)
+        tolerance = self.thicknessFabricationTolerance or 0.0
+        if allowance >= self.nominalWallThickness - tolerance:
+            raise ValueError(
+                f"CorrosionAllowance {allowance} leaves no wall: nominal "
+                f"{self.nominalWallThickness} less tolerance {tolerance}"
+            )
+        if allowance != self.corrosionAllowance:
+            self._invalidate_checks()
+        self.corrosionAllowance = allowance
+        if self.thickness1:  # thicknesses derived from the previous allowance
+            self.DNVThickness()
 
     # ACTION: Find reference for Erosion allowance per DNV standards or default value
     def updateErosionAllowance(self, ErosionAllowance=None):
@@ -170,26 +200,25 @@ class DNVOSF101Pipe(RigidPipe):
             self.ovality = 0.005
 
     # Temperature Derating
-    def temperatureDeratingValues(self, fluidTemperature=None, material="C-Mn"):
-        """Set the yield and tensile de-rating fy,temp and fu,temp in ksi.
+    def temperatureDeratingValues(self, fluidTemperature=CONFIGURED_TEMPERATURE, material="C-Mn"):
+        """Refresh C-Mn strengths for a finite temperature up to 200 °C.
 
-        DNV-OS-F101 (Oct 2013) Sec. 5 C304: C-Mn steel is de-rated above
-        50 C. Values come from the C-Mn curve of Figure 2, read from the chart
-        (public text, PDF page 70) to +/-2 MPa, with linear interpolation
-        between the read points. Per the guidance note, the yield de-rating
-        is also applied to fu. Only C-Mn is implemented: 22Cr/25Cr follow a
-        separate curve, and 13Cr normally requires testing (guidance note 2).
-        Temperatures above the chart's last point (200 C) are refused.
+        Omission uses the configured temperature. The assumed DNV-OS-F101
+        (Oct 2013) Figure 2 points give no reduction through 50 °C. Apply
+        the same interpolated reduction to yield and tensile strength.
         """
-        if material != "C-Mn":
+        if not isinstance(material, str) or material != "C-Mn":
             raise ValueError(
                 f"temperature de-rating is implemented for C-Mn steel only; got {material!r}"
             )
-        if fluidTemperature is None:
+        if fluidTemperature is CONFIGURED_TEMPERATURE:
             fluidTemperature = self.Parameters.loadPressure.fluidTemperature
-        deratingMPa = _c_mn_yield_derating_mpa(fluidTemperature)
-        self.fy_temp = deratingMPa / _MPA_PER_KSI
-        self.fu_temp = self.fy_temp
+        temperature = validate.finite("fluidTemperature", fluidTemperature)
+        reduction = _c_mn_yield_derating_mpa(temperature) / _MPA_PER_KSI
+        if reduction != getattr(self, "fy_temp", None):
+            self._invalidate_checks()
+        self.fy_temp = self.fu_temp = reduction
+        self.updateStrengthValues()
 
     # Material strength values and derated values
     def updateStrengthValues(
@@ -242,16 +271,16 @@ class DNVOSF101Pipe(RigidPipe):
         values come from temperatureDeratingValues (Figure 2, C-Mn).
 
         Uses the de-rated values from updateStrengthValues when available;
-        otherwise SMYS and SMTS times alpha_U (Table 5-4) without de-rating.
+        otherwise derive both from current temperature and alpha_U (Table 5-4).
         """
         alphaU = self.Parameters.materialStrengthFactors.Normally
         props = self.Parameters.materialProperties
         fy = getattr(self, "minimumYieldStrength", None)
         fu = getattr(self, "minimumTensileStrength", None)
         if fy is None:
-            fy = props.specifiedMinimumYieldStrength * alphaU
+            fy = (props.specifiedMinimumYieldStrength - getattr(self, "fy_temp", 0)) * alphaU
         if fu is None:
-            fu = props.specifiedMinimumTensileStrength * alphaU
+            fu = (props.specifiedMinimumTensileStrength - getattr(self, "fu_temp", 0)) * alphaU
         return fy, fu
 
     def _burstResistance(self, thickness, strengths=None):
@@ -267,10 +296,19 @@ class DNVOSF101Pipe(RigidPipe):
         self.burstResistance = self._burstResistance(thickness)
         return self.burstResistance
 
+    def _check_pressures(self, *names):
+        for name in names:
+            value = getattr(self.Parameters.loadPressure, name, None)
+            if value is None or not math.isfinite(value):
+                raise ValueError(f"{name} pressure must be finite")
+
     # ACTION : Need formulas for plt and ph
     def pressureContainment(
         self, operatingCondition, safetyClass="high", limitState="ULS"
     ):
+        self.incidentPressureburstCheckPass = self.incidentPressureburstcheckMargin = None
+        self.systemPressureTestCheckPass = self.systemPressureTestCheckMargin = None
+        self._check_pressures("pli", "plt", "ph", "external")
         if safetyClass not in ("low", "medium", "high"):
             raise ValueError(f"Unknown safety class {safetyClass!r}. Expected low, medium or high.")
 
@@ -516,6 +554,9 @@ class DNVOSF101Pipe(RigidPipe):
         from _characteristicStrengths (temperature de-rated). The parameter
         is kept because existing callers pass it positionally.
         """
+        self.localBucklingCombinedLoadingLoadControlledCheckPass = None
+        self.localBucklingCombinedLoadingLoadControlledCheckMargin = None
+        self._check_pressures("internal", "external", "minimumInternal")
         # Update the wall thickness ratio for provided wall thickness
         self.collapse(thickness, pipeFabricationMethod)
         # One strength basis for every path; see _characteristicStrengths.
@@ -669,6 +710,9 @@ class DNVOSF101Pipe(RigidPipe):
         ``GAMMA_EPSILON_2005_WITHOUT_U[safetyClass]``.
         """
         gammae = _gamma_epsilon(gammaEpsilon)
+        self.localBucklingCombinedLoadingDisplacementControlledCheckPass = None
+        self.localBucklingCombinedLoadingDisplacementControlledCheckMargin = None
+        self._check_pressures("internal", "external", "minimumInternal")
         # Update the wall thickness ratio for provided wall thickness
         self.collapse(thickness, pipeFabricationMethod)
 

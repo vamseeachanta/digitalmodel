@@ -20,19 +20,32 @@ class PipeSizing():
 
 
     def pipe_properties(self, pipe_flag):
-        if self.cfg[pipe_flag]['Geometry']['Nominal_ID'] == None:
-            self.cfg[pipe_flag]['Geometry']['Nominal_ID'] = self.cfg[pipe_flag]['Geometry']['Nominal_OD'] \
-                                              - 2*self.cfg[pipe_flag]['Geometry']['Design_WT']
-
-        if self.cfg[pipe_flag]['Geometry']['Nominal_OD'] == None:
-            self.cfg[pipe_flag]['Geometry']['Nominal_OD'] = self.cfg[pipe_flag]['Geometry']['Nominal_ID'] \
-                                              + 2*self.cfg[pipe_flag]['Geometry']['Design_WT']
-
-        if self.cfg[pipe_flag]['Geometry']['Design_WT'] == None:
-            self.cfg[pipe_flag]['Geometry']['Design_WT'] = (self.cfg[pipe_flag]['Geometry']['Nominal_OD'] \
-                                              - self.cfg[pipe_flag]['Geometry']['Nominal_ID'])/2
-
+        pipe = self.cfg[pipe_flag]
+        geometry = pipe["Geometry"]
+        fields = ("Nominal_OD", "Nominal_ID", "Design_WT")
+        missing = [key for key in fields if geometry.get(key) is None]
+        if len(missing) > 1:
+            raise ValueError("two of Nominal_OD, Nominal_ID and Design_WT are required")
+        # Keep provenance in the calculated section, even across new sizing instances.
+        previous = pipe.get("section_properties", {}).get("derived_dimension", {})
+        derived = missing[0] if missing else previous.get("name")
+        if not missing and derived and geometry[derived] != previous["value"]:
+            derived = None
+        od, bore, wall = (geometry.get(key) for key in fields)
+        if derived == "Nominal_ID":
+            bore = od - 2 * wall
+        elif derived == "Nominal_OD":
+            od = bore + 2 * wall
+        elif derived == "Design_WT":
+            wall = (od - bore) / 2
+        if not (0 < bore < od and wall > 0 and math.isclose(od, bore + 2 * wall)):
+            raise ValueError("inconsistent Nominal_OD, Nominal_ID and Design_WT")
+        geometry.update(Nominal_OD=od, Nominal_ID=bore, Design_WT=wall)
         self.pipe_section_properties(pipe_flag)
+        if derived:
+            pipe["section_properties"]["derived_dimension"] = {
+                "name": derived, "value": geometry[derived]
+            }
         self.get_fea_properties(pipe_flag)
 
     def pipe_section_properties(self, pipe_flag):
@@ -88,9 +101,9 @@ class PipeSizing():
             GJ = self.cfg['Outer_Pipe']['section_properties']['pipe']['GJ'] + \
                                 self.cfg['Inner_Pipe']['section_properties']['pipe']['GJ']
 
-            self.cfg['equivalent_pipe']['section_properties']['pipe'].update({"MassPerUnitLength": MassPerUnitLength,
-                                                           "EI": EI, "EA": EA,
-                                                           "GJ": GJ})
+            self.cfg["equivalent_pipe"]["section_properties"] = {"pipe": {
+                "MassPerUnitLength": MassPerUnitLength, "EI": EI, "EA": EA, "GJ": GJ,
+            }}
 
         else:
             self.cfg['equivalent_pipe']['section_properties'] = self.cfg['Outer_Pipe']['section_properties']
@@ -125,7 +138,7 @@ class PipeSizing():
         OD = cfg["geometry"]["NominalOD"]+2*cfg["geometry"]["ExternalCoating"]['Thickness']
         ID = cfg["geometry"]["NominalOD"]
         data = {"OD": OD, "ID": ID}
-        cfg['InsulationSection'] = sectionProperties(data)
+        cfg['InsulationSection'] = self.sectionProperties(data)
 
         return cfg
 
@@ -133,7 +146,7 @@ class PipeSizing():
         OD = cfg['InsulationSection']["OD"]+2*cfg["LazyWaveCatenaryDefinition"]["UniformBuoyancy"]['Thickness']
         ID = cfg['InsulationSection']["OD"]
         data = {"OD": OD, "ID": ID}
-        cfg['BuoyancySection'] = sectionProperties(data)
+        cfg['BuoyancySection'] = self.sectionProperties(data)
 
         return cfg
 

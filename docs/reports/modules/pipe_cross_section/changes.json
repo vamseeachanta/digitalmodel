@@ -8,5 +8,10 @@
     "change": "Correct the density limits and displacement units. Freeze the layer geometry and plot solid steel without a bore.",
     "date": "2026-12-27",
     "revision": "B"
+  },
+  {
+    "change": "Include bore contents in mass and buoyancy. The empty-bore example is unchanged.",
+    "date": "2027-01-01",
+    "revision": "C"
   }
 ]
