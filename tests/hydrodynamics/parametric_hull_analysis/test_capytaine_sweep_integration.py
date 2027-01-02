@@ -83,3 +83,72 @@ def test_saved_database_returns_the_same_responses(sweep):
         assert entry.hull_params == result.hull_params
         np.testing.assert_allclose(entry.rao_data.amplitudes, result.rao_result.rao_amplitude)
         np.testing.assert_allclose(entry.rao_data.directions, [180.0])
+
+
+# Audit 325.4 and 325.5 through the solver rather than the stubs: two draft
+# scales 4e-4 apart are two solves, two meshes and two stored records, and the
+# response peaks and the missing-sample refusal act on real solver output.
+@pytest.fixture(scope="module")
+def close_drafts(tmp_path_factory):
+    output = tmp_path_factory.mktemp("close_drafts")
+    catalog = HullCatalog()
+    catalog.register_hull(generate_profile(MonohullFormParameters(
+        length_bp=50.0, beam=7.5, draft=3.0, depth=5.0, cb=4 / 9, wigley=True,
+        parallel_midbody_fraction=0, bilge_radius_fraction=0), name="wigley"))
+    config = SweepConfig(
+        base_hull_id="wigley",
+        ranges={"draft_scale": ParametricRange(min=1.0, max=1.0004, steps=2)},
+        t_min=4, t_max=25, n_periods=6, headings_deg=[180.0], water_depth=200.0,
+        target_panels=300)
+    results, database = run_parametric_sweep(config, catalog, output)
+    return results, database, output
+
+
+def test_close_draft_scales_are_two_solves(close_drafts):
+    results, _, output = close_drafts
+    # 3.0 m × 1.0004 = 3.0012 m.
+    assert [r.draft for r in results] == pytest.approx([3.0, 3.0012], abs=1e-12)
+    ids = [r.variation_id for r in results]
+    assert len(set(ids)) == 2
+    meshes = sorted((output / "meshes").glob("*.gdf"))
+    assert sorted(p.stem for p in meshes) == sorted(ids)
+    assert meshes[0].read_bytes() != meshes[1].read_bytes()
+    database = RAODatabase()
+    database.load_from_disk(output / "rao_database.parquet")
+    for result in results:
+        entry = database.get_by_id(result.variation_id)
+        np.testing.assert_allclose(entry.rao_data.amplitudes, result.rao_result.rao_amplitude)
+
+
+def test_peaks_are_the_largest_solver_responses(close_drafts):
+    from digitalmodel.hydrodynamics.parametric_hull_analysis.sweep import sweep_to_dataframe
+
+    results, _, _ = close_drafts
+    frame = sweep_to_dataframe(results)
+    for row, result in zip(frame.itertuples(), results):
+        values = np.asarray(result.rao_result.rao_amplitude)
+        assert np.isfinite(values).all()
+        assert row.peak_rao_heave == np.max(values[..., HEAVE])
+        assert row.peak_rao_pitch == np.max(values[..., PITCH])
+
+
+@pytest.mark.parametrize("case", ["nan", "empty"])
+def test_incomplete_solver_responses_are_refused(close_drafts, case):
+    import copy
+
+    from digitalmodel.hydrodynamics.parametric_hull_analysis.sweep import (
+        _to_rao_db_entry,
+        sweep_to_dataframe,
+    )
+
+    entry = copy.deepcopy(close_drafts[0][0])
+    values = np.array(entry.rao_result.rao_amplitude, dtype=float)
+    if case == "nan":
+        values[0, 0, HEAVE] = np.nan
+    else:
+        values = values[:0]
+    entry.rao_result.rao_amplitude = values
+    with pytest.raises(ValueError, match="nonempty and finite"):
+        sweep_to_dataframe([entry])
+    with pytest.raises(ValueError, match="nonempty and finite"):
+        _to_rao_db_entry(entry, entry.rao_result, None)
