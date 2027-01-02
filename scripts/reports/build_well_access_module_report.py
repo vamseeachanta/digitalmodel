@@ -111,7 +111,12 @@ SPEC = kit.ReportSpec(
               "central case and 55 in the high case. Low demand is 3219.0 rig-days every "
               "year, central demand is 6400.35 in 2026 and 6747.95 in 2027, and high demand "
               "is 13690.0 in 2026 and 21016.0 in 2035. These results supersede the four "
-              "decade rows and 859 wells in revision I."}],
+              "decade rows and 859 wells in revision I."},
+             {"revision": "N", "date": "2027-01-01", "change":
+              "The scenario YAML adds water-depth bands (704, 296 and 101 wells at or "
+              "below 1,500, 5,000 and 7,000 ft) run by scenario_rig_days(min_water_depth_ft=). "
+              "Values in this report are unchanged. The manifest hashes identify the updated "
+              "sources pending a new main revision."}],
     readme_intro=("inventories the lifecycle core of\n"
                   "`src/digitalmodel/well_access` (age-banded intervention demand, resource-pool\n"
                   "loading and lifecycle uptime). The report compares a synthetic 10-well field\n"
