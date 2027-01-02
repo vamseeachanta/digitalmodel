@@ -752,7 +752,94 @@ def test_later_generation_at_full_rate_fails_oracle():
 
 def test_report_records_revision_x():
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-1]["revision"] == "X" and "sensitivity" in changes[-1]["change"]
+    (rev_x,) = [c for c in changes if c["revision"] == "X"]
+    assert "sensitivity" in rev_x["change"]
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "[H28]" in text and "Table 5n." in text and "<b>F27, open.</b>" in text and "<b>F28, open.</b>" in text
     assert "Revision X reviews" in (REPORT / "README.md").read_text(encoding="utf-8")
+
+
+def npv_mid_year(flows, rate):
+    """Mid-year NPV, year 1 at index 0, written out independently of the module."""
+    return sum(x / (1 + rate) ** (i + 0.5) for i, x in enumerate(flows))
+
+
+def assert_campus_run_oracle(cy):
+    """H29 and H30: input table, comparison cases of run and the cited table copy (revision Y)."""
+    # load_inputs and base_case on the synthetic table.
+    # A fresh run holds tuples where results.json holds lists.
+    assert list(cy["loaded"]["facility_phasing"]) == [1.0] and list(cy["loaded"]["discount_rates"]) == [0.08, 0.1]
+    b = cy["base_case"]
+    assert b["it_life_years"] == 2 and list(b["block_start_years"]) == [2] and b["amortisation_years"] == 5
+    assert b["later_revenue_factor"] == 1.0 and b["delay_years"] == 0 and b["delay_it_already_bought"] is False
+    assert cy["main_matches_run"] is True
+    assert len(cy["sensitivity_rows"]) == 6 and cy["scan_points"] == 37
+    # Base: the revision W flows, in USD billion.
+    assert cy["cash_flow_usd_bn"]["net"] == pytest.approx([-0.0824, -0.0406, 0.025396, 0.026596], abs=1e-12)
+    for rate, key in ((0.08, "8%"), (0.10, "10%")):
+        cases = {
+            "base": [-82.4, -40.6, 25.396, 26.596],
+            # Capital 120 and 60; deductions 105.6, 56.4, 5.4, 12.6; tax -21.12, -11.28, 7.044, 5.604.
+            "late_2026_prices": [-120 + 21.12, -60 + 11.28, 50 - 9.38 - 7.044, 50 - 9.38 - 5.604],
+            # Rent 150 USD/kW-month = 1.8 USD million per MW a year; 18 a year less other cost 5; deductions
+            # 88, 3, 3, 6.
+            "landlord": [-100 + 17.6, 0.6, 13 - 0.2 * (13 - 3), 13 - 0.2 * (13 - 6)],
+            # Capital 100 in index 0; fee 30 less cost 5 in indices 1 and 2; deductions 88, 3, 9.
+            "lng_terminal": [-100 + 17.6, 25 - 0.2 * (25 - 3), 25 - 0.2 * (25 - 9)],
+        }
+        for name, flows in cases.items():
+            assert cy[name]["npv_usd_bn"][key] * 1e3 == pytest.approx(npv_mid_year(flows, rate), abs=1e-9), name
+    assert npv_mid_year(cases["landlord"], 0.10) == pytest.approx(-61.068, abs=5e-4)
+    assert npv_mid_year(cases["lng_terminal"], 0.10) == pytest.approx(-43.531, abs=5e-4)
+    # Break-even revenue is linear: 8 R per year after tax in indices 2 and 3.
+    late = npv_mid_year(cases["late_2026_prices"], 0.10)
+    assert cy["late_2026_prices"]["breakeven_revenue_mm_per_mw_year"]["10%"] == pytest.approx(
+        5 - late / (8 * PV10), rel=1e-9)
+    assert cy["breakeven_revenue_mm_per_mw_year"]["10%"] == pytest.approx(10.206476, abs=5e-7)
+    # Sum of net flows is 16 R - 135.008: a zero IRR at R = 8.438, between the scan points 8 and 8.5.
+    assert cy["zero_irr_revenue"] == pytest.approx(8.438, abs=1e-12)
+    assert cy["irr_at_zero_irr_revenue"] == pytest.approx(0.0, abs=1e-9)
+    assert cy["irr_by_revenue"]["8"] < 0 < cy["irr_by_revenue"]["8.5"]
+    # F29: a bad input is refused by name.
+    assert cy["f29"] == {"text_pue": "ValueError: input pue: 'abc' is not a number",
+                         "list_it_mw": "ValueError: it_mw takes one value, not 2",
+                         "list_lng_capex": "ValueError: lng_capex_mm takes one value, not 2"}
+    # H30: arithmetic stated in the notes of the cited table copy.
+    rows = {r["key"]: r for r in cy["cited"]["arithmetic"]}
+    assert len(rows) == 10 and all(r["operands_in_note"] for r in rows.values())
+    for key, r in rows.items():
+        if key == "it_rate_mm_per_mw":  # the note gives 29, rounded to 30 by judgement
+            assert r["value"] == pytest.approx(29) and r["table"] == 30
+        else:
+            assert r["value"] == pytest.approx(r["table"], rel=1e-12), key
+    # LNG pre-tax NPV at 8 % of the cited copy: phased capital plus a 20-year annuity from index 4.
+    x = cy["cited"]["lng_inputs"]
+    v = 1 / 1.08
+    capital = -x["lng_capex_mm"] * sum(p * v ** (i + 0.5) for i, p in enumerate(x["facility_phasing"]))
+    n = x["lng_contract_years"]
+    annuity = (x["lng_fee_revenue_mm_per_year"] - x["lng_om_mm_per_year"]) * v ** 4.5 * (1 - v**n) / (1 - v)
+    assert cy["cited"]["lng_terminal"]["npv_pre_tax_usd_bn"]["8%"] * 1e3 == pytest.approx(capital + annuity, rel=1e-9)
+
+
+def test_campus_run_oracle_on_committed_and_replayed_results():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_campus_run_oracle(data["campus_run"])
+    assert_campus_run_oracle(builder().calculate()["campus_run"])
+
+
+def test_landlord_without_rent_conversion_fails_oracle():
+    case = builder().calculate()["campus_run"]
+    # Rent taken as USD million per MW a year without the 12 / 1,000 conversion changes the landlord NPV.
+    case["landlord"]["npv_usd_bn"]["10%"] += 0.001
+    with pytest.raises(AssertionError):
+        assert_campus_run_oracle(case)
+
+
+def test_report_records_revision_y():
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    (rev_y,) = [c for c in changes if c["revision"] == "Y"]
+    assert "load_inputs" in rev_y["change"] and "F29" in rev_y["change"]
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "[H29]" in text and "[H30]" in text and "Table 5o." in text and "Table 5p." in text
+    assert "<b>F29, fixed in revision Y.</b>" in text
+    assert "Revision Y reviews" in (REPORT / "README.md").read_text(encoding="utf-8")
