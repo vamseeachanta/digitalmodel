@@ -31,15 +31,13 @@ from __future__ import annotations
 import datetime
 from typing import Any
 
-import numpy as np
-
 from digitalmodel.asset_integrity.assessment import (
     FFSComponent,
     assess_component,
 )
 from digitalmodel.asset_integrity.assessment.ffs_coordinator import _to_grid_df
 from digitalmodel.asset_integrity.assessment.ffs_report import FFSReport
-from digitalmodel.asset_integrity.assessment.ffs_router import _check_cell_types
+from digitalmodel.asset_integrity.assessment.ffs_router import _grid_readings, _with_nan
 from digitalmodel.asset_integrity.assessment.screening_report import store_report
 from digitalmodel.common import validate
 
@@ -167,6 +165,5 @@ def _to_grid(grid: Any):
     passed through unchanged (``assess_component`` handles DataFrame/ndarray/CSV).
     """
     if isinstance(grid, (list, tuple)):
-        _check_cell_types(grid)
-        return np.asarray(grid, dtype=float)
-    return grid
+        return _grid_readings(grid)
+    return _with_nan(grid)
