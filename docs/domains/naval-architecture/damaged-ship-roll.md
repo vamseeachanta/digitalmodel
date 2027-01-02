@@ -369,6 +369,38 @@ established, so the slice 1 screen is not shown to over- or under-predict
 the damaged period. `test_damaged_dtmb_5415_inertia_bounds_bracket_measured_period`
 pins both bounds.
 
+## Flooded barge roll against heading and speed (slice 3)
+
+[`damaged_barge_roll_map.py`](../../../examples/naval_architecture/damaged_barge_roll_map.py)
+uses the principal dimensions and summer displacement of the
+[Crowley 400-L launch barge sheet](https://www.crowley.com/wp-content/uploads/2020/11/CM_Solutions_400LSeriesBarge_SpecSheet.pdf):
+121.92 × 30.48 × 7.62 m and 21,327.91 t. The box hull, KG 7.0 m, the
+20 × 10 m centre room (μ 0.95), the deck hatch, R = 0.40 B, 10% damping
+and the 1.0 m, 8.0 s wave are assumed. By lost buoyancy the damaged GM is
+9.701 m and Tn = 7.853 s. The hatch immerses at 13.239°, which sets the
+range end. Peak roll from rest, in degrees:
+
+| Heading (deg) | U 0 m/s | U 2 m/s | U 4 m/s |
+|---|---|---|---|
+| 0 | 0.00 | 0.00 | 0.00 |
+| 30 | 4.48 | 2.72 | 1.74 |
+| 60 | 7.82 | 5.98 | 4.31 |
+| 90 | 9.07 | 9.07 | 9.07 |
+| 120 | 7.82 | 6.35 | 4.15 |
+| 150 | 4.48 | 2.67 | 1.43 |
+| 180 | 0.00 | 0.00 | 0.00 |
+
+Table: Roll of the flooded barge. 0° is following seas and 180° head seas.
+
+Beam seas give 9.07°, leaving a margin of 4.17° to the hatch. The linear
+value worked by hand is 9.02°, and the roll is larger because GZ softens once
+the deck edge immerses at 6.44°. Speed only changes the encounter period off
+beam. At 120° and 4 m/s, Te = 6.90 s is further from Tn than 8.0 s is, and
+the roll falls to 4.15°. Eleven of the 21 cells warn that a larger steady roll is not
+excluded. The zeros at 0° and 180° are not a finding, because parametric roll
+is not modelled. `tests/naval_architecture/test_damaged_barge_roll_map.py`
+checks GM, Tn and the linear value by hand.
+
 ## Continual improvement
 
 Replace the Parseval harmonic allowance by a sharper bound so that GM-only
