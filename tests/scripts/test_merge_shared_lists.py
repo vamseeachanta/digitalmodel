@@ -191,3 +191,65 @@ def test_builder_cannot_drop_register_rows(repo, monkeypatch):
     assert merge.resolve(repo, dry=False) == 1
     assert (repo / name).read_bytes() == original
     assert git(repo, "ls-files", "-u")
+
+
+def split_header():
+    from scripts.maintenance import split_atlas_provenance as split
+
+    return (json.dumps(split.header(), indent=2) + "\n").encode()
+
+
+def atlas_rows(rows, links=None):
+    doc = {"schema": "historical-atlas-provenance-v1", "atlases": rows}
+    if links is not None:
+        doc["citation_corrections"] = links
+    return json.dumps(doc).encode()
+
+
+def folder_record(repo, manifest, row, link=None):
+    path = repo / merge.record_file(manifest)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(merge.record_text(row, link))
+    git(repo, "add", "--", merge.record_file(manifest))
+
+
+A = "atlases/w/a/manifest.yaml"
+B = "atlases/w/b/manifest.yaml"
+C = "atlases/w/c/manifest.yaml"
+
+
+def test_branch_rows_move_into_atlas_folders_against_the_split_index(repo):
+    """A branch that still edits the single file: only its own row changes move."""
+    base = [{"manifest": A, "v": 1}, {"manifest": B, "v": 1}]
+    branch = [{"manifest": A, "v": 2}, {"manifest": C, "v": 1}]  # changed A, removed B, added C
+    folder_record(repo, A, base[0])
+    folder_record(repo, B, base[1])
+    conflict(repo, ATLAS, atlas_rows(base), atlas_rows(branch, {C: "atlases/w/c/citation-correction.json"}),
+             split_header())
+    out = run(repo)
+    assert "moved 2 row(s), removed 1" in out
+    assert not git(repo, "ls-files", "-u")
+    assert git(repo, "show", ":" + ATLAS) == split_header()
+    assert json.loads(git(repo, "show", ":" + merge.record_file(A)))["record"] == {"manifest": A, "v": 2}
+    record_c = json.loads(git(repo, "show", ":" + merge.record_file(C)))
+    assert record_c["citation_correction"] == "atlases/w/c/citation-correction.json"
+    assert not (repo / merge.record_file(B)).exists()
+
+
+def test_a_folder_record_changed_on_both_sides_stays_open(repo):
+    base = [{"manifest": A, "v": 1}]
+    folder_record(repo, A, {"manifest": A, "v": 3})  # main changed the folder record too
+    conflict(repo, ATLAS, atlas_rows(base), atlas_rows([{"manifest": A, "v": 2}]), split_header())
+    before = (repo / merge.record_file(A)).read_bytes()
+    assert "competing values" in run(repo, code=1)
+    assert git(repo, "ls-files", "-u")
+    assert (repo / merge.record_file(A)).read_bytes() == before
+
+
+def test_record_text_matches_the_package_writer():
+    from digitalmodel.parametric import historical_provenance as history
+
+    row = {"manifest": A, "sources": {"x": "0" * 64}}
+    assert merge.record_text(row).decode() == history.record_text(row)
+    assert merge.record_text(row, "c.json").decode() == history.record_text(row, "c.json")
+    assert merge.record_file(A) == history.record_path(A)

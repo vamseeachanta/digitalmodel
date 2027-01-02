@@ -93,6 +93,82 @@ def atlases(data):
     return doc, unique((row["manifest"], row) for row in rows)
 
 
+def split_layout(doc):
+    """True for the header of the per-atlas layout: no rows, a records note."""
+    return "records" in doc and doc.get("atlases") == []
+
+
+def record_file(manifest):
+    """historical_provenance.record_path, without importing the package."""
+    return str(Path(manifest).with_name("provenance.json").as_posix())
+
+
+def record_text(row, correction=None):
+    """historical_provenance.record_text: the bytes of one per-atlas file."""
+    doc = {"schema": "historical-atlas-provenance-v1", "record": row}
+    if correction is not None:
+        doc["citation_correction"] = correction
+    return (json.dumps(doc, indent=2) + "\n").encode()
+
+
+def split_atlases(root, inputs):
+    """Move one side's row changes into atlas folders when the other side split the index.
+
+    Main keeps rows in atlases/<workflow>/<atlas>/provenance.json and an empty
+    header. A branch that still edits the single file changed some rows since
+    the base; only those rows are written (or removed) in their folders. A
+    folder record that neither the base nor the branch holds is refused.
+    Returns the header bytes, a proof and the per-atlas writes.
+    """
+    docs = [document(data) for data in inputs]
+    split = [split_layout(doc) for doc in docs[1:]]
+    require(split.count(True) == 1, "expected one side in the per-atlas layout")
+    old = docs[2] if split[0] else docs[1]
+    header = inputs[1] if split[0] else inputs[2]
+    base = docs[0]
+
+    def meta(doc):
+        return {k: v for k, v in doc.items() if k not in ("atlases", "citation_corrections")}
+
+    require(canonical(meta(base)) == canonical(meta(old)), "changes outside the list")
+    _, base_rows = atlases(json.dumps(base).encode())
+    _, old_rows = atlases(json.dumps(old).encode())
+    base_links = base.get("citation_corrections", {})
+    old_links = old.get("citation_corrections", {})
+    writes = {}
+    for manifest in sorted(set(base_rows) | set(old_rows)):
+        before, after = base_rows.get(manifest), old_rows.get(manifest)
+        link_before, link_after = base_links.get(manifest), old_links.get(manifest)
+        if canonical(before) == canonical(after) and link_before == link_after:
+            continue
+        path = record_file(manifest)
+        target = root / path
+        current = None
+        if target.is_file():
+            current = document(regular(root, path).read_bytes())
+            require(set(current) <= {"schema", "record", "citation_correction"}
+                    and isinstance(current.get("record"), dict), f"invalid record {path}")
+        expected = None if before is None else record_text(before, link_before)
+        now = None if current is None else record_text(current["record"], current.get("citation_correction"))
+        wanted = None if after is None else record_text(after, link_after)
+        require(now in (expected, wanted), f"competing values for {manifest!r}")
+        writes[path] = wanted
+    proof = f"moved {sum(v is not None for v in writes.values())} row(s), removed {sum(v is None for v in writes.values())}"
+    return header, proof, writes
+
+
+def apply_writes(root, writes):
+    for path, data in sorted(writes.items()):
+        target = root / path
+        if data is None:
+            if target.exists():
+                git(root, "rm", "-q", "-f", "--", path)  # its bytes were checked above
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+        git(root, "add", "--", path)
+
+
 def union(parse, inputs):
     parts = [parse(data) for data in inputs]
     metadata, base = parts[0]
@@ -197,6 +273,7 @@ def register(root, inputs, name):
 # classifications and gate exceptions always need a reviewer.
 RULES = {
     "docs/README.md": ("union by report link", reports),
+    # Union in the single-file layout; against the per-atlas layout, rows move to folders.
     "atlases/historical-provenance.json": ("union by manifest", atlases),
     INVENTORY + ".json": ("regenerate capability_report_inventory.py", inventory),
     INVENTORY + ".html": ("regenerate capability_report_inventory.py", inventory_html),
@@ -299,7 +376,11 @@ def resolve(root, dry):
         try:
             require(handler is not None, action)
             inputs, original = read_conflict(root, name, pending[name])
-            if handler in (reports, atlases):
+            writes = {}
+            if handler is atlases and any(split_layout(document(data)) for data in inputs[1:]):
+                data, proof, writes = split_atlases(root, inputs)
+                action = "move rows into atlas folders"
+            elif handler in (reports, atlases):
                 data, proof = union(handler, inputs)
             elif handler is register:
                 require(
@@ -325,6 +406,7 @@ def resolve(root, dry):
             require(data and not MARKER.search(data), "empty output or conflict markers")
             if not dry:
                 stage(root, name, pending[name], original, data)
+                apply_writes(root, writes)
             results[name] = data
             print(f"{'would stage' if dry else 'staged'} {name}: {action}, {proof}")
         except Exception as exc:  # A builder failure must leave this path open and report the rest.

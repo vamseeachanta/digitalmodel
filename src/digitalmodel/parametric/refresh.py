@@ -479,7 +479,7 @@ def _record_provenance(workflow_id: str, status: Mapping[str, Any]) -> None:
     manifest = DEFAULT_ATLAS_ROOT / status["basename"] / status["atlas_id"] / "manifest.yaml"
     relative = manifest.relative_to(REPO_ROOT).as_posix()
     history.write_record(history.regeneration_record(workflow_id, relative, REPO_ROOT), REPO_ROOT)
-    print(f"  recorded {relative} in {history.INDEX}")
+    print(f"  recorded {relative} in {history.record_path(relative)}")
 
 
 def _indexed_root() -> bool:
@@ -535,7 +535,7 @@ def rerecord_unpublished(workflow_id: str) -> str | None:
     atlas_id = _default_id(basename)
     if base is None or atlas_id is None:
         return None
-    index = json.loads((REPO_ROOT / history.INDEX).read_text(encoding="utf-8"))
+    index = history.load_index(REPO_ROOT)
     relative = f"{DEFAULT_ATLAS_ROOT.relative_to(REPO_ROOT).as_posix()}/{basename}/{atlas_id}/manifest.yaml"
     for row in history.unpublished_entries(index, base):
         if row["manifest"] != relative:
@@ -590,7 +590,7 @@ def main(argv: list[str]) -> int:
     code/standard/template change that wasn't regenerated. Libraries (#801) are
     reported but do NOT fail the build (CI can't run a licensed solve) unless
     --strict-libraries is given. --apply regenerates stale computed atlases and
-    writes each rebuilt atlas's entry into atlases/historical-provenance.json.
+    writes each rebuilt atlas's entry into its folder's provenance.json.
     Exit 2 when a rebuilt computed atlas fails validation; otherwise exit 1
     for enforced staleness or 0 for success. A working directory outside the
     package checkout is reported on standard error and does not change the

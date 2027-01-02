@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def _index() -> dict:
-    return json.loads((ROOT / history.INDEX).read_text(encoding="utf-8"))
+    return history.load_index(ROOT)
 
 
 def test_every_computed_atlas_has_an_entry_and_every_entry_an_atlas():
@@ -70,7 +70,7 @@ def test_a_made_up_atlas_without_its_entry_fails_and_passes_with_it(tmp_path):
     assert history.inventory_gaps(tmp_path) == {"missing": [], "unlisted": []}
     # Writing it again replaces the entry; it is never duplicated.
     history.write_record({"manifest": manifest, "workflow_id": "made-up"}, tmp_path)
-    assert len(json.loads((tmp_path / history.INDEX).read_text())["atlases"]) == 1
+    assert len(history.load_index(tmp_path)["atlases"]) == 1
 
 
 def test_an_entry_whose_atlas_is_gone_is_reported(tmp_path):
@@ -221,3 +221,72 @@ def test_an_entry_whose_recorded_source_differs_from_the_merge_result_is_refused
         history.verify_checkout(stale, ROOT)
     # The same entry already on the base is not re-checked against the tree.
     assert history.unpublished_entries({"atlases": [row]}, base) == []
+
+
+def test_the_committed_header_holds_no_rows():
+    """Rows live in their atlas folders, so two pull requests never edit one list."""
+    from scripts.maintenance import split_atlas_provenance as split
+
+    assert split.main(["--check"]) == 0
+    header = json.loads((ROOT / history.INDEX).read_text(encoding="utf-8"))
+    assert header["atlases"] == []
+    assert len(history.load_index(ROOT)["atlases"]) == len(list(ROOT.glob("atlases/*/*/provenance.json")))
+
+
+def test_a_row_left_in_the_header_cannot_shadow_its_folder_record(tmp_path):
+    manifest = _made_up_repository(tmp_path)
+    history.write_record({"manifest": manifest, "workflow_id": "made-up"}, tmp_path)
+    (tmp_path / history.INDEX).write_text(
+        json.dumps({"atlases": [{"manifest": manifest, "workflow_id": "other"}]}), encoding="utf-8")
+    with pytest.raises(history.EvidenceError, match="listed twice"):
+        history.load_index(tmp_path)
+
+
+def test_a_record_in_another_atlas_folder_is_refused(tmp_path):
+    manifest = _made_up_repository(tmp_path)
+    history.write_record({"manifest": manifest, "workflow_id": "made-up"}, tmp_path)
+    stray = tmp_path / "atlases/made_up_library/0123456789ab/provenance.json"
+    stray.write_text(history.record_text({"manifest": manifest}), encoding="utf-8")
+    with pytest.raises(history.EvidenceError, match="names another atlas"):
+        history.load_index(tmp_path)
+
+
+def test_write_record_moves_a_header_row_and_keeps_the_citation_link(tmp_path):
+    manifest = _made_up_repository(tmp_path)
+    (tmp_path / history.INDEX).write_text(
+        json.dumps({"atlases": [{"manifest": manifest, "workflow_id": "old"}]}), encoding="utf-8")
+    path = tmp_path / history.record_path(manifest)
+    history.write_record({"manifest": manifest, "workflow_id": "new"}, tmp_path)
+    assert json.loads((tmp_path / history.INDEX).read_text())["atlases"] == []
+    path.write_text(history.record_text({"manifest": manifest}, "c.json"), encoding="utf-8")
+    history.write_record({"manifest": manifest, "workflow_id": "newer"}, tmp_path)
+    assert json.loads(path.read_text())["citation_correction"] == "c.json"
+    assert history.load_index(tmp_path)["citation_corrections"] == {manifest: "c.json"}
+    history.remove_record(manifest, tmp_path)
+    assert not path.exists()
+
+
+def test_index_at_reads_either_layout_at_a_revision(tmp_path):
+    """A base from before the split still gives the same rows (#5404 comparisons)."""
+    import subprocess
+
+    def git(*args):
+        return subprocess.check_output(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+             "-c", "commit.gpgsign=false", *args], cwd=tmp_path, text=True).strip()
+
+    manifest = _made_up_repository(tmp_path)
+    row = {"manifest": manifest, "workflow_id": "made-up"}
+    (tmp_path / history.INDEX).write_text(json.dumps({"atlases": [row]}), encoding="utf-8")
+    git("init", "-q", "-b", "main")
+    git("add", ".")
+    git("commit", "-qm", "single file")
+    single = git("rev-parse", "HEAD")
+    from scripts.maintenance import split_atlas_provenance as split
+
+    split.split(tmp_path)
+    git("add", ".")
+    git("commit", "-qm", "per atlas")
+    assert history.index_at(tmp_path, single)["atlases"] == [row]
+    assert history.index_at(tmp_path, "HEAD")["atlases"] == [row]
+    assert history.load_index(tmp_path)["atlases"] == [row]

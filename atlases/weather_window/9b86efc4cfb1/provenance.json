@@ -1,0 +1,82 @@
+{
+  "schema": "historical-atlas-provenance-v1",
+  "record": {
+    "manifest": "atlases/weather_window/9b86efc4cfb1/manifest.yaml",
+    "workflow_id": "weather-window",
+    "recorded_code_version": "e67321dfe0",
+    "source_publication": "first-matching-artifact-publication",
+    "algorithm": "ast-v2",
+    "content_fingerprint": "9b86efc4cfb1643a3863e15d91d58f77ae5c807491a8ffb3bfc572da9c59523e",
+    "status": "VERIFIED",
+    "basis": {
+      "spec": {
+        "physics": "linear",
+        "response": "operability_pct",
+        "axes": [
+          {
+            "name": "hs_limit_m",
+            "scale": "linear",
+            "grid": [
+              2.0,
+              2.15,
+              2.25,
+              2.27,
+              2.32,
+              2.36,
+              2.5,
+              2.73,
+              2.8,
+              2.86,
+              3.0,
+              3.5,
+              4.0
+            ]
+          },
+          {
+            "name": "required_window_hours",
+            "scale": "linear",
+            "grid": [
+              12,
+              24,
+              36,
+              48,
+              60,
+              72
+            ]
+          }
+        ]
+      },
+      "response_kwargs": {},
+      "standards": [
+        {
+          "id": "DNV-OS-H101",
+          "edition": "2011-10"
+        },
+        {
+          "id": "DNV-RP-H103",
+          "edition": "2014-02"
+        }
+      ],
+      "input": "examples/workflows/weather-window/input.yml",
+      "response_sources": [
+        "src/digitalmodel/orcaflex/weather_window.py",
+        "src/digitalmodel/common/limits.py"
+      ]
+    },
+    "sources": {
+      "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
+      "docs/registry/workflows/weather-window.yaml": "8edee0d76c42bf385bf41de0fa9f741b713c67b33dae15ff30370368c2dca991",
+      "src/digitalmodel/parametric/refresh.py": "1cccb1e58b2af4b45e108859f36d451e2bc4279da82864c1770732ef5db2fcdd",
+      "src/digitalmodel/parametric/generate.py": "f0c18cade9ba8ae7c764d5bb2220af0640cabfcea8c5fd01735adccb19130f2a",
+      "examples/workflows/weather-window/input.yml": "1ccdca559401cdf7c3d373bb8e8a53819511f19468dc8d6ec002fad82bccb2a7",
+      "src/digitalmodel/orcaflex/weather_window.py": "7cc0d51ecd59b3332993b875f495bafd6d7659da678a6a0110a972dce1448f75",
+      "src/digitalmodel/common/limits.py": "2d4b40151c80abda3ca0907d56643b335d1af502451a8be23ce714de09df009d"
+    },
+    "artifacts": {
+      "atlases/weather_window/9b86efc4cfb1/manifest.yaml": "7c18abd46724438930bc32cb0bbb72365c19ba3c1a39d7e9b29dcb8974a0f422",
+      "atlases/weather_window/9b86efc4cfb1/grid.parquet": "fa9ef49d33650bbb46fcbcc1f4f835881b1eb684df0bd949384807d3add0630f",
+      "atlases/weather_window/9b86efc4cfb1/surrogate.json": "624afd222909c88f4e9ebb0716a04f5b84dfa9102b28172abb170fc8cc6dfa8a",
+      "atlases/weather_window/9b86efc4cfb1/validation.json": "de54f4ecd6cbeef5dbc8e1ad4cefaf5099dca5113195785f4848bf1b843d0422"
+    }
+  }
+}

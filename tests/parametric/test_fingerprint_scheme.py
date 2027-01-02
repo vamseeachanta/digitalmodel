@@ -174,7 +174,7 @@ def disposable_repo(tmp_path, monkeypatch):
 
 
 def _manifests(root: Path) -> list[str]:
-    return [row["manifest"] for row in json.loads((root / history.INDEX).read_text())["atlases"]]
+    return [row["manifest"] for row in history.load_index(root)["atlases"]]
 
 
 def test_a_superseded_branch_build_is_removed_with_its_entry(disposable_repo):
@@ -220,8 +220,8 @@ def test_a_branch_entry_is_rerecorded_after_a_code_neutral_edit(disposable_repo,
     (disposable_repo / history.INDEX).write_text(json.dumps(index))
     assert refresh.rerecord_unpublished("demo-workflow") == "atlases/demo/branch-1/manifest.yaml"
     assert calls == ["atlases/demo/branch-1/manifest.yaml"]
-    rows = json.loads((disposable_repo / history.INDEX).read_text())["atlases"]
-    assert rows[-1]["new"] is True
+    rows = {row["manifest"]: row for row in history.load_index(disposable_repo)["atlases"]}
+    assert rows["atlases/demo/branch-1/manifest.yaml"]["new"] is True
     # An entry that main holds is never rewritten.
     (disposable_repo / "atlases/demo/default.txt").write_text("on-main\n")
     assert refresh.rerecord_unpublished("demo-workflow") is None

@@ -163,7 +163,12 @@ def test_deferred_caller_is_still_pinned(path):
     data = (ROOT / path).read_bytes()
     digest = hashlib.sha256(data).hexdigest()
     record = DEFERRED[path][1]
-    pin = json.loads((ROOT / record).read_text(encoding="utf-8"))
+    if record == "atlases/historical-provenance.json":
+        from digitalmodel.parametric import historical_provenance as history
+
+        pin = history.load_index(ROOT)
+    else:
+        pin = json.loads((ROOT / record).read_text(encoding="utf-8"))
     if record == "atlases/historical-provenance.json":
         assert any(
             entry["workflow_id"] == "fpso-mooring-full"
