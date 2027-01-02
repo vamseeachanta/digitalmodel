@@ -83,3 +83,37 @@ def test_frequency_rejects_invalid_scalars(value):
     for name in ("span_length_m", "sag_m", "effective_axial_force_N"):
         with pytest.raises(ValueError, match=name):
             SpanNaturalFrequency(replace(pipe, **{name: value}))
+
+
+def _pack_frequency_line():
+    from pathlib import Path
+
+    pack = Path(snf.__file__).parents[1] / "docs" / "agent-pack.md"
+    lines = [line for line in pack.read_text(encoding="utf-8").splitlines()
+             if line.startswith("- DNV-RP-F105 (edition unresolved), natural frequency")]
+    assert len(lines) == 1
+    return lines[0]
+
+
+def test_knowledge_pack_cites_sec_6_7_2_for_the_frequency():
+    line = _pack_frequency_line()
+    assert "frequency cites 6.7.2 (assumed)" in line
+    assert "cites 6.8" not in line
+
+
+def test_knowledge_pack_frequency_anchors_land_on_the_definitions():
+    import inspect
+
+    line = _pack_frequency_line()
+    src = inspect.getsource(snf).splitlines()
+    path = "span_natural_frequency.py"
+    spans = [tuple(map(int, m)) for m in re.findall(path + r":L(\d+)-L(\d+)", line)]
+    assert len(spans) == 2
+    (ca_a, ca_b), (fn_a, fn_b) = spans
+    ca = "\n".join(src[ca_a - 1:ca_b])
+    assert "Sec. 6.9.1" in ca and "def _added_mass_coefficient" in ca
+    assert ca.rstrip().endswith("return 0.68 + 1.6 / (1.0 + 5.0 * max(0.0, e_over_D))")
+    fn = "\n".join(src[fn_a - 1:fn_b])
+    assert src[fn_a - 1].strip().startswith("def _fn(")
+    assert src[fn_b - 1].strip() == "return base_freq * math.sqrt(stiffness_ratio + ce * sag_ratio**2)"
+    assert "6.7.2" in fn

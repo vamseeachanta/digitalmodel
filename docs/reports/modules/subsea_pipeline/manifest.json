@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "777b19430193f362e47293f145818d3816338db2781a96d812bd6677a4cd7efe",
     "changes.json": "eaf3402a11f3c7253d9f6654bf2167913061f963dc5e2a3622f60cb978f285e9",
-    "index.html": "de6df5b9fd9629a6f1172155fe3958501555f6a02597dc227b6d8395ec9d889b",
+    "index.html": "f3ac39502b00bd7e1f6a449e7e640bba2f23562cb1ef25aae7a573fd621bc385",
     "results.json": "89f2b024f3dab83a3535102bdc808bab5fde9d72a9ef4a58e44f4dbafa1480e0"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
@@ -13,7 +13,7 @@
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "src/digitalmodel/common/_screening.py": "c8b36338bac313c4ceb0a373b52c00e48ff37f916e8dd9fe4e36acd60b290250",
-    "src/digitalmodel/subsea/pipeline/docs/agent-pack.md": "3506a7d5d7f1f258f19ddf95bf0d018d06e4ecebb015c4a95cedb5ea05800c13",
+    "src/digitalmodel/subsea/pipeline/docs/agent-pack.md": "7e3cebf8fd694bd46d2c681c5c15cd410578a34ce2761a929200e48c7566edc9",
     "src/digitalmodel/subsea/pipeline/free_span/models.py": "dc2fbfc011c3444b2f3dc6037eeffca1478ce70c46d482904ca8991400cc1b81",
     "src/digitalmodel/subsea/pipeline/free_span/span_natural_frequency.py": "86ac1951f6b4cafde81fc6e3b86c9b1f0469cb578134cc7e9300909e18250613",
     "src/digitalmodel/subsea/pipeline/simplified_checks.py": "fb1089c2cfb395249c3078075f23d9c35db6853f73c6fa3fa8406ff7aaee880d",
