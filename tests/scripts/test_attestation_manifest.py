@@ -857,3 +857,149 @@ def test_launcher_refuses_invalid_batch_before_writing(launcher, fault):
     assert error.value.code == 1
     assert not args["--launcher-inputs"].exists()
     assert not args["--manifest"].exists()
+
+
+@pytest.fixture
+def batch(stored, domain, tmp_path):
+    manifest, record, native = stored
+    saved = tmp_path / "saved.json"
+    saved.write_text(am.dumps(manifest))
+    inputs = tmp_path / "launcher.json"
+    results = tmp_path / "results.json"
+    joined = tmp_path / "joined.json"
+    args = {
+        "--root": domain,
+        "--solver-version": "test-version",
+        "--input-manifest": saved,
+        "--generated-root": tmp_path / "out",
+        "--manifest": tmp_path / "checked.json",
+        "--launcher-inputs": inputs,
+    }
+    am.main([str(arg) for pair in args.items() for arg in pair])
+    args.pop("--launcher-inputs")
+    args.update(
+        {
+            "--manifest": joined,
+            "--require-complete-batch": inputs,
+            "--results": results,
+            "--evidence-root": native,
+        }
+    )
+    records = [
+        dict(record, case_id=case["case_id"], files=case["files"])
+        for case in reversed(manifest["cases"])
+    ]
+
+    def reconcile():
+        results.write_text(json.dumps(records))
+        return am.main([str(arg) for pair in args.items() for arg in pair])
+
+    return records, args, reconcile
+
+
+@pytest.mark.parametrize("failure", [None, "load", "statics"])
+def test_complete_batch_preserves_recorded_outcomes(batch, failure):
+    records, args, reconcile = batch
+    if failure:
+        records[0][failure] = {
+            "status": "FAIL",
+            "error": "Synthetic error",
+            "failing_object": "LineA",
+            "warnings": [],
+        }
+        if failure == "load":
+            records[0]["statics"] = dict(records[1]["load"], status="NOT_ATTEMPTED")
+    assert reconcile() == 0
+    result = json.loads(args["--manifest"].read_text())
+    first, last = result["cases"]
+    assert first["statics"]["status"] == "PASS"
+    assert last["load"] == records[0]["load"]
+    assert last["statics"] == records[0]["statics"]
+    assert result["claim_update"] == "NOT_EVALUATED"
+
+
+def test_complete_batch_skips_unlaunched_case(batch):
+    records, args, reconcile = batch
+    for key in ("--input-manifest", "--require-complete-batch"):
+        saved = json.loads(args[key].read_text())
+        if key == "--input-manifest":
+            saved["cases"][0].update(generation={"status": "NOT_EVALUATED"}, files={})
+        else:
+            saved["cases"].pop(0)
+        args[key].write_text(json.dumps(saved))
+    records.pop()
+    assert reconcile() == 0
+    skipped, launched = json.loads(args["--manifest"].read_text())["cases"]
+    assert skipped["load"]["status"] == "NOT_EVALUATED"
+    assert launched["statics"]["status"] == "PASS"
+
+
+@pytest.mark.parametrize("fault", ["first", "last", "empty", "load", "statics"])
+def test_complete_batch_rejects_gaps(batch, fault, capsys):
+    records, args, reconcile = batch
+    if fault == "first":
+        records.pop()
+    elif fault == "last":
+        records.pop(0)
+    elif fault == "empty":
+        records.clear()
+    elif fault == "load":
+        records[0]["load"] = dict(records[0]["load"], status="NOT_EVALUATED")
+        records[0]["statics"] = records[0]["load"]
+    else:
+        records[1]["statics"] = dict(records[1]["load"], status="NOT_ATTEMPTED")
+    with pytest.raises(SystemExit) as error:
+        reconcile()
+    assert error.value.code == 1
+    assert "incomplete native batch" in capsys.readouterr().err
+    assert not args["--manifest"].exists()
+
+
+@pytest.mark.parametrize(
+    "fault", ["files", "source_sha256", "version", "master", "case", "nan"]
+)
+def test_complete_batch_rejects_changed_launcher(batch, fault, capsys):
+    _, args, reconcile = batch
+    inputs = args["--require-complete-batch"]
+    launcher = json.loads(inputs.read_text())
+    if fault == "files":
+        for case in launcher["cases"]:
+            case.pop("files")
+    elif fault == "version":
+        launcher["solver_version"] = "other"
+    elif fault == "case":
+        launcher["cases"].pop()
+    elif fault == "nan":
+        launcher["cases"][0]["files"] = float("nan")
+    else:
+        launcher["cases"][0][fault] = "changed"
+    inputs.write_text(json.dumps(launcher))
+    with pytest.raises(SystemExit) as error:
+        reconcile()
+    assert error.value.code == 1
+    assert "launcher batch mismatch" in capsys.readouterr().err
+    assert not args["--manifest"].exists()
+
+
+@pytest.mark.parametrize("option", ["--results", "--input-manifest"])
+def test_complete_batch_requires_saved_inputs_and_results(batch, option, capsys):
+    _, args, reconcile = batch
+    args.pop(option)
+    with pytest.raises(SystemExit) as error:
+        reconcile()
+    assert error.value.code == 2
+    assert "--require-complete-batch requires" in capsys.readouterr().err
+    assert not args["--manifest"].exists()
+
+
+@pytest.mark.parametrize("destination", ["--manifest", "--summary"])
+def test_complete_batch_protects_verified_bundles(batch, destination):
+    records, args, reconcile = batch
+    case = Path(records[0]["case_id"]).parent
+    args["--report-date"] = "2026-10-20"
+    args[destination] = args["--generated-root"] / case / "report"
+    with pytest.raises(SystemExit) as error:
+        reconcile()
+    assert error.value.code == 1
+    assert not args[destination].exists()
+    assert not args["--manifest"].exists()

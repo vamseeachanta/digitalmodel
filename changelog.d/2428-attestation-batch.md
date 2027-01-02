@@ -1,0 +1,1 @@
+- OrcaFlex attestation can check stored load and statics results against the full exported launcher batch before writing a manifest or summary.
