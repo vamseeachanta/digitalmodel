@@ -30,6 +30,8 @@ import numpy as np
 from scipy.linalg import eig
 from scipy.optimize import fsolve
 
+from digitalmodel.common import validate
+
 KILO = 1000.0
 # Span, as a fraction of the line length, below which a line is solved as a
 # vertical elastic bar; fsolve stalls on the catenary for a span of 1e-11 m.
@@ -468,8 +470,11 @@ def natural_periods(model: Model, data: dict, q0: np.ndarray, iterations: int = 
     ``yaw_coupling`` gives the yaw column of ``M + A(omega)`` (``M16`` to
     ``M56``, SI) and of the stiffness (``K16`` to ``K56``) at the yaw
     frequency, lists the terms larger than ``1e-6 sqrt(|X_ii X_66|)``, and
-    carries a note when any is listed, since the coupled mode then differs
-    from the reported yaw (F41). ``yaw_coupling["coupled_periods"]`` holds the
+    carries a note when any is listed, since the coupled mode may then differ
+    from the reported yaw (F41). A listed term does not establish a
+    difference: at the yaw frequency the mass and stiffness terms can cancel
+    in ``K - omega^2 (M + A)``, leaving pure yaw a sway-roll-yaw mode, so the
+    size of any difference is read from ``coupled_periods``. ``yaw_coupling["coupled_periods"]`` holds the
     coupled sway, roll and yaw periods, solved over sway, roll and yaw in the
     same way as surge-heave-pitch (the yaw mode starts from the uncoupled
     yaw); ``periods["yaw"]`` stays the uncoupled value.
@@ -484,10 +489,26 @@ def natural_periods(model: Model, data: dict, q0: np.ndarray, iterations: int = 
     and the six periods are solved over all six degrees of freedom in the
     same way, each mode starting from its block period. ``periods`` and
     ``coupled_periods`` of the result stay the block values.
+
+    Accepted inputs: ``q0`` holds six finite real numbers (``finite_values``);
+    ``iterations`` is a positive Python or NumPy integer (``positive``);
+    ``infinite_frequency_added_mass`` is a Python bool. Booleans (other than
+    the flag), NumPy booleans, masked entries, NaN, None, time values,
+    complex values and text are refused with ValueError.
     """
-    if (isinstance(iterations, bool) or not isinstance(iterations, numbers.Integral)
-            or iterations < 1):
+    try:
+        validate.positive("iterations", iterations)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"iterations must be a positive integer, got {iterations!r}") from exc
+    if not isinstance(iterations, numbers.Integral):
         raise ValueError(f"iterations must be a positive integer, got {iterations!r}")
+    try:
+        checked_q0 = validate.finite_values("q0", q0)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"q0 must be six finite real numbers, got {q0!r}") from exc
+    if checked_q0.shape != (6,):
+        raise ValueError(f"q0 must be six finite real numbers, got {q0!r}")
+    q0 = checked_q0
     if not isinstance(infinite_frequency_added_mass, bool):
         raise ValueError("infinite_frequency_added_mass must be boolean")
     check_spec_radiation(model, data)
@@ -621,13 +642,27 @@ def _and(items: list[str]) -> str:
 
 
 def _yaw_coupling(total_mass: np.ndarray, stiffness: np.ndarray) -> dict:
-    """Yaw column of M + A and K at the yaw frequency, and the terms that couple."""
+    """Yaw column of M + A and K at the yaw frequency, and the terms that couple.
+
+    Both inputs are 6x6 arrays of finite real numbers (``finite_values``); a
+    non-finite entry is named in the ValueError. A listed term means the
+    coupled mode may differ from the uncoupled yaw, not that it does: mass
+    and stiffness terms can cancel at the yaw frequency.
+    """
     mass_terms, stiffness_terms, coupled = {}, {}, []
     for prefix, matrix, terms in (("M", total_mass, mass_terms), ("K", stiffness, stiffness_terms)):
-        missing = np.argwhere(~np.isfinite(matrix))
-        if missing.size:
-            i, j = missing[0]
-            raise ValueError(f"{prefix}{i + 1}{j + 1} must be finite to assess yaw coupling")
+        try:
+            matrix = validate.finite_values(f"{prefix} matrix", matrix)
+        except ValueError:
+            raw = np.asarray(matrix)
+            missing = np.argwhere(~np.isfinite(raw)) if raw.dtype.kind == "f" else []
+            if len(missing):
+                i, j = missing[0]
+                raise ValueError(
+                    f"{prefix}{i + 1}{j + 1} must be finite to assess yaw coupling") from None
+            raise
+        if matrix.shape != (6, 6):
+            raise ValueError(f"{prefix} must be a 6x6 matrix, got shape {matrix.shape}")
         for i in range(5):
             key = f"{prefix}{i + 1}6"
             value = float(matrix[i, 5])
@@ -641,7 +676,7 @@ def _yaw_coupling(total_mass: np.ndarray, stiffness: np.ndarray) -> dict:
         verb = "couples" if len(coupled) == 1 else "couple"
         note = ("yaw is the uncoupled period from K66 and M66 + A66; "
                 f"{_and(coupled)} {verb} yaw with {_and(dofs)}, so the "
-                "coupled mode differs; the sway-roll-yaw solve is in coupled_periods")
+                "coupled mode may differ; the sway-roll-yaw solve is in coupled_periods")
     return {"basis": "uncoupled", "mass_terms": mass_terms,
             "stiffness_terms": stiffness_terms, "coupled_terms": coupled, "note": note}
 

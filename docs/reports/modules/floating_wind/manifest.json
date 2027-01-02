@@ -2,8 +2,8 @@
   "artifacts": {
     "README.md": "ca4298ea8cbe1de3b97cede16ac66b3d2a24587b34e9a9db662a9f661f85d62d",
     "changes.json": "c5eb094401429cda460a3fff49c83e20eaf6092ee42bb75c627055292ce3afdf",
-    "index.html": "c641fab1c948a2c8f98f3e92b97d643de7893648d6c6ed137525ecfba199bf79",
-    "results.json": "5dae53716fd7387f1f1bea24ef860f12253a07105cfc0b7f71720743297440e3"
+    "index.html": "bc4b4b5253b1adc015ace7caad06b2d28d2eb6f9435986763639dcd9efc0ab37",
+    "results.json": "2fb8b5afe454c2cd46f5d74c6d0cdfeac9a3954f153345f06156ac55bc86342a"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
@@ -17,7 +17,7 @@
     "docs/domains/orcaflex/wind/fowt-oc3-hywind/basis.yml": "c6e5bc65cf19687e4d1b09f545d77623bde9ded177820185beabd23c267f900c",
     "docs/domains/orcaflex/wind/fowt-oc3-hywind/generator_data.yml": "d5c8722bbd61bf2eebde533145d5a09581dc7f3ccb3735c4f8d2100c60ba6b47",
     "docs/domains/orcaflex/wind/fowt-oc4/basis.yml": "b8c8d0591fd3e686966a045d86ad56ef4604132d7e4ffdc0567a261f2bcf5fb2",
-    "scripts/reports/build_floating_wind_module_report.py": "be6d45bf9ff83f3852242ebb5304d1311161b390d5ffd1d5b39b82f8e0b3d6eb",
+    "scripts/reports/build_floating_wind_module_report.py": "be775341413357612e13e4ff26e168e203fe4759ed0ccdeac9fa178ab904f00f",
     "src/digitalmodel/base_configs/modules/floating_wind_economics/economies_of_scale.yml": "b2765ab83955fb2e8e7129747db3216608913957caaeffd1dab971a76636bc50",
     "src/digitalmodel/base_configs/modules/floating_wind_economics/floating_wind_economics.yml": "c13964744481826177d8304d797baedea1de70fe816764a26551ab1d35a32efe",
     "src/digitalmodel/base_configs/modules/floating_wind_economics/standardization.yml": "387dd285f35ef18e2031b7ad7600177bab68890529b781abbe5d422e0b596d2e",
@@ -27,7 +27,7 @@
     "src/digitalmodel/floating_wind/economics_workflow.py": "c237490bfbd5852e08f8aeb38fc7f678cea77802ab3ee9de0c78a454e9dedd6b",
     "src/digitalmodel/floating_wind/floaters.py": "09e2963a79b6faa1fd0208229e1144f22977b9b4db47a3158394b40e4012e621",
     "src/digitalmodel/floating_wind/fowt_flexible_body.py": "0af5625cdc7502b308a49443e4b4b116169e3661196fec8bb70f667f617241c1",
-    "src/digitalmodel/floating_wind/fowt_static_checks.py": "c64795d80557a18a2478307289e72cfcc9a734953438e3ee5962b9019839578d",
+    "src/digitalmodel/floating_wind/fowt_static_checks.py": "aac2bd25a689540e95390fea5318e47146ef0988d53653bb025db535e0648445",
     "src/digitalmodel/floating_wind/iea15_mass_basis.py": "8b1688871fbf7643fbd6f742f93038e7dc4ce5b31b193a1071b8a63ea7df7dbf",
     "src/digitalmodel/floating_wind/iea15_orcaflex_spec.py": "5cdfe4999437beeb9e9893aecc381eb8d69a070a659d70889c5946ee9fcda328",
     "src/digitalmodel/floating_wind/iti_barge_orcaflex_spec.py": "6aa87c6911c3a4e93e07b1ec730d39681dd8ef6bcffe7df6e27f2dba63ad78e5",
@@ -62,7 +62,7 @@
     "tests/floating_wind/test_fowt_static_checks_inputs_7105.py": "1f5b5d3233fd1c5e67e3c241bc6f259da1521ccaf036d648af8695a365cf1ef0",
     "tests/floating_wind/test_fowt_sway_roll_yaw_coupled_7105.py": "d4677d4656d382e04cb25b186c06cf35efc0addab95be83f25d96de584a14033",
     "tests/floating_wind/test_fowt_thrust_equilibrium_7105.py": "b79cae5fb9d2f28e0913a612c029bcdc6b2e6863d177f79cb5f1d7489078877d",
-    "tests/floating_wind/test_fowt_yaw_coupling_note_7105.py": "84b6d047e066fcc28a98eddd389edc80677af839188c6359b4920906cab3010b",
+    "tests/floating_wind/test_fowt_yaw_coupling_note_7105.py": "ce75ca2d642ee42c5ea681652e93a14cad1fe7322fd168861186ccf3bc778732",
     "tests/floating_wind/test_iea15_mass_basis_disposition_7105.py": "c5b8d5d75491c48635456dd01fbcd7d652cdcdcc8dbc80fe83f47769b6ca1cb5",
     "tests/floating_wind/test_oc3_spec_inputs_7105.py": "c8465ce9d8251a01ac8b383536b57c00bba0a648e8fbdceddce00dbaf497ac7e",
     "tests/floating_wind/test_platform_cases_builder_7105.py": "d097feaa0ba4aa479c5ade9c83e5357d3ae3c4e57754e0d26e818cbfc8b93c69",
