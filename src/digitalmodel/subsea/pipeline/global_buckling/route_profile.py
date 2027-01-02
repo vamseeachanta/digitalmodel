@@ -35,6 +35,18 @@ roughness is held here), liquid density ``rho`` constant along the route,
 elevation ``z`` positive upwards and ``g`` standard gravity 9.80665 m/s2.
 Gas compressibility, two-phase flow, fittings, temperature-dependent density
 or viscosity and transient (surge, shut-in) states are not included.
+
+``plan_route_radius`` gives the plan (horizontal) radius of the route at each
+interior survey point from the circle through that point and its two
+neighbours (circumscribed circle, derived here, no clause cited)::
+
+    R = a b c / (4 K),   K = |(B - A) x (C - B)| / 2
+
+with side lengths a, b, c of the triangle A, B, C. Collinear points give an
+infinite radius (straight). The radius is a property of the survey spacing:
+a coarse survey hides tighter bends between its points. The least radius is
+the input R_LB of :func:`~.f110_step1b.radius_capacity` (F110 Eq. 14) only if
+the caller accepts it as the expected lower bound radius.
 """
 from __future__ import annotations
 
@@ -47,7 +59,8 @@ from digitalmodel.common import validate as _v
 from .hobbs_lateral import effective_driving_force
 from .models import PipeSection
 
-__all__ = ["restrained_force_profile", "steady_pressure_profile", "steady_temperature_profile"]
+__all__ = ["plan_route_radius", "restrained_force_profile", "steady_pressure_profile",
+           "steady_temperature_profile"]
 
 BASIS = ("steady single-phase energy balance on a pipe element, derived here: "
          "T(x) = Ta + (Ti - Ta) exp(-x / Ld), Ld = m cp / (U pi D); constant cp, U "
@@ -56,6 +69,9 @@ BASIS = ("steady single-phase energy balance on a pipe element, derived here: "
 PRESSURE_BASIS = ("steady single-phase liquid, derived here: p(x) = p_in - f rho v^2 / "
                   "(2 D_i) x - rho g (z(x) - z(0)); caller Darcy friction factor; constant "
                   "rho; no gas compressibility, two-phase flow, fittings or transient")
+RADIUS_BASIS = ("plan radius of the circle through each survey point and its two "
+                "neighbours, derived here: R = a b c / (4 K); collinear points are straight "
+                "(R infinite); the survey spacing limits the bends it can show")
 STANDARD_GRAVITY_M_S2 = 9.80665  # CGPM 1901 standard acceleration of gravity
 
 
@@ -234,3 +250,48 @@ def restrained_force_profile(
             "internal_pressure_pa": pressures,
             "basis": temperature_profile["basis"] + f"; {pressure_basis}"
             + "; compression S = max(0, EA alpha dT + p_i A_i (1 - 2 nu) - H) (effective_driving_force)"}
+
+
+def plan_route_radius(easting_m: Any, northing_m: Any) -> dict[str, Any]:
+    """Plan radius [m] and turn side at each interior survey point (see module).
+
+    ``easting_m`` and ``northing_m`` hold the surveyed route points in order,
+    in one projected (metre) grid. The first and last points have no radius
+    (None). ``turn`` is ``"left"``, ``"right"`` or ``"straight"`` looking along
+    the route. ``chainage_m`` is the cumulative chord length between points.
+    """
+    xs = [_finite("easting_m", v) for v in _readings("easting_m", easting_m)]
+    ys = [_finite("northing_m", v) for v in _readings("northing_m", northing_m)]
+    if len(ys) != len(xs):
+        raise ValueError(f"northing_m holds {len(ys)} values; need one northing per easting "
+                         f"({len(xs)})")
+    if len(xs) < 3:
+        raise ValueError("a radius needs at least three survey points")
+    chords = [math.hypot(x1 - x0, y1 - y0)
+              for x0, y0, x1, y1 in zip(xs, ys, xs[1:], ys[1:])]
+    for k, chord in enumerate(chords):
+        if chord == 0.0:
+            raise ValueError(f"survey point {k + 1} repeats point {k}")
+    chainage = [0.0]
+    for chord in chords:
+        chainage.append(chainage[-1] + chord)
+    radii: list[float | None] = [None]
+    turns: list[str | None] = [None]
+    for k in range(1, len(xs) - 1):
+        cross = ((xs[k] - xs[k - 1]) * (ys[k + 1] - ys[k])
+                 - (ys[k] - ys[k - 1]) * (xs[k + 1] - xs[k]))
+        if cross == 0.0:
+            radii.append(math.inf)
+            turns.append("straight")
+            continue
+        span = math.hypot(xs[k + 1] - xs[k - 1], ys[k + 1] - ys[k - 1])
+        radii.append(chords[k - 1] * chords[k] * span / (2.0 * abs(cross)))
+        turns.append("left" if cross > 0 else "right")
+    radii.append(None)
+    turns.append(None)
+    interior = [(r, chainage[k]) for k, r in enumerate(radii) if r is not None]
+    least, at = min(interior, key=lambda item: item[0])
+    return {"chainage_m": chainage, "radius_m": radii, "turn": turns,
+            "min_radius_m": least,
+            "min_radius_chainage_m": at if math.isfinite(least) else None,
+            "basis": RADIUS_BASIS}
