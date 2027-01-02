@@ -1222,6 +1222,7 @@ def test_hydraulics_rows_agree_with_the_hand_check():
     assert rows["pressure_drop_annulus"]["expected"] == pytest.approx(270.888, abs=5e-4)
     # ECD = MW + dp / (0.052 TVD).
     assert rows["ecd"]["expected"] == pytest.approx(10.0 + dp / (0.052 * 10000.0), rel=1e-12)
+    assert rows["ecd"]["expected"] == pytest.approx(10.521, abs=5e-4)
     # At 150 gpm, AV / 120 ft/min is below the cap of 1.
     assert rows["cuttings_transport_ratio"]["expected"] == pytest.approx(
         24.51 * 150.0 / 47.25 / 120.0, rel=1e-12)
