@@ -162,6 +162,19 @@ added resistance. Use
 `rebind docs/reports/modules/on_bottom_stability/manifest.json --dry`
 to try the matching-tree search on a supported report.
 
+## Change a bound source under a kept review
+
+A pull request that changes a bound source of a byte-checked report keeps the
+reviewed main commit, because the new bytes are on no main commit yet. Declare
+each changed path with its SHA-256 at that commit, copied from the manifest on
+main, in `review_baseline`: `SPEC` for kit builders, `REVIEW_BASELINE` for the
+jacket and subsea pipeline builders, or the configuration YAML. A path new
+since the review takes `None` (YAML `null`). Rebuild. The manifest then records
+`reviewed_sources` and lists the paths in `changed_since_review`. The PR gate
+checks the reviewed digests at the commit and accepts a listed path only when
+the same change modifies it. After the squash merge, rebind to the squash
+commit, remove the declaration and rebuild.
+
 ## Review a digest patch
 
 `refresh-digests changed-files.json` always writes a patch to stdout.

@@ -222,3 +222,40 @@ def test_read_only_delivery_stays_intact(tmp_path, scalar):
         assert files(out) == before
     finally:
         result.chmod(mode)
+
+
+def test_review_baseline_is_recorded_from_the_config(tmp_path, scalar):
+    """A PR that changes a bound source keeps the pin and declares its reviewed digest (#9788)."""
+    run(tmp_path, scalar)
+    sources = json.loads((tmp_path / "out/manifest.json").read_bytes())["sources"]
+    path = next(p for p in sources if p.startswith("src/"))
+    reviewed = "a" * 64
+    run(tmp_path, {**scalar, "review_baseline": {path: reviewed}})
+    manifest = json.loads((tmp_path / "out/manifest.json").read_bytes())
+    assert manifest["changed_since_review"] == [path]
+    assert manifest["reviewed_sources"] == {**sources, path: reviewed}
+    assert manifest["sources"] == sources
+
+
+@pytest.mark.parametrize("digest", ["A" * 64, "a" * 63, "", 7, True, float("nan"), "not-a-digest"])
+def test_review_baseline_refuses_malformed_digests(tmp_path, scalar, capsys, digest):
+    run(tmp_path, scalar)
+    before = files(tmp_path / "out")
+    path = next(p for p in json.loads(before["manifest.json"])["sources"] if p.startswith("src/"))
+    with pytest.raises(SystemExit):
+        run(tmp_path, {**scalar, "review_baseline": {path: digest}})
+    assert "review_baseline" in capsys.readouterr().err
+    assert files(tmp_path / "out") == before
+
+
+def test_review_baseline_refuses_unbound_or_unchanged_paths(tmp_path, scalar, capsys):
+    run(tmp_path, scalar)
+    before = files(tmp_path / "out")
+    sources = json.loads(before["manifest.json"])["sources"]
+    path = next(p for p in sources if p.startswith("src/"))
+    for baseline, message in [({"src/unbound.py": "a" * 64}, "not bound"),
+                              ({path: sources[path]}, "has its reviewed bytes")]:
+        with pytest.raises(SystemExit):
+            run(tmp_path, {**scalar, "review_baseline": baseline})
+        assert message in capsys.readouterr().err
+        assert files(tmp_path / "out") == before
