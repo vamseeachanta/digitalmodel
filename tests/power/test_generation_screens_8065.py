@@ -8,9 +8,8 @@ Hand values
   RoCoF = -60p / (2 * 5) = -0.6 Hz/s.
 - Steady-state deviation, composite regulating characteristic (Kundur 1994,
   section 11.1). With R = 0.05 and D = 0, df = -60p / (0 + 1/0.05) = -0.3 Hz.
-- Capacity outage table of two 50 MW units, forced outage rate 0.02 each, by
-  hand (Billinton and Allan, Reliability Evaluation of Power Systems, 2nd ed.,
-  1996, chapter 2, two-state unit model): P(0 out) = 0.98^2 = 0.9604,
+- Capacity outage table of two independent 50 MW units, forced outage rate
+  0.02 each, by hand. P(0 out) = 0.98^2 = 0.9604,
   P(50 out) = 2 * 0.98 * 0.02 = 0.0392, P(100 out) = 0.02^2 = 0.0004.
 The nadir is checked against an independent RK4 integration of the same
 two-state model (swing equation plus first-order governor with droop).
@@ -157,6 +156,13 @@ def test_lolp_and_n_plus_k():
     assert out["n_plus_k"]["capacity_after_outage_mw"] == pytest.approx(100.0)
     fail = generation_capacity_reliability([50.0, 50.0, 50.0], [0.02] * 3, 90.0, n_plus_k=2)
     assert fail["n_plus_k"]["passes"] is False
+
+    reference = next(ref for ref in out["references"] if "Billinton and Allan" in ref)
+    assert "Library of Congress record (LCCN 96027011) gives 2nd ed." in reference
+    assert "Springer's catalogue lists edition 1" in reference
+    assert "§2.2.2, p. 24 (assumed)" in reference
+    assert "title page" not in reference
+    assert "method text is unverified" in reference
 
 
 @pytest.mark.parametrize(
