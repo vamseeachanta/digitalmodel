@@ -136,10 +136,6 @@ def test_dispersion_accepts_scalar_list_and_integer_depth():
 
 
 @pytest.mark.parametrize("iterations", [0, 1])
-@pytest.mark.xfail(
-    strict=True,
-    reason="Iteration exhaustion returns an unconverged result; see reference document",
-)
 def test_dispersion_refuses_exhausted_iteration_budget(iterations):
     """For x*tanh(x)=1, x0=1 is not a root; zero/one steps cannot converge."""
     with pytest.raises(RuntimeError, match="converg"):
