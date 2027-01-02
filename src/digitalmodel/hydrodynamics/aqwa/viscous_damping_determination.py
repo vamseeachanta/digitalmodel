@@ -183,6 +183,9 @@ class ViscousDampingDetermination(AqwaRAOs):
         dataset: Dict[str, Any],
         config: Dict[str, Any],
     ) -> Dict[str, Any]:
+        """Process a case manifest and configuration supplied as dictionaries."""
+        if not isinstance(dataset, dict) or not isinstance(config, dict):
+            raise TypeError("Expected dataset and configuration dictionaries")
         case_results: Dict[str, Any] = {
             "case_id": dataset["id"],
             "description": dataset.get("description", ""),
@@ -200,14 +203,16 @@ class ViscousDampingDetermination(AqwaRAOs):
 
             source_paths = {"dat": dat_path, "lis": lis_path}
             source_manifest = input_manifest(source_paths)
-            inspection = self.dat_parser.inspect_dat_file(str(dat_path))
+            lis_basic = self.lis_parser.parse_lis_file(str(lis_path))
+            inspection = self.dat_parser.inspect_dat_file(
+                str(dat_path), deck7_structure=lis_basic.get("structure", 1)
+            )
             self.dat_parser.validate_ldrg_option(str(dat_path))
             expected_cog = config.get("context", {}).get("cog_element", 98000)
             metadata = self.dat_parser.validate_cog_element(str(dat_path), expected_element=expected_cog)
             if metadata is not None:
                 inspection.deck_one = metadata
 
-            lis_basic = self.lis_parser.parse_lis_file(str(lis_path))
             frequencies = lis_basic["frequencies"]
             declared_units = config.get("context", {}).get("rao_units", {})
             for dof, entry in lis_basic["raos"].items():

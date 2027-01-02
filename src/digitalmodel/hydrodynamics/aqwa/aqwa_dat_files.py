@@ -4,6 +4,7 @@ import logging
 import math
 import os
 import re
+from numbers import Integral
 from .dat_frequency import parse_frequency_records, parse_frequency_grids
 from dataclasses import dataclass, field
 from typing import Dict, Iterable, List, Optional, Tuple
@@ -16,6 +17,7 @@ from assetutilities.common.utilities import is_file_valid_func
 from assetutilities.common.yml_utilities import WorkingWithYAML
 
 # Reader imports
+from digitalmodel.common.validate import finite_values, in_range, positive
 from digitalmodel.hydrodynamics.aqwa.aqwa_utilities import AqwaUtilities
 
 try:
@@ -33,9 +35,27 @@ save_data = SaveData()
 white_space = " "
 
 
-FLOAT_PATTERN = re.compile(
-    r"[-+]?\d*\.?\d+(?:[Ee][-+]?\d+)?"
-)
+_STRUCTURE = re.compile(r"^\s*(?:\S{1,2}\s+)?(ELM|WFS|EL|WF)([0-9]{1,2})(?:\s|$)", re.I)
+_STIFFNESS = re.compile(r"ITNK|GMXX|GMYY|LSTF|ASTF", re.I)
+_DAMPING = re.compile(r"FIDP|AIDP", re.I)
+_TERMINATOR = re.compile(r"(?:\S{1,2}\s+)?(?:FINI|NONE)", re.I)
+
+
+def _series_end(line: str, kind: str) -> bool:
+    """True for a FINI/NONE record that ends a Deck 2 or Deck 7 series.
+
+    The series terminator is a header record with its keyword in columns
+    11-14 (Aqwa Reference Manual 2025 R1 §3.4.2). In an ELM block a FINI in
+    columns 7-10 only separates internal tanks (§6.14.7) and keeps the block
+    open. WFS blocks have no such separator, so any FINI or NONE ends them.
+    """
+    if kind == "EL":
+        return line[10:14].upper() in ("FINI", "NONE") and not line[14:].strip()
+    return bool(_TERMINATOR.fullmatch(line.strip()))
+
+_STRC = re.compile(r"^\s*(?:\d+)?\s*STRC\s+(\d+)\s*$", re.I)
+# Aqwa accepts up to 99 structures (Aqwa Reference Manual 2025 R1 §6.1).
+_MAX_STRUCTURE = 99
 
 
 @dataclass
@@ -519,19 +539,22 @@ class AqwaDATFiles:
     # New inspection helpers for viscous damping workflow
     # ---------------------------------------------------------------------
 
-    def inspect_dat_file(self, dat_path: str) -> DATInspectionResult:
-        """Inspect an AQWA .dat file and return parsed deck metadata."""
+    def inspect_dat_file(self, dat_path: str, *, deck7_structure: int = 1) -> DATInspectionResult:
+        """Inspect a text or path-like DAT path for integer structure 1–99.
+
+        The selector applies to Deck 3 mass and Deck 7 damping and restoring metadata.
+        """
 
         decks = self._read_decks_from_file(dat_path)
         options = self._parse_options(decks)
         frequency_grid = self._parse_deck6(decks.get(6, []))
-        drag_matrix = self._parse_deck7(decks.get(7, []))
+        drag_matrix = self._parse_deck7(decks.get(7, []), deck7_structure)
         deck_one = self._parse_deck1(decks.get(1, []))
-        total_mass = self._parse_deck3(decks.get(3, []))
+        total_mass = self._parse_deck3(decks.get(3, []), deck7_structure)
         inertia_map = self._parse_deck4(decks.get(4, []))
         if total_mass:
             inertia_map.setdefault("I33", total_mass)
-        restoring_map = self._parse_deck5(decks.get(5, []))
+        restoring_map = self._parse_restoring(decks.get(2, []) + decks.get(7, []), deck7_structure)
 
         return DATInspectionResult(
             dat_path=dat_path,
@@ -576,21 +599,39 @@ class AqwaDATFiles:
     # ------------------------------------------------------------------
 
     def _read_decks_from_file(self, dat_path: str) -> Dict[int, List[str]]:
+        """Read a text or path-like DAT path. ELM and WFS delimit Decks 2 and 7."""
         decks: Dict[int, List[str]] = {}
         current_deck: Optional[int] = None
         deck_pattern = re.compile(r"DECK\s+(\d+)", re.IGNORECASE)
 
-        with open(dat_path, "r", encoding="utf-8", errors="ignore") as handle:
+        with open(os.fspath(dat_path), "r", encoding="utf-8", errors="replace") as handle:
             for raw_line in handle:
                 line = raw_line.rstrip("\n")
-                deck_match = deck_pattern.search(line)
-                if deck_match:
-                    current_deck = int(deck_match.group(1))
-                    decks[current_deck] = []
+                stripped = line.strip()
+                if not stripped:
                     continue
-                if current_deck is None:
+                comment = stripped.startswith(("*", "!", "/"))
+                # Descriptive headings can label legacy decks but cannot open
+                # or interrupt ELM or WFS blocks, even in a structure title.
+                if not comment and (header := _STRUCTURE.match(line)):
+                    current_deck = 2 if header[1].upper().startswith("EL") else 7
+                elif current_deck not in (2, 7) and (label := deck_pattern.search(line)):
+                    current_deck = None if int(label[1]) in (2, 7) else int(label[1])
                     continue
-                decks[current_deck].append(line)
+                elif comment:
+                    continue
+                elif modifier := _STIFFNESS.search(line):
+                    target = 2 if modifier[0].upper() == "ITNK" else 7
+                    if current_deck != target:
+                        decks.setdefault(target, []).append(line)
+                        continue
+                if current_deck is not None:
+                    decks.setdefault(current_deck, []).append(line)
+                if current_deck in (2, 7) and (line[1:4].upper() == "END" or stripped.upper() == "END"
+                                               or _series_end(line, "EL" if current_deck == 2 else "WF")):
+                    # FINI or NONE before END ends the series; the block stays
+                    # incomplete and cannot absorb later data categories.
+                    current_deck = None
 
         return decks
 
@@ -612,32 +653,56 @@ class AqwaDATFiles:
                                 periods=[2*math.pi / w for w in frequencies],
                                 directions_deg=directions)
 
-    def _parse_deck7(self, deck_lines: Iterable[str]) -> Optional[DATDragMatrix]:
-        if np is None:
-            return None
+    def _parse_deck7(
+        self, deck_lines: Iterable[str], structure: int = 1
+    ) -> Optional[DATDragMatrix]:
+        """Read WFS text records for one integer structure (1–99).
+
+        Only frequency-independent damping matrix rows fit this single matrix.
+        FIDP sets a row and AIDP adds to it (Aqwa Reference Manual 2025 R1
+        §§11.6.1–2). Each row requires six finite fixed-column values.
+        """
+        if not isinstance(structure, Integral) or isinstance(deck_lines, (str, bytes)):
+            raise TypeError("Expected an integer structure and a sequence of DAT records")
+        structure = int(in_range("structure", structure, 1, _MAX_STRUCTURE))
 
         dof_labels = ["surge", "sway", "heave", "roll", "pitch", "yaw"]
         matrix = np.zeros((len(dof_labels), len(dof_labels)), dtype=float)
         row_labels: List[str] = []
+        selected = False
 
         for line in deck_lines:
-            tokens = line.split()
-            if len(tokens) < 8:
+            if not isinstance(line, str):
+                raise TypeError("Expected text DAT records")
+            if line.lstrip().startswith(("*", "!", "/")):
                 continue
-            label = tokens[0].strip()
-            try:
-                row_idx = int(tokens[1]) - 1
-            except ValueError:
+            if header := _STRUCTURE.match(line):
+                selected = header[1].upper().startswith("WF") and int(header[2]) == structure
                 continue
-            try:
-                values = [float(value) for value in tokens[2:8]]
-            except ValueError:
-                continue
-            if 0 <= row_idx < len(dof_labels):
-                matrix[row_idx, : len(values)] = values
-                row_labels.append(f"{label}_{row_idx + 1}")
+            card = line[6:10].upper()
+            if selected and _series_end(line, "WF"):
+                return None  # Series terminator before END leaves the block incomplete.
+            if selected and (damping := _DAMPING.search(line)) and damping.start() != 6:
+                return None  # A displaced damping row would leave a partial matrix.
+            if selected and card in ("FIDP", "AIDP"):
+                index = line[15:20].strip()
+                fields = [line[i:i + 10].strip() for i in range(20, 80, 10)]
+                if (not re.fullmatch("[1-6]", index) or line[80:].strip()
+                        or not all(re.fullmatch(self._NUM, field) for field in fields)):
+                    return None
+                row = int(index) - 1
+                values = [self._to_float(field) for field in fields]
+                if card == "AIDP":
+                    values = [a + b for a, b in zip(matrix[row].tolist(), values)]
+                try:
+                    matrix[row] = finite_values(card, values)
+                except ValueError:
+                    return None
+                row_labels.append(f"{line[4:10].strip()}_{index}")
+            if line[1:4].upper() == "END" or line.strip().upper() == "END":
+                selected = False
 
-        if not row_labels:
+        if selected or not row_labels:
             return None
 
         return DATDragMatrix(matrix=matrix, row_labels=row_labels, column_labels=dof_labels)
@@ -660,21 +725,42 @@ class AqwaDATFiles:
     def _to_float(token: str) -> float:
         return float(token.replace("D", "E").replace("d", "e"))
 
-    def _parse_deck3(self, deck_lines: Iterable[str]) -> float:
+    def _parse_deck3(self, deck_lines: Iterable[str], structure: int = 1) -> float:
+        """Total Deck 3 mass of one integer structure (1–99), or 0.0 if unknown.
+
+        A STRC record assigns the following material records to its structure
+        (Aqwa Reference Manual 2025 R1 §7.4). Without any STRC record the deck
+        is read as one structure. Records before the first STRC of a deck that
+        has STRC records are ambiguous, so no DAT mass is returned.
+        """
+        if not isinstance(structure, Integral) or isinstance(deck_lines, (str, bytes)):
+            raise TypeError("Expected an integer structure and a sequence of DAT records")
+        structure = int(in_range("structure", structure, 1, _MAX_STRUCTURE))
         lines = list(deck_lines)
+        if not all(isinstance(line, str) for line in lines):
+            raise TypeError("Expected text DAT records")
+        assigned = any(_STRC.match(line) for line in lines)
+        owner: Optional[int] = None
         total_mass = 0.0
         found = False
+        ambiguous = False
         for line in lines:
             stripped = line.strip()
             if not stripped or stripped.startswith("*"):
+                continue
+            if strc := _STRC.match(line):
+                owner = int(strc[1])
                 continue
             record = self._DECK3_RECORD.match(line)
             if record:
                 mass_val = self._to_float(record.group(4))
                 if not math.isfinite(mass_val) or mass_val <= 0:
                     raise ValueError(f"Deck 3 mass must be finite and positive: {line!r}")
-                total_mass += mass_val
                 found = True
+                if assigned and owner is None:
+                    ambiguous = True
+                elif not assigned or owner == structure:
+                    total_mass += mass_val
                 continue
             if self._CARD_HEADER.match(line):
                 continue
@@ -682,7 +768,7 @@ class AqwaDATFiles:
         if any(line.strip() and not line.strip().startswith("*") for line in lines):
             if not found:
                 raise ValueError("Deck 3 contains no mass record")
-        return total_mass
+        return 0.0 if ambiguous else total_mass
 
     @classmethod
     def _pmas_coefficients(cls, line: str) -> Optional[List[float]]:
@@ -725,34 +811,64 @@ class AqwaDATFiles:
             raise ValueError(f"Unrecognised deck 4 line: {line!r}")
         return inertia_map
 
-    def _parse_deck5(self, deck_lines: Iterable[str]) -> Dict[str, float]:
-        if np is None:
+    def _parse_restoring(self, lines: Iterable[str], structure: int) -> Dict[str, float]:
+        """Read ELM/WFS text records for one integer structure (1–99).
+
+        Return no DAT totals on ambiguous input. Deck 5 contains global parameters.
+        Aqwa Reference Manual 2025 R1 §§3.1, 6.14, 11.3.1–2, 11.3.4.
+        """
+        if not isinstance(structure, Integral) or isinstance(lines, (str, bytes)):
+            raise TypeError("Expected an integer structure and a sequence of DAT records")
+        structure = int(in_range("structure", structure, 1, _MAX_STRUCTURE))
+        block = None
+        seen = set()
+        diagonal = {}
+        for line in lines:
+            if not isinstance(line, str):
+                raise TypeError("Expected text DAT records")
+            if line.lstrip().startswith(("*", "!", "/")):
+                continue
+            if header := _STRUCTURE.match(line):
+                block_id = (header[1][:2].upper(), int(header[2]))
+                if block is not None or block_id in seen:
+                    return {}
+                seen.add(block_id)
+                block = block_id
+                continue
+            if block and _series_end(line, block[0]):
+                return {}  # Series terminator before END leaves the block incomplete.
+            # Detect the whole keyword even when it spills past column 10.
+            # Only a correctly aligned stiffness row can supply a DAT total.
+            if match := _STIFFNESS.search(line):
+                card = match[0].upper()
+                kind = "EL" if card == "ITNK" else "WF"
+                if block is None or block[0] != kind:
+                    return {}
+                if block[1] == structure:
+                    if card not in ("LSTF", "ASTF") or match.start() != 6:
+                        return {}
+                    fields = [line[i:i + 10].strip() for i in range(20, 80, 10)]
+                    index = line[15:20].strip()
+                    if (not re.fullmatch("[1-6]", index) or line[80:].strip()
+                            or not all(re.fullmatch(self._NUM, field) for field in fields)):
+                        return {}
+                    row = int(index)
+                    if (card, row) in diagonal:
+                        return {}
+                    try:
+                        values = finite_values(card, [self._to_float(v) for v in fields])
+                    except ValueError:
+                        return {}
+                    diagonal[card, row] = float(values[row - 1])
+            if line[1:4].upper() == "END" or line.strip().upper() == "END":
+                block = None
+        if block is not None or ("EL", structure) not in seen:
             return {}
-
-        floats: List[float] = []
-        for line in deck_lines:
-            floats.extend(
-                float(value)
-                for value in FLOAT_PATTERN.findall(line)
-                if self._is_float(value)
-            )
-
-        if len(floats) < 36:
-            return {}
-
-        matrix = np.asarray(floats[:36], dtype=float).reshape(6, 6)
-        return {
-            "C33": matrix[2, 2],
-            "C44": matrix[3, 3],
-            "C55": matrix[4, 4],
-        }
-
-    def _is_float(self, token: str) -> bool:
         try:
-            float(token)
-            return True
-        except ValueError:
-            return False
+            return {f"C{i}{i}": positive(f"C{i}{i}", diagonal["LSTF", i] + diagonal.get(("ASTF", i), 0.0))
+                    for i in (3, 4, 5)}
+        except (KeyError, ValueError):  # Never mix partial DAT rows with configured values.
+            return {}
 
     def _parse_deck1(self, deck_lines, expected_element=98000):
         """Read the package writer's I2 structure / I5 node and F10 coordinates."""
