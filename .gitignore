@@ -669,6 +669,8 @@ docs/reports/abstracted-hulls/*
 /scripts/reports/*
 !/scripts/reports/build_*_module_report.py
 !/scripts/reports/module_report_kit.py
+!/scripts/reports/build_module_reports.py
+!/scripts/reports/migrate_report_history.py
 !/docs/reports/
 
 # Runtime state of the solver queue (docs/solver/README.md)
