@@ -166,7 +166,7 @@ class WaveConditions:
 class SolverConfig:
     """BEM solver configuration."""
     # Green function
-    green_function: str = "Delhommeau"  # "Delhommeau", "XieStokesChu"
+    green_function: str = "Delhommeau"  # only "Delhommeau" is accepted
     # Engine
     engine: str = "BasicMatrixEngine"
     linear_solver: str = "lu_decomposition"
@@ -174,7 +174,7 @@ class SolverConfig:
     # Parallelization
     n_jobs: int = 1  # joblib parallelism for fill_dataset
     # Method
-    method: str = "indirect"  # "indirect" or "direct"
+    method: str = "indirect"  # only "indirect" is accepted
     # Mean drift (Capytaine >= 3.1). keep_details stores the hull sources and
     # pressures the near-field formulation needs; kochin_theta (rad) adds the
     # Kochin functions the far-field formulation needs. The theta range must
