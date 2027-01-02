@@ -10,9 +10,37 @@ from __future__ import annotations
 import math
 from numbers import Integral
 
+from digitalmodel.common.validate import finite, finite_values, in_range, positive
 from digitalmodel.floating_wind.iea15_orcaflex_spec import _v, build_spec
 
 STEP_SPAN = 0.01  # station pairs closer than this (m) are wall-thickness steps
+# Station columns the tube formulas read: outer diameter (m), wall thickness
+# (mm), mass per length (kg/m), bending EI (N.m2), torsion GJ (N.m2) and
+# axial EA (N).
+_STATION_POSITIVE = {1: "outer diameter", 2: "wall thickness", 3: "mass per length",
+                     6: "bending stiffness", 8: "torsional stiffness", 9: "axial stiffness"}
+
+
+def _stations(data: dict) -> list[list[float]]:
+    """Station rows checked for the tube formulas (see ``tower_moduli``)."""
+    rows = _v(data["floating_tower"])
+    if not isinstance(rows, list) or len(rows) < 2:
+        raise ValueError("floating_tower must hold at least two stations")
+    checked: list[list[float]] = []
+    for k, row in enumerate(rows):
+        name = f"floating_tower station {k}"
+        values = finite_values(name, row)
+        if values.shape != (10,):
+            raise ValueError(f"{name} must hold 10 values")
+        for column, label in _STATION_POSITIVE.items():
+            positive(f"{name} {label}", row[column])
+        outer, thickness = values[1], values[2] / 1000.0
+        if 2.0 * thickness > outer and not math.isclose(2.0 * thickness, outer, rel_tol=1e-9):
+            raise ValueError(f"{name} wall thickness exceeds half the outer diameter")
+        if checked and values[0] < checked[-1][0]:
+            raise ValueError("floating_tower elevations must be ascending")
+        checked.append(values.tolist())
+    return checked
 
 
 def _tube(outer: float, thickness: float) -> tuple[float, float]:
@@ -28,13 +56,22 @@ def tower_moduli(data: dict) -> dict[str, list[float]]:
     E = EI / I and E = EA / A, G = GJ / (2 I), from the station's diameter
     and wall thickness. The sheet's values imply one steel at every station
     (tested), which justifies the tube formulas used for tapered spans.
+
+    Accepted domain: at least two stations of 10 finite real values each,
+    elevations ascending, diameter, thickness, mass per length, EI, GJ and EA
+    positive, the wall no thicker than the radius, and E / (2 G) - 1 in
+    (-1, 0.5] (isotropic Poisson ratio). Anything else raises ValueError or
+    TypeError (booleans, NaN, None, text and complex values included).
     """
     moduli: dict[str, list[float]] = {"E_bending": [], "E_axial": [], "G": []}
-    for row in _v(data["floating_tower"]):
+    for k, row in enumerate(_stations(data)):
         area, inertia = _tube(row[1], row[2] / 1000.0)
         moduli["E_bending"].append(row[6] / inertia)
         moduli["E_axial"].append(row[9] / area)
         moduli["G"].append(row[8] / (2.0 * inertia))
+        in_range(f"floating_tower station {k} Poisson ratio",
+                 moduli["E_bending"][-1] / (2.0 * moduli["G"][-1]) - 1.0, -1.0, 0.5,
+                 low_inclusive=False)
     return moduli
 
 
@@ -49,19 +86,21 @@ def tower_sections(data: dict, taper_subsections: int = 4) -> list[dict]:
     piecewise-linear integral) and stiffnesses from tube formulas at its
     mid-height diameter and thickness, using the moduli implied by the span's
     end stations. Poisson's ratio follows from the same moduli as
-    E / (2 G) - 1.
+    E / (2 G) - 1. A span within 1e-9 relative of ``STEP_SPAN`` counts as
+    on it, so it is a section, not a step. Station values are checked as in
+    ``tower_moduli``.
     """
     if (isinstance(taper_subsections, bool) or not isinstance(taper_subsections, Integral)
             or taper_subsections < 1):
         raise ValueError("taper_subsections must be a positive integer")
-    rows = _v(data["floating_tower"])
+    rows = _stations(data)
     moduli = tower_moduli(data)
     sections: list[dict] = []
     carry = 0.0
     for k in range(len(rows) - 1):
         a, b = rows[k], rows[k + 1]
         span = b[0] - a[0]
-        if span < STEP_SPAN:
+        if span < STEP_SPAN and not math.isclose(span, STEP_SPAN, rel_tol=1e-9):
             carry += span
             continue
         if a[1:] == b[1:]:
@@ -103,15 +142,26 @@ def rna_about_own_centre(basis: dict) -> dict:
     basis.yml adopts the published RNA tensor as taken about the tower top
     (``rna_inertia_cg.adopted_origin``); the inertia about the RNA's own
     centre of mass follows from the parallel-axis theorem.
+
+    Accepted domain: a finite positive mass, a finite tower top, a centre of
+    3 finite values and a 3x3 tensor of finite values whose moments about
+    the centre stay positive; anything else raises ValueError or TypeError.
     """
     system = basis["system"]
-    mass = _v(system["rna_mass"])
-    top = _v(system["tower_top"])
-    r = [c - t for c, t in zip(_v(system["rna_center_of_gravity"]), [0.0, 0.0, top])]
-    at_top = _v(system["rna_inertia_cg"])
+    mass = positive("rna_mass", _v(system["rna_mass"]))
+    top = finite("tower_top", _v(system["tower_top"]))
+    centre = finite_values("rna_center_of_gravity", _v(system["rna_center_of_gravity"]))
+    at_top = finite_values("rna_inertia_cg", _v(system["rna_inertia_cg"]))
+    if centre.shape != (3,) or at_top.shape != (3, 3):
+        raise ValueError("rna_center_of_gravity must hold 3 values and rna_inertia_cg 3x3")
+    r = [float(c - t) for c, t in zip(centre, [0.0, 0.0, top])]
+    at_top = at_top.tolist()
     rr = sum(x * x for x in r)
     own = [[at_top[i][j] - mass * ((rr if i == j else 0.0) - r[i] * r[j]) for j in range(3)]
            for i in range(3)]
+    if any(own[i][i] <= 0.0 for i in range(3)):
+        raise ValueError("rna_inertia_cg is smaller than the parallel-axis term: "
+                         "a moment about the RNA centre would not be positive")
     return {"mass": mass / 1000.0, "centre_of_mass_from_tower_top": r,
             "inertia_about_centre_of_mass": [[x / 1000.0 for x in row] for row in own]}
 
@@ -123,9 +173,17 @@ def build_flexible_spec(basis: dict, data: dict, **kwargs) -> dict:
     inertias, ballast included); the tower is a finite-element line from the
     floating-tower station table; the RNA is a lumped 6D buoy at the tower
     top. Hydrostatics, radiation, damping and mooring are those of the rigid
-    spec.
+    spec. The platform mass must be finite and positive, its centre 3 finite
+    values and its inertia 3x3 finite values (ValueError or TypeError).
     """
     system = basis["system"]
+    platform_mass = positive("platform_mass", _v(system["platform_mass"]))
+    platform_centre = finite_values("platform_center_of_gravity",
+                                    _v(system["platform_center_of_gravity"]))
+    platform_inertia = finite_values("platform_inertia_cg", _v(system["platform_inertia_cg"]))
+    if platform_centre.shape != (3,) or platform_inertia.shape != (3, 3):
+        raise ValueError("platform_center_of_gravity must hold 3 values and "
+                         "platform_inertia_cg 3x3")
     rows = _v(data["floating_tower"])
     # Workbook rows 2–21, columns B:K. The design basis also records B:G.
     if (not isinstance(rows, list) or len(rows) != 20
@@ -138,10 +196,9 @@ def build_flexible_spec(basis: dict, data: dict, **kwargs) -> dict:
     fowt = spec["fowt"]
     fowt["representation"] = "flexible"
     hull = fowt["hull"]
-    hull["mass"] = _v(system["platform_mass"]) / 1000.0
-    hull["centre_of_mass"] = list(_v(system["platform_center_of_gravity"]))
-    hull["inertia_about_centre_of_mass"] = [[x / 1000.0 for x in row]
-                                            for row in _v(system["platform_inertia_cg"])]
+    hull["mass"] = platform_mass / 1000.0
+    hull["centre_of_mass"] = platform_centre.tolist()
+    hull["inertia_about_centre_of_mass"] = (platform_inertia / 1000.0).tolist()
     fowt["tower"] = {"base_elevation": rows[0][0],
                      "target_segment_length": 5.0, "sections": tower_sections(data)}
     fowt["rna"] = rna_about_own_centre(basis)
