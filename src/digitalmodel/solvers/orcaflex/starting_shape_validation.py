@@ -193,7 +193,7 @@ def _effective_line(assignments: Iterable[tuple[str, Any]]) -> tuple[dict, str |
     targets can be set one row at a time. End properties edit the first or
     second cell of their column even if connection names arrive later.
     Connection names or coordinates establish rows for an omitted vertical
-    reference column. A final reference may be unset (null or "~"), a
+    reference column; before any of them, a reference holds rows 1 and 2. A final reference may be unset (null or "~"), a
     nonblank name or a finite real selector, checked at the fixed end.
     Geometry checks validate final active cells (finite XYZ, positive lengths
     and targets, positive integer counts), allowing later corrections.
@@ -222,9 +222,10 @@ def _effective_line(assignments: Iterable[tuple[str, Any]]) -> tuple[dict, str |
                     row = int(match[1])
                 if column == "ConnectionzRelativeTo" and column not in line:
                     # Coordinates can precede names. Never pad an explicit array.
+                    # Before any connection column, hold both ends of the line
+                    # (a later connection table leaves this column in place).
                     rows = {i for field in _CONNECTIONS for i in line.get(field, ())}
-                    if rows:
-                        line[column] = dict.fromkeys(rows, _OMITTED)
+                    line[column] = dict.fromkeys(rows or (1, 2), _OMITTED)
                 if end and column not in line and "Connection" not in line:
                     continue
                 size = (line.get("NumberOfSections", 0) if column in _SECTION_COLUMNS
@@ -266,7 +267,8 @@ def _effective_line(assignments: Iterable[tuple[str, Any]]) -> tuple[dict, str |
                 line[column] = value
             if section_count is not None:
                 line["NumberOfSections"] = section_count
-                # Orcina C_SetDataRowCount: all section columns share this size.
+                # Orcina, Text data files, Examples of setting data: all
+                # section columns share the NumberOfSections row count.
                 for field in _SECTION_COLUMNS:
                     if field in line and max(line[field], default=0) > section_count:
                         line[field] = {i: cell for i, cell in line[field].items()
@@ -326,7 +328,8 @@ def validate_starting_shapes(
     remain possible within one ulp of a tie. Sections share boundary nodes.
     A contradiction fails even with automatic or missing counts. Only fully
     explicit segmentation can earn a sections PASS.
-    ``BaseFile`` and ``includefile`` in any letter case defer geometry.
+    ``BaseFile`` and ``includefile`` in any letter case, in the model or in
+    any retained line assignment, defer geometry.
 
     ``units_selectors`` lists every General UnitsSystem value in source
     assignment order; a file reader supplies it because building a dict keeps
@@ -346,9 +349,16 @@ def validate_starting_shapes(
     units = (_UNITS_SYSTEMS.get(selector.casefold())
              if isinstance(selector, str) else None)
     unsupported = bool(units_selectors) and units is None
-    unresolved = _has_dependencies(model)
     if line_assignments is None:
         line_assignments = [line.items() for line in lines if isinstance(line, dict)]
+    line_assignments = [list(assignments) for assignments in line_assignments]
+    # A repeated section can replace a line in the collapsed mapping, so
+    # also read the retained assignments of every line.
+    unresolved = _has_dependencies(model) or any(
+        _has_dependencies(dict(pair for pair in assignments if isinstance(pair[0], str)))
+        or _has_dependencies([value for _, value in assignments])
+        for assignments in line_assignments
+    )
     for index, assignments in enumerate(line_assignments):
         line, edit_error = _effective_line(assignments)
         if line.get("StaticsStep1") != "User specified":

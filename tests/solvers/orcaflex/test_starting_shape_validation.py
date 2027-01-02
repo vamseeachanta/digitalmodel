@@ -1290,3 +1290,86 @@ def test_invalid_chord_inputs_are_refused(value):
 def test_each_chord_needs_one_roundoff_bound(lengths, errors):
     with pytest.raises(ValueError, match="one roundoff bound per chord"):
         _validate_lengths({}, lengths, errors, 5, lambda *args: None)
+
+
+def validate_text(tmp_path, *line_pairs, tail=""):
+    """Write one SI line from literal YAML pairs, in the given order."""
+    path = tmp_path / "ordered.yml"
+    path.write_text("General: {UnitsSystem: SI}\nLines:\n  - Name: L\n"
+                    "    StaticsStep1: User specified\n"
+                    "    StartingShapeX, StartingShapeY, StartingShapeZ: "
+                    "[[0,0,0],[3,4,0],[6,8,0]]\n"
+                    "    LineType, Length, NumberOfSegments: [[pipe,5,1],[pipe,5,1]]\n"
+                    + "".join(f"    {pair}\n" for pair in line_pairs) + tail)
+    result = OrcaFlexYAMLValidator().validate_file(path)
+    return result.valid, {f.check: f for f in result.starting_shapes}
+
+
+TABLE_PAIR = "Connection, ConnectionX, ConnectionY, ConnectionZ: [[Fixed,0,0,0],[Fixed,6,8,0]]"
+
+
+@pytest.mark.parametrize("key", ["EndBzRelativeTo", "ConnectionzRelativeTo[2]"])
+@pytest.mark.parametrize("reference, expected", [
+    (".nan", "FAIL"), ("true", "FAIL"), ("Seabed", "NOT_EVALUATED"), ("~", "PASS"),
+])
+@pytest.mark.parametrize("before", [True, False])
+def test_vertical_reference_before_any_connection_column_is_kept(
+    tmp_path, key, reference, expected, before,
+):
+    """r8.1: a line has two ends, so an early reference holds rows 1 and 2."""
+    pairs = [f"{key}: {reference}", TABLE_PAIR]
+    valid, checks = validate_text(tmp_path, *(pairs if before else pairs[::-1]))
+    assert checks["table"].status == "PASS"
+    assert checks["end_b"].status == expected
+    assert valid == (expected != "FAIL")
+    for check in ("end_a", "arc_length", "sections"):
+        assert checks[check].status == "PASS"
+
+
+def test_early_reference_row_three_still_fails_the_table(tmp_path):
+    valid, checks = validate_text(tmp_path, "ConnectionzRelativeTo[3]: Seabed", TABLE_PAIR)
+    assert checks["table"].status == "FAIL" and not valid
+
+
+def test_early_nan_reference_keeps_main_failure_for_parallel_columns(tmp_path):
+    """r8.1 repro: main reports end B FAIL at 16 - 6 = 10 m; keep a FAIL."""
+    valid, checks = validate_text(
+        tmp_path, "EndBzRelativeTo: .nan", "ConnectionX: [0, 16]", "ConnectionX[2]: 6",
+        "ConnectionY: [0, 8]", "ConnectionZ: [0, 0]", "Connection: [Fixed, Fixed]",
+    )
+    assert checks["end_b"].status == "FAIL" and not valid
+
+
+@pytest.mark.parametrize("dependency", ["includefile", "IncludeFile", "BaseFile"])
+def test_dependency_survives_a_repeated_lines_section(tmp_path, dependency):
+    """r8.2: a second Lines section must not hide an include of the first."""
+    pairs = (TABLE_PAIR, f"{dependency}: more.yml")
+    _, checks = validate_text(tmp_path, *pairs)
+    assert checks["table"].status == "NOT_EVALUATED"
+    valid, checks = validate_text(tmp_path, *pairs, tail="Lines:\n  - Name: other\n")
+    assert checks["table"].status == "NOT_EVALUATED"
+    for check in ("arc_length", "sections", "end_a", "end_b"):
+        assert check not in checks
+
+
+def test_dependency_in_assignments_alone_defers_geometry(model):
+    line = model["Lines"][0]
+    pairs = list(line.items()) + [("IncludeFile", "more.yml")]
+    result = validate_starting_shapes(model, line_assignments=[pairs])
+    assert [(f.check, f.status) for f in result] == [("table", "NOT_EVALUATED")]
+
+
+@pytest.mark.parametrize("reference, expected", [
+    (np.nan, "FAIL"), (True, "FAIL"), (np.bool_(True), "FAIL"), (np.ma.masked, "FAIL"),
+    (np.timedelta64(1, "s"), "FAIL"), (datetime(2026, 12, 31), "FAIL"), (1j, "FAIL"),
+    ("  ", "FAIL"), (None, "PASS"), (np.int32(1), "NOT_EVALUATED"),
+])
+def test_dict_reference_before_connection_table_is_kept(reference, expected):
+    data = edited()
+    line = data["Lines"][0]
+    table = line.pop(CONNECTIONS)
+    line["EndBzRelativeTo"] = reference
+    line[CONNECTIONS] = table
+    result = statuses(data)
+    assert result["end_b"] == expected
+    assert result["end_a"] == result["table"] == "PASS"
