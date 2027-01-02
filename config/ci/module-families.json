@@ -1,7 +1,12 @@
 {
- "module_to_family": {},
+ "module_to_family": {
+  "digitalmodel.hydrodynamics.virocon_contours": "hydrodynamics"
+ },
  "schema_version": 2,
  "test_file_to_family": {
-  "tests/riser_database/test_slwr_line_type_layers_7372.py": "subsea"
+  "tests/riser_database/test_slwr_line_type_layers_7372.py": "subsea",
+  "tests/scripts/test_oss_pilot_virocon.py": "platform",
+  "tests/structural/structural_analysis/test_with_plate_top_element_3311.py": "structural",
+  "tests/subsea/on_bottom_stability/test_extreme_cycle_velocity_7297.py": "subsea"
  }
 }

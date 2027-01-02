@@ -9,7 +9,7 @@ The tee and angle have their flange at the bottom for plating above.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from math import isfinite, sqrt
 
 import numpy as np
@@ -33,6 +33,9 @@ class Section:
 
     Elastic section moduli use the indicated extreme fibers. For an
     unsymmetric section check the principal axes before using a scalar EI.
+    ``top`` is the x extent of the element at the top fiber, measured from
+    the left of the bounding box; None means the full width. A tube touches
+    the top at one point, so its extent has zero length.
     """
 
     width: float
@@ -43,6 +46,11 @@ class Section:
     ix: float
     iy: float
     ixy: float = 0.0
+    top: tuple[float, float] | None = field(default=None, compare=False)
+
+    @property
+    def top_extent(self) -> tuple[float, float]:
+        return self.top if self.top is not None else (0.0, self.width)
 
     @property
     def s_top(self) -> float:
@@ -81,6 +89,9 @@ class Section:
         Use the tributary spacing, capped at width_ratio times thickness
         when supplied. Choose this limit from the applicable design rules.
         The plate center is offset to the right of the bounding box center.
+        The plate must overlap the element at the top fiber by a nonzero
+        width, or straddle the crown of a tube; overlapping only the
+        bounding box is refused.
         """
         _check(spacing, thickness)
         if isinstance(offset, (bool, np.bool_)):
@@ -92,8 +103,9 @@ class Section:
             _check(width_ratio)
             width = min(width, width_ratio * thickness)
         left = (self.width - width) / 2 + offset
-        if left >= self.width or left + width <= 0:
-            raise ValueError("Plate must overlap the section")
+        low, high = self.top_extent
+        if not (left < high and left + width > low):
+            raise ValueError("Plate must overlap the element at the section top")
         return _combine((self, 0, 0), (_rectangle(width, thickness), left, self.depth))
 
 
@@ -125,7 +137,13 @@ def _combine(*parts: tuple[Section, float, float]) -> Section:
         ix += s.ix + s.area * dy**2
         iy += s.iy + s.area * dx**2
         ixy += s.ixy + s.area * dx * dy
-    return Section(right - left, depth, area, cx - left, cy, ix, iy, ixy)
+    extents = [
+        (x + s.top_extent[0], x + s.top_extent[1])
+        for s, x, y in parts
+        if y + s.depth == depth
+    ]
+    top = (min(a for a, _ in extents) - left, max(b for _, b in extents) - left)
+    return Section(right - left, depth, area, cx - left, cy, ix, iy, ixy, top)
 
 
 def tee(width: float, depth: float, web: float, flange: float) -> Section:
@@ -208,5 +226,12 @@ def tube(diameter: float, wall: float) -> Section:
     props = tube_section_properties(diameter, wall)
     radius = diameter / 2
     return Section(
-        diameter, diameter, props["A"], radius, radius, props["I"], props["I"]
+        diameter,
+        diameter,
+        props["A"],
+        radius,
+        radius,
+        props["I"],
+        props["I"],
+        top=(radius, radius),
     )

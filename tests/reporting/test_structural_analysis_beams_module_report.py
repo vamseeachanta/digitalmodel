@@ -97,8 +97,8 @@ def assert_hand_values(data):
     assert sum(data["propped_reactions_kN"]) == pytest.approx(W * L, **EXACT)
     assert sum(data["continuous_reactions_kN"]) == pytest.approx(2 * W * L, **EXACT)
     assert data["f1_refused"] == ["Span length True", "beam_case magnitude True", "tee width True"]
-    # F2: the detached plate is still combined, so I_x exceeds the bare tee.
-    assert data["f2_detached_plate_ix_mm4"] > data["tee_ix_mm4"]
+    # F2 (fixed in revision B): the detached plate is refused.
+    assert data["f2_detached_plate_refused"] is True
 
 
 def test_public_functions_match_hand_values(tmp_path):
@@ -178,15 +178,15 @@ def test_misrounded_hand_step_fails_the_step_check():
 
 
 def test_f2_plate_is_clear_of_the_web():
-    """F2: the plate span 145-195 mm misses the web at 95-105 mm and is still combined."""
+    """F2: the plate span 145-195 mm misses the web at 95-105 mm and is refused."""
     from digitalmodel.structural.structural_analysis.beam_sections import tee
 
     section = tee(200.0, 300.0, 10.0, 20.0)
     left = (section.width - 50.0) / 2 + 70.0
     assert (left, left + 50.0) == (145.0, 195.0)
     assert left > (200.0 + 10.0) / 2
-    detached = section.with_plate(50.0, 12.0, offset=70.0)
-    assert detached.area == pytest.approx(6800.0 + 600.0, **EXACT)
+    with pytest.raises(ValueError, match="top"):
+        section.with_plate(50.0, 12.0, offset=70.0)
 
 
 def test_report_revision_matches_reviewed_sources():

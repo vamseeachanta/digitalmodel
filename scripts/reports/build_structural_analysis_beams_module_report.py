@@ -20,20 +20,26 @@ SPEC = kit.ReportSpec(
     title="Structural analysis beam cases and sections module analysis",
     subtitle="Elastic single-span cases, three-moment continuous beams, pinned portals and built-up section properties",
     package=PACKAGE,
-    reviewed_revision="a20e243e5b766a138cfeca96ee4bec262eefd655",
+    reviewed_revision="4d6e7208f2735d74524d946ef7fd64534eebe466",
     builder="scripts/reports/build_structural_analysis_beams_module_report.py",
     report_test="tests/reporting/test_structural_analysis_beams_module_report.py",
     sources=[f"{PACKAGE}/beam_cases.py", f"{PACKAGE}/beam_sections.py",
-             "tests/structural/structural_analysis/test_beam_bool_refusal_3311.py"],
+             "tests/structural/structural_analysis/test_beam_bool_refusal_3311.py",
+             "tests/structural/structural_analysis/test_with_plate_top_element_3311.py"],
     changes=[{"revision": "A", "date": "2026-12-29", "change":
               "Initial module report for #3311 scope item 3 (routes without a module-report review): "
               "API inventory of beam_cases and beam_sections, six beam cases and four sections worked "
               "by hand, fix F1 (booleans refused as lengths, rigidities, loads and dimensions), "
-              "open finding F2 (plate overlap checked against the bounding box)."}],
+              "open finding F2 (plate overlap checked against the bounding box)."},
+             {"revision": "B", "date": "2026-12-29", "change":
+              "Fix F2: Section carries the x extent of its top element and with_plate refuses a "
+              "plate that does not overlap it (the 145-195 mm plate clear of the 95-105 mm web now "
+              "raises ValueError). Section values H1 to H10 are unchanged."}],
     readme_intro=("inventories the elastic beam-case and section-property API of\n"
                   "`src/digitalmodel/structural/structural_analysis` (`beam_cases`, `beam_sections`),\n"
                   "works six synthetic beam cases and four sections against closed-form hand\n"
-                  "calculations, records fix F1 (booleans refused) and open finding F2.\n"
+                  "calculations, records fixes F1 (booleans refused) and F2 (plate must\n"
+                  "overlap the top element).\n"
                   "Design-code checks are `NOT_EVALUATED`; the buckling report is in\n"
                   "`../structural_analysis_buckling/`."),
 )
@@ -78,7 +84,11 @@ def calculate(scratch):
     tb = INPUTS["tube_mm"]
     pipe = tube(tb["diameter"], tb["wall"])
     f2 = INPUTS["f2_plate_mm"]
-    detached = section.with_plate(f2["spacing"], f2["thickness"], offset=f2["offset"])
+    try:
+        section.with_plate(f2["spacing"], f2["thickness"], offset=f2["offset"])
+        f2_refused = False
+    except ValueError:
+        f2_refused = True
 
     refused = []
     for label, probe in (("Span length True", lambda: Span(True, 1.0)),
@@ -121,7 +131,7 @@ def calculate(scratch):
         "angle_ixy_mm4": leg.ixy,
         "tube_area_mm2": pipe.area,
         "tube_ix_mm4": pipe.ix,
-        "f2_detached_plate_ix_mm4": detached.ix,
+        "f2_detached_plate_refused": f2_refused,
         "f1_refused": refused,
     })
 
@@ -140,6 +150,8 @@ def sections(data):
                      "tee_ix_mm4", "composite_ix_mm4", "tube_ix_mm4"))
     if data.get("f1_refused") != ["Span length True", "beam_case magnitude True", "tee width True"]:
         raise ValueError("f1_refused must list the three refused boolean probes")
+    if data.get("f2_detached_plate_refused") is not True:
+        raise ValueError("f2_detached_plate_refused must be true after fix F2")
     d = data
     numbers = kit.number_rows([
         ("Simple span: midspan moment", d["simple_mid_moment_kNm"], "kN·m", "[BC, H1]"),
@@ -166,7 +178,7 @@ def sections(data):
     ])
     issue = f'<a href="{ISSUES}3311">#3311</a>'
     return [
-        f"<p>The beam-case and section functions of <code>structural/structural_analysis</code> reproduce closed-form hand values for six synthetic beam cases and four sections at relative tolerance 1e-12: simple-span midspan moment {d['simple_mid_moment_kNm']:.3f} kN·m [H1], fixed-end moment {d['fixed_end_moments_kNm'][0]:.3f} kN·m [H2], two-span support moment {d['continuous_support_moment_kNm']:.3f} kN·m [H5], pinned-portal knee moment {d['portal_knee_moment_kNm']:.3f} kN·m by virtual work [H6] and tee I_x {d['tee_ix_mm4'] / 1e6:.3f} × 10⁶ mm⁴ [H7]. Fix F1: a boolean passed the finite-and-positive checks as 1 or 0 and is now refused. Open finding F2: the attached-plate overlap is checked against the bounding box, not the top element. Design-code checks are NOT_EVALUATED.</p>",
+        f"<p>The beam-case and section functions of <code>structural/structural_analysis</code> reproduce closed-form hand values for six synthetic beam cases and four sections at relative tolerance 1e-12: simple-span midspan moment {d['simple_mid_moment_kNm']:.3f} kN·m [H1], fixed-end moment {d['fixed_end_moments_kNm'][0]:.3f} kN·m [H2], two-span support moment {d['continuous_support_moment_kNm']:.3f} kN·m [H5], pinned-portal knee moment {d['portal_knee_moment_kNm']:.3f} kN·m by virtual work [H6] and tee I_x {d['tee_ix_mm4'] / 1e6:.3f} × 10⁶ mm⁴ [H7]. Fix F1: a boolean passed the finite-and-positive checks as 1 or 0 and is now refused. Fix F2: an attached plate must now overlap the element at the section top, not only the bounding box. Design-code checks are NOT_EVALUATED.</p>",
         f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. This report covers scope item 3 of {issue} for two of the routes that had tests but no module-report review: <code>beam_cases</code> (single spans, continuous beams, portals) and <code>beam_sections</code> (rectangles combined by the parallel-axis theorem). The panel, grillage, girder, bulkhead, SCF and metal-loss routes remain without a module-report review. The base stress, buckling and capacity modules are in the <a href=\"../structural_analysis_buckling/index.html\">buckling report</a>.</p>{inventory}",
         "<p>All inputs are synthetic.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
@@ -192,12 +204,13 @@ def sections(data):
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
         "<p>F1 (corrected). <code>Span</code>, its loads, <code>Beam.at</code>, <code>portal_frame</code>, <code>Portal.column</code> and every section builder accepted <code>True</code> or <code>numpy.bool_</code> as 1 and <code>False</code> as 0: <code>Span(True, 1.0)</code> built a 1 m span and <code>beam_case(\"simple.center\", 6, 36000, True)</code> solved a 1 kN load. They now raise <code>TypeError</code>. Numeric results are unchanged.</p>"
-        f"<p>F2 (open). <code>Section.with_plate</code> accepts a plate whose span overlaps the section's bounding box, not the element at its top. For the tee above, a 50 mm plate offset 70 mm sits from x 145 to 195 mm, clear of the 10 mm web at x 95 to 105 mm, yet it is combined with full composite action (I_x {d['f2_detached_plate_ix_mm4'] / 1e6:.3f} × 10⁶ mm⁴). A fix needs the top-element extent in <code>Section</code>, a behaviour change left for review.</p>"
+        "<p>F2 (corrected in revision B). <code>Section.with_plate</code> accepted a plate whose span overlapped the section's bounding box, not the element at its top. For the tee above, a 50 mm plate offset 70 mm sits from x 145 to 195 mm, clear of the 10 mm web at x 95 to 105 mm, yet it was combined with full composite action (I_x 85.743 × 10⁶ mm⁴ in revision A). <code>Section</code> now carries the x extent of its top element (a single point at the crown of a tube), and <code>with_plate</code> raises <code>ValueError</code> unless the plate overlaps that extent by a nonzero width or straddles the crown. A plate that only touches the web edge is refused. Results H1 to H10 are unchanged. Test [F2].</p>"
         "<p>NOT_EVALUATED: any design-code check (allowable stress, effective breadth rules for the plate width ratio, shear lag), shear deformation, axial shortening in the portal, lateral-torsional and local buckling of the sections, fillets and welds, and physical validation.</p>",
-        "<p>F2 should be resolved before <code>with_plate</code> is used with a nonzero offset. The remaining routes of scope item 3 (panel, grillage, girder, bulkhead, SCF and metal-loss) should each receive the same review.</p>",
+        "<p>The remaining routes of scope item 3 (panel, grillage, girder, bulkhead, SCF and metal-loss) should each receive the same review.</p>",
         f"<ul><li>[BC] {kit.source_link(PACKAGE + '/beam_cases.py')}: beam cases; its docstrings cite AISC (1989) Beam Diagrams and Formulas case 1, Blodgett (1966) §§2.4-2.5, Griffel (1970) cases 1-14 and 71-73, and Clapeyron (1857). Those publications were not opened for this review; H1 to H6 are derived from beam theory and virtual work, independent of them.</li>"
         f"<li>[BS] {kit.source_link(PACKAGE + '/beam_sections.py')}: section properties; its docstring cites Blodgett (1966) §2.2 (not opened for this review); H7 to H10 use the parallel-axis theorem.</li>"
         f"<li>[F] {kit.source_link('tests/structural/structural_analysis/test_beam_bool_refusal_3311.py')}: tests of fix F1.</li>"
+        f"<li>[F2] {kit.source_link('tests/structural/structural_analysis/test_with_plate_top_element_3311.py')}: tests of fix F2; four of its seven cases fail on the code before the fix.</li>"
         f"<li>[Q] {kit.source_link(SPEC.report_test)}: hand checks, equilibrium, negative control, links and byte rebuild.</li>"
         "<li>[H1] to [H10]: hand calculations in section 5.</li></ul>"
         "<p>The existing tests <code>tests/structural/structural_analysis/test_beam_cases.py</code> and "
