@@ -1,8 +1,11 @@
 """PR1 kinematic preprocessing for the response_spectrum workflow.
 
 This module performs baseline correction, optional signal filtering, and
-kinematic acceleration-to-velocity/displacement integration. It does not solve
-the SDOF equation of motion; Newmark EoM integration belongs to a later slice.
+kinematic acceleration-to-velocity/displacement integration. The kinematic
+path does not solve an equation of motion; :func:`compute_elastic_spectra`
+drives the separate Newmark SDOF oscillator of
+:func:`digitalmodel.seismic.spectrum.elastic_response_spectrum` with the
+filtered acceleration.
 """
 
 from __future__ import annotations
@@ -15,9 +18,10 @@ import numpy as np
 import pandas as pd
 from scipy.integrate import cumulative_trapezoid
 
-from digitalmodel.common.validate import finite_values
+from digitalmodel.common.validate import finite_values, non_negative
 from digitalmodel.seismic.baseline import polynomial_detrend, pre_event_mean
 from digitalmodel.seismic.readers.ascii import AccelerogramRecord
+from digitalmodel.seismic.spectrum import elastic_response_spectrum
 from digitalmodel.signal_processing.signal_analysis.filters.frequency import (
     FrequencyFilter,
 )
@@ -32,6 +36,8 @@ _COLUMNS = (
     "displacement_m",
 )
 _RETAINED = ("timeseries", "summary", "processing_chain")
+SPECTRUM_COLUMNS = ("period_s", "damping_ratio", "sd_m", "psv_m_s", "psa_m_s2", "sa_m_s2")
+_SPECTRUM_KEYS = {"periods_s", "damping_ratios"}
 
 
 def _copy_index(index: pd.Index) -> pd.Index:
@@ -257,3 +263,55 @@ def _summary(record: AccelerogramRecord) -> dict[str, Any]:
         "pga_m_s2": record.pga_m_s2,
         "pga_g": record.pga_g,
     }
+
+
+def compute_elastic_spectra(
+    result: KinematicResult,
+    config: dict[str, Any] | None,
+) -> tuple[pd.DataFrame, dict[str, Any]] | None:
+    """Elastic SD, PSV, PSA and SA of the filtered acceleration.
+
+    ``config`` is the ``spectrum`` block: ``periods_s`` (required; positive,
+    finite and no shorter than ten time steps, as
+    ``elastic_response_spectrum`` requires) and ``damping_ratios`` (a list of
+    finite non-negative fractions of critical damping, default ``[0.05]``).
+    ``None`` or an empty block returns ``None``: no spectrum is computed.
+    Returns one row per damping ratio and period, damping ratios in the
+    given order, and the settings used.
+    """
+
+    if config is None or (type(config) is dict and not config):
+        return None
+    if type(config) is not dict:
+        raise TypeError("response_spectrum spectrum must be a mapping")
+    unknown = set(config) - _SPECTRUM_KEYS
+    if unknown:
+        raise ValueError(f"Unknown response_spectrum spectrum keys: {sorted(unknown)}")
+    if "periods_s" not in config:
+        raise ValueError("response_spectrum spectrum needs periods_s")
+    periods = finite_values("spectrum periods_s", config["periods_s"]).ravel()
+    dampings = config.get("damping_ratios", [0.05])
+    if not isinstance(dampings, (list, tuple)) or not dampings:
+        raise ValueError("spectrum damping_ratios must be a non-empty list")
+    dampings = [non_negative("spectrum damping_ratios", value) for value in dampings]
+    timeseries = result.timeseries
+    time_s = timeseries["time_s"].to_numpy()
+    acceleration = timeseries["filtered_acceleration_m_s2"].to_numpy()
+    blocks = []
+    for zeta in dampings:
+        spectrum = elastic_response_spectrum(time_s, acceleration, periods, damping_ratio=zeta)
+        blocks.append(pd.DataFrame({
+            "period_s": spectrum.period_s,
+            "damping_ratio": spectrum.damping_ratio,
+            "sd_m": spectrum.sd_m,
+            "psv_m_s": spectrum.psv_m_s,
+            "psa_m_s2": spectrum.psa_m_s2,
+            "sa_m_s2": spectrum.sa_m_s2,
+        }, columns=list(SPECTRUM_COLUMNS)))
+    settings = {
+        "input": "filtered_acceleration_m_s2",
+        "integrator": "newmark_average_acceleration",
+        "periods_s": periods.astype(float).tolist(),
+        "damping_ratios": dampings,
+    }
+    return pd.concat(blocks, ignore_index=True), settings

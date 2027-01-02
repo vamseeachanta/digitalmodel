@@ -7,5 +7,6 @@ outputs:
   - examples/workflows/response-spectrum/results/input.yml
   - examples/workflows/response-spectrum/results/input_timeseries.csv
   - examples/workflows/response-spectrum/results/input_report.html
+  - examples/workflows/response-spectrum/results/input_response_spectrum.csv
 test: tests/workflows/test_durable_workflows.py::test_workflow_registry[response-spectrum]
 runtime: offline
