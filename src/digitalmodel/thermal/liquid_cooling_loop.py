@@ -644,7 +644,10 @@ def liquid_cooling_loop_screen(
     elif r_cp is not None and p_chip is not None:
         t_j = t_ret + r_cp * p_chip
         if t_lim is not None:
-            headroom = t_lim - t_j
+            # A junction within rel_tol 1e-9 of the limit is on it (#9868),
+            # as the split residual check treats its limit.
+            on_limit = math.isclose(t_j, t_lim, rel_tol=1e-9)
+            headroom = 0.0 if on_limit else t_lim - t_j
             if headroom < 0:
                 flags.append(f"junction {t_j:.1f} degC exceeds the {t_lim:.1f} degC limit")
         else:
