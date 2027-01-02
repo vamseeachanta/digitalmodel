@@ -11,13 +11,14 @@ from tests.hydrodynamics.aqwa.test_audit_workflow import SyntheticLIS, case
 
 
 class PrecedenceLIS(SyntheticLIS):
-    def __init__(self, restoring):
+    def __init__(self, restoring, structure=np.int32(2)):
         self.restoring = restoring
+        self.structure = structure
 
     def parse_lis_file(self, path):
         result = super().parse_lis_file(path)
         result["frequencies"] = np.array([1e-6, 0.5, 10.])
-        result["structure"] = np.int32(2)
+        result["structure"] = self.structure
         return result
 
     def matrix(self, value):
@@ -209,8 +210,110 @@ def test_blank_column_and_invalid_structure(tmp_path):
     assert parser.inspect_dat_file(path).restoring == {}
     assert parser.inspect_dat_file(path, deck7_structure=2).restoring == {}
     for invalid in (True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(1),
-                    np.datetime64("NaT"), 1j, "2", 0, 51, 1.5):
+                    np.datetime64("NaT"), 1j, "2", 0, 100, np.int32(100), 1.5):
         with pytest.raises((TypeError, ValueError)):
             parser.inspect_dat_file(path, deck7_structure=invalid)
         with pytest.raises((TypeError, ValueError, OSError)):
             parser.inspect_dat_file(invalid)
+
+
+def heave(record):
+    return record["qa_gates"]["AQ-03"]["evidence"]["natural_frequency_rad_s"]["heave"]
+
+
+def masses(*pairs):
+    raw = [{"structure": s, "node": 98000, "mass": m} for s, m in pairs]
+    return AqwaDATFiles().get_dc_03_body({}, {"data": {"raw": raw}})
+
+
+@pytest.mark.parametrize("pairs, expected", [
+    # Structure 2 owns 1,000,000 kg: sqrt(2e8 / (1e6 + 2e8)) = 0.997509 rad/s.
+    (((1, 9_000_000), (2, 1_000_000)), np.sqrt(200 / 201)),
+    (((2, 1_000_000), (1, 9_000_000)), np.sqrt(200 / 201)),
+    # Structure 2 has no STRC mass: configured I33 of 1e9 gives sqrt(200/1200).
+    (((1, 9_000_000), (3, 1_000_000)), np.sqrt(200 / 1200)),
+])
+def test_deck3_mass_follows_selected_strc(tmp_path, pairs, expected):
+    module, dataset, config = case(tmp_path)
+    module.lis_parser = PrecedenceLIS({"C33": 2e8, "C44": 2e8, "C55": 2e8})
+    dat = dataset["manifest"][0]["dat"]
+    text = "".join(f"\n* DECK 3 - MATERIAL\n          MATE\n" + "\n".join(masses(p)) + "\n END"
+                   for p in pairs)
+    dat.write_text(dat.read_text() + text + "\n")
+    assert heave(module._process_case(dataset, config)["records"][0]) == pytest.approx(expected)
+
+
+def test_deck3_mass_before_first_strc_is_ambiguous():
+    lines = ["          MATE", "   1     98000  500000.0", *masses((2, 1_000_000)), " END"]
+    assert AqwaDATFiles()._parse_deck3(lines, np.int32(2)) == 0.0
+    assert AqwaDATFiles()._parse_deck3(lines[2:], np.int32(2)) == 1e6
+    for invalid in (True, np.nan, None, np.timedelta64(2), 2.0j, "2", 0, 100):
+        with pytest.raises((TypeError, ValueError)):
+            AqwaDATFiles()._parse_deck3(lines[2:], invalid)
+
+
+def test_unterminated_element_block_does_not_absorb_deck3(tmp_path):
+    module, dataset, config = case(tmp_path)
+    module.lis_parser = PrecedenceLIS({"C33": 2e8, "C44": 2e8, "C55": 2e8})
+    dat = dataset["manifest"][0]["dat"]
+    elements = ELEMENTS.replace("ELM2 hull\n END\n", "ELM2 hull\n" + BASE + "\n")
+    assert "ELM2 hull\n END" not in elements
+    deck3 = "* DECK 3 - MATERIAL\n          MATE\n" + "\n".join(masses((2, 1_000_000))) + "\n END\n"
+    dat.write_text(dat.read_text() + "\n" + elements + deck3 + "          WFS2\n" + BASE + "\n END\n")
+    record = module._process_case(dataset, config)["records"][0]
+    # DAT mass 1e6 kg, not configured I33 1e9 kg: sqrt(200/201) = 0.997509 rad/s.
+    assert heave(record) == pytest.approx(np.sqrt(200 / 201))
+    assert record["inspection"].restoring == {}
+    module.lis_parser = PrecedenceLIS({})
+    with pytest.raises(ValueError, match="Missing required hydrostatic coefficient C33"):
+        module._process_case(dataset, config)
+
+
+def test_unterminated_selected_wave_block_gives_no_drag(tmp_path):
+    dat = tmp_path / "input.dat"
+    dat.write_text("\n".join(["WFS1", row(3, 40, "FIDP"), "          FINI", row(4, 5, "FIDP")]))
+    assert AqwaDATFiles().inspect_dat_file(dat).drag_matrix is None
+
+
+@pytest.mark.parametrize("line", [
+    " END" + row(3, 20, "AIDP")[4:].replace("ABAIDP ", "AB AIDP"),
+    row(3, 20, "AIDP").replace("ABAIDP ", "AB AIDP"),
+    row(3, 20, "FIDP").replace("ABFIDP ", "AFIDP  "),
+])
+def test_displaced_damping_row_gives_no_drag(tmp_path, line):
+    dat = tmp_path / "input.dat"
+    dat.write_text("\n".join(["WFS1", row(3, 40, "FIDP"), line, " END"]))
+    assert AqwaDATFiles().inspect_dat_file(dat).drag_matrix is None
+    dat.write_text("\n".join(["WFS1", row(3, 40, "FIDP"), " END" + row(3, 20, "AIDP")[4:]]))
+    assert AqwaDATFiles().inspect_dat_file(dat).drag_matrix.matrix[2, 2] == 60
+
+
+@pytest.mark.parametrize("structure", [51, np.int32(99), 99])
+def test_lis_structures_above_50_keep_working(tmp_path, structure):
+    module, dataset, config = case(tmp_path)
+    module.lis_parser = PrecedenceLIS({"C33": 2e8, "C44": 2e8, "C55": 2e8}, structure)
+    dat = dataset["manifest"][0]["dat"]
+    n = int(structure)
+    dat.write_text(dat.read_text() + f"\n          ELM{n}\n END\n          WFS{n}\n" + BASE + "\n END\n")
+    record = module._process_case(dataset, config)["records"][0]
+    # Configured I33 1e9 kg: sqrt(2e8 / (1e9 + 2e8)) = 0.408248 rad/s.
+    assert heave(record) == pytest.approx(np.sqrt(200 / 1200))
+    assert record["inspection"].restoring == TOTAL | {"C44": 400.}
+
+
+def test_internal_tank_separator_keeps_element_block_open(tmp_path):
+    # A FINI in columns 7-10 separates tanks (§6.14.7); the later ITNK row
+    # still belongs to ELM2, and the Deck 3 mass after END stays in Deck 3.
+    dat = tmp_path / "input.dat"
+    dat.write_text("\n".join([
+        "          ELM2", "      ITNK", "      FINI", "      ITNK", " END",
+        "* DECK 3", "          MATE", *masses((2, 1_000_000)), " END",
+        "          WFS2", BASE, " END",
+    ]))
+    parser = AqwaDATFiles()
+    decks = parser._read_decks_from_file(dat)
+    assert decks[2] == ["          ELM2", "      ITNK", "      FINI", "      ITNK", " END"]
+    assert parser.inspect_dat_file(dat, deck7_structure=2).mass == 1e6
+    assert parser.inspect_dat_file(dat, deck7_structure=2).restoring == {}  # ITNK adjusts C44.
+    dat.write_text(dat.read_text().replace("      ITNK", "      QPPL"))
+    assert parser.inspect_dat_file(dat, deck7_structure=2).restoring == TOTAL | {"C44": 400.}
