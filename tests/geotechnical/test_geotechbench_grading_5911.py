@@ -126,3 +126,51 @@ def test_fhwa_ex_9_3_matches_with_alpha_one():
     assert d2 == pytest.approx(140000.0 / 4400.0, rel=1e-6)
     items = [_item("GT-016", "pile_axial", [_ans("d_2_ft", 32.0, 1.0)])]
     assert gtb.evaluate(items)["by_method"]["pile_axial"]["passed"] == 1
+
+
+def test_method_rates_distinguish_coverage_from_scripted_accuracy(monkeypatch):
+    monkeypatch.setitem(gtb.CASES, "GT-001", lambda: {"q": np.int32(10)})
+    monkeypatch.setitem(gtb.CASES, "GT-002", lambda: {"q": float("nan")})
+    items = [
+        _item("GT-001", "shallow_bearing", [_ans("q", np.int32(10), 0)]),
+        _item("other", "shallow_bearing", []),
+        _item("GT-002", "shallow_bearing", [_ans("q", 10)]),
+    ]
+    report = gtb.evaluate(items)
+    rates = report["rates_by_method"]
+    assert set(rates) == set(gtb.METHODS)
+    assert rates["shallow_bearing"] == {
+        "coverage_pct": pytest.approx(200 / 3), "accuracy_pct": 50,
+    }
+    assert len(report["misses"]) == 2
+
+
+def test_method_rates_distinguish_no_data_no_script_and_no_passes():
+    report = gtb.evaluate([
+        {"method": "pile_axial", "problem_id": "GT-016"},
+        _item("other", "seepage", []),
+        _item("other", "unknown", []),
+    ])
+    rates = report["rates_by_method"]
+    assert rates["pile_axial"] == {"coverage_pct": 100, "accuracy_pct": 0}
+    assert rates["seepage"] == {"coverage_pct": 0, "accuracy_pct": None}
+    assert rates["pile_group"] == {"coverage_pct": None, "accuracy_pct": None}
+    assert "unknown" not in rates
+    assert report["misses"][0]["cause"] == "malformed item: invalid answers"
+
+
+def test_method_rates_refuse_invalid_batch_containers():
+    for bad in ("bad", {}, None, True, np.bool_(True), np.ma.masked, np.nan,
+                np.datetime64("2000"), np.timedelta64(1, "ns"), 1j):
+        with pytest.raises(ValueError, match="items"):
+            gtb.evaluate(bad)
+
+
+def test_elapsed_time_cannot_score_as_a_number(monkeypatch):
+    duration = np.timedelta64(1, "ns")
+    for ref, tol, given in [(duration, 0, 1), (1, duration, 1), (1, 0, duration)]:
+        monkeypatch.setitem(gtb.CASES, "GT-001", lambda given=given: {"q": given})
+        item = _item("GT-001", "shallow_bearing", [_ans("q", ref, tol)])
+        assert gtb.evaluate([item])["by_method"]["shallow_bearing"]["passed"] == 0
+    with pytest.raises(ValueError, match="target"):
+        gtb._required_d2_ft(duration)

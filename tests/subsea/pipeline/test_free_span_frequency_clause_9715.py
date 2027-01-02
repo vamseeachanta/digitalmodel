@@ -1,8 +1,8 @@
 """Free-span frequency approximation and its DNV-RP-F105 background (#9715).
 
 February 2006 clause numbers are assumed pending verification against DNV's
-text. DNV's PET manual, Eq. 4.18, adds axial load and sag inside one root.
-The module uses a product with separate in-line and cross-flow coefficients.
+text. DNV's PET manual, Eq. 4.18, adds axial load and sag inside one root,
+and the module follows it with a zero in-line and 0.8 pinned cross-flow Ce.
 """
 import datetime
 import re
@@ -50,21 +50,23 @@ def test_frequency_docs_distinguish_the_approximation_from_the_reference():
         assert "complete form" not in doc.lower(), name
         assert "approximation" in doc.lower(), name
     assert "assumed" in snf.__doc__
-    assert "directional" in snf.__doc__.lower()
-    assert "cross-term" in SpanNaturalFrequency._fn.__doc__
+    assert "√(1 + Se/Pcr + Ce × (δ/D)²)" in snf.__doc__
+    assert "PET Eq. 4.18" in SpanNaturalFrequency._fn.__doc__
 
 
-def test_pinned_span_with_both_tension_and_sag_uses_the_product():
-    # EI = 180109768.777 N m², m_e = 587.579928 kg/m, Pcr = 711044.867 N.
-    # At Se/Pcr = 0.25 and sag/D = 1 the IL factor is sqrt(1.25 * 1.4).
-    # Adding instead gives sqrt(1.65) and 0.44686301 Hz with the same Ce.
+def test_pinned_span_with_both_tension_and_sag_adds_under_one_root():
+    # EI = 180109768.777 N m², m_e = 587.579928 kg/m, Pcr = 711044.867 N,
+    # f0 = 0.34788238 Hz. At Se/Pcr = 0.25 and sag/D = 1: IL (Ce = 0) is
+    # f0*sqrt(1.25), CF (Ce = 0.8) is f0*sqrt(2.05), Ce = 0.4 gives
+    # f0*sqrt(1.65). A product would give CF = f0*sqrt(1.25*1.8) = 0.52182357.
     calc = SpanNaturalFrequency(PipeSpanInput(
         od_m=0.5, wt_m=0.02, span_length_m=np.int32(50), seabed_gap_m=0.4,
         sag_m=0.5, effective_axial_force_N=177761.21666,
     ))
-    assert calc.fn_IL() == pytest.approx(0.46020513, abs=5e-9)
-    assert calc.fn_CF() == pytest.approx(0.42606716, abs=5e-9)
+    assert calc.fn_IL() == pytest.approx(0.38894433, abs=5e-9)
+    assert calc.fn_CF() == pytest.approx(0.49809177, abs=5e-9)
     assert calc._fn(np.int32(0)) == pytest.approx(0.38894433, abs=5e-9)
+    assert calc._fn(0.4) == pytest.approx(0.44686301, abs=5e-9)
 
 
 @pytest.mark.parametrize("value", [

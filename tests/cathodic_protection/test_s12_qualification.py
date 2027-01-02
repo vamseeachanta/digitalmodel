@@ -32,9 +32,66 @@ def load_builder():
 
 
 class TestS12Qualification(unittest.TestCase):
+    RISER = {
+        "subtype": "segmented",
+        "pipeline_application": False,
+        "ends_flush_with_concrete_weight_coating": False,
+        "gaps_filled_with_mastic": False,
+    }
+
     def setUp(self):
         self.spec = json.loads(SPEC.read_text(encoding="utf-8"))
         self.builder = load_builder()
+
+    def test_generic_riser_reports_source_basis_without_qualifying_geometry(self):
+        # DNV RP B401 (1993), pp. 22-23 and 25. A segmented riser cannot
+        # meet 6.7.6. The bracelet row in Table 6.7.1 leads to 6.7.7.
+        report = self.builder.build_report(self.spec)
+        row = next(
+            r for r in report["checks"]
+            if r["check_id"] == "bracelet_depletion_applicability"
+        )
+        self.assertEqual(row["assumptions"], self.RISER)
+        basis = row["source_rule"]
+        self.assertEqual(basis["status"], "SOURCE_RULE_ONLY")
+        self.assertEqual(basis["depletion_clause"], "6.7.7")
+        self.assertIn("facing the protected surface", basis["final_area_basis"])
+        self.assertIn("segmented", basis["utilisation_row"])
+        self.assertEqual(basis["citations"], row["citations"])
+        self.assertEqual(basis["citations"]["utilisation"]["locator"], "Table 6.9.1")
+        self.assertEqual(basis["utilisation_factor"]["value"], 0.75)
+        self.assertEqual(basis["utilisation_factor"]["unit"], "dimensionless")
+        self.assertIsNone(basis["numerical_results"])
+        self.assertEqual(row["status"], "NOT_EVALUATED")
+        self.assertIsNone(row["selected_treatment"])
+        row["assumptions"]["subtype"] = "changed"
+        self.assertEqual(self.spec["bracelet_assumptions"], self.RISER)
+
+    def test_missing_or_altered_riser_assumptions_cannot_select_a_rule(self):
+        import numpy as np
+
+        invalid = (
+            None, [], " segmented", np.ma.masked, np.bool_(False), np.int32(0),
+            float("nan"), 0j, np.datetime64("2001"), np.timedelta64(0, "s"),
+        )
+        for value in (*invalid, {}, dict(self.RISER, qualification_status="PASS")):
+            with self.assertRaises(ValueError):
+                self.builder.build_report(dict(self.spec, bracelet_assumptions=value))
+        for field in self.RISER:
+            missing = {k: v for k, v in self.RISER.items() if k != field}
+            with self.assertRaises(ValueError):
+                self.builder.build_report(dict(self.spec, bracelet_assumptions=missing))
+            for value in (*invalid, True, "half_shell", "false", 0):
+                with self.subTest(field=field, value=repr(value)):
+                    altered = dict(self.RISER, **{field: value})
+                    with self.assertRaises(ValueError):
+                        self.builder.build_report(dict(self.spec, bracelet_assumptions=altered))
+
+    def test_checklist_requires_a_mapping_and_an_explicit_riser_declaration(self):
+        missing = {k: v for k, v in self.spec.items() if k != "bracelet_assumptions"}
+        for spec in (missing, None, False, 0j, float("nan"), "S12"):
+            with self.assertRaises(ValueError):
+                self.builder.build_report(spec)
 
     def test_open_applicability_decisions_have_sources_and_next_actions(self):
         report = self.builder.build_report(self.spec)
@@ -69,6 +126,13 @@ class TestS12Qualification(unittest.TestCase):
             self.spec["source_document"]["sha256"],
         )
         self.assertIn("not verified", report["limits"])
+
+    def test_masked_route_cannot_supply_the_edition(self):
+        import numpy as np
+
+        self.spec["proposed_route"]["edition"] = np.ma.masked
+        with self.assertRaisesRegex(ValueError, "1993"):
+            self.builder.build_report(self.spec)
 
     def test_report_cannot_upgrade_a_supplied_qualification_claim(self):
         self.spec["qualification_status"] = "PASS"
@@ -207,6 +271,21 @@ class TestS12BraceletDepletionRule(unittest.TestCase):
 
     def setUp(self):
         self.select = load_builder().select_bracelet_depletion_rule
+
+    def test_default_utilisation_cells_follow_subtype_independently_of_mounting(self):
+        # DNV RP B401 (1993), Table 6.9.1, printed p. 25, last two rows.
+        for subtype, factor in (("half_shell", 0.80), ("segmented", 0.75)):
+            for pipeline in (True, False):
+                evidence = dict(
+                    self.PIPELINE_HALF_SHELL, subtype=subtype, pipeline_application=pipeline
+                )
+                rule = self.select(evidence)
+                cell = rule["utilisation_factor"]
+                self.assertEqual(cell["value"], factor)
+                self.assertEqual(cell["unit"], "dimensionless")
+                self.assertEqual(cell["clause"], "6.9.2")
+                self.assertIn("operator", cell["condition"])
+                self.assertIsNone(rule["numerical_results"])
 
     def test_only_the_full_pipeline_half_shell_basis_selects_6_7_6(self):
         result = self.select(self.PIPELINE_HALF_SHELL)

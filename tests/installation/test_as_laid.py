@@ -53,9 +53,9 @@ def test_hand_checks_for_both_load_cases():
             0.155830,
             57.2053,
             0.036,
-            0.791864,
-            0.790729,
-            0.00144058,
+            0.789593,
+            0.795587,
+            0.00152008,
         ),
     ):
         case = results[name]
@@ -121,14 +121,16 @@ def _span(length=24, **kwargs):
     )
 
 
-def test_curvature_alone_changes_sag_frequency_and_damage():
+def test_vertical_sag_increases_cross_flow_frequency_only():
     span = _span()
     straight = _screen(span, curvature_retained=0)
     curved = _screen(span)
     assert straight.lateral == curved.lateral
     assert straight.span.fn_IL_hz == pytest.approx(0.789593)
     assert straight.span.damage_per_year == pytest.approx(0.00152008, rel=5e-6)
-    assert curved.span.damage_per_year < straight.span.damage_per_year
+    assert curved.span.fn_CF_hz > straight.span.fn_CF_hz
+    assert curved.span.fn_IL_hz == straight.span.fn_IL_hz
+    assert curved.span.damage_per_year == straight.span.damage_per_year
     assert span.sag_m == span.effective_axial_force_N == 0
 
 
@@ -139,7 +141,7 @@ def test_net_tension_is_retained_for_the_span_only():
     assert result.lateral is None
     assert result.crest_uplift_N_m == 0
     assert result.download_margin_N_m is None
-    assert result.span.fn_IL_hz == pytest.approx(0.990521)
+    assert result.span.fn_IL_hz == pytest.approx(0.987680)
 
 
 def test_unstable_span_stops_the_chain():
