@@ -21,6 +21,10 @@ Packet (US customary: kip, in, ksi); unknown keys are rejected::
                      optional "submitted": {check_name: ratio}}],
      optional "tolerance": relative discrepancy limit, default 0.01}
 
+Use finite real scalars. Demands, submitted ratios and Lb are nonnegative.
+Dimensions, properties, material constants, effective lengths, Cb and
+tolerance are positive. Omit optional values to use the defaults.
+
 Checks per case: ``compression`` (Pr/Pc, Secs. E3 and E4), ``flexure_x``
 (Mrx/Mcx, Sec. F2 or F3), ``flexure_y`` (Mry/Mcy, Sec. F6, only when Mry > 0)
 and ``combined`` (Eq. H1-1a or H1-1b). Demands are required strengths of the
@@ -117,7 +121,7 @@ def run_aisc_appraisal(packet: dict) -> dict[str, Any]:
     _mapping(packet, _PACKET_KEYS, "packet")
     code = packet.get("code")
     code = code.strip().upper() if isinstance(code, str) else code
-    if code not in AISC_CODES:
+    if not isinstance(code, str) or code not in AISC_CODES:
         raise ValueError(
             f"code must be one of {AISC_CODES}, got {packet.get('code')!r}"
         )
@@ -126,13 +130,16 @@ def run_aisc_appraisal(packet: dict) -> dict[str, Any]:
     missing = sorted(_SHAPE_KEYS - {"Zy", "Sy"} - set(shape_block))
     if missing:
         raise ValueError(f"member.shape is missing required fields {missing}")
-    shape = WShape(**shape_block)
+    shape = WShape(**{
+        key: validate.positive(f"member.shape.{key}", value)
+        for key, value in shape_block.items()
+    })
     method = member.get("method", "LRFD")
-    if method not in METHODS:
+    if not isinstance(method, str) or method not in METHODS:
         raise ValueError(f"member.method must be one of {METHODS}, got {method!r}")
     Fy = _required(member, "Fy", "member")
     E = validate.positive("member.E", member.get("E", 29_000.0))
-    lcz = member.get("Lcz")
+    lcz = _required(member, "Lcz", "member") if "Lcz" in member else None
     Lb = _required(member, "Lb", "member", validate.non_negative)
     Cb = validate.positive("member.Cb", member.get("Cb", 1.0))
     tolerance = validate.positive("tolerance", packet.get("tolerance", 0.01))
@@ -145,7 +152,7 @@ def run_aisc_appraisal(packet: dict) -> dict[str, Any]:
 
     comp = compression_strength(
         shape, Fy, _required(member, "Lcx", "member"), _required(member, "Lcy", "member"),
-        None if lcz is None else validate.positive("member.Lcz", lcz),
+        lcz,
         E=E, method=method,
     )  # fmt: skip
     flex_x = strong_axis_flexure(shape, Fy, Lb, Cb, E=E, method=method)
@@ -160,14 +167,15 @@ def run_aisc_appraisal(packet: dict) -> dict[str, Any]:
                          submitted.get("compression"), tolerance, comp["reference"]))  # fmt: skip
         rows.append(_row(name, "flexure_x", mrx, mcx, mrx / mcx,
                          submitted.get("flexure_x"), tolerance, flex_x["reference"]))  # fmt: skip
-        mcy = None
+        weak_axis = {}
         if mry > 0:
             mcy = flex_y["available"]
+            weak_axis = {"Mry": mry, "Mcy": mcy}
             rows.append(_row(name, "flexure_y", mry, mcy, mry / mcy,
                              submitted.get("flexure_y"), tolerance, flex_y["reference"]))  # fmt: skip
         elif "flexure_y" in submitted:
             raise ValueError(f"{name}.submitted.flexure_y given but Mry is 0")
-        h1 = combined_interaction(pr, pc, mrx, mcx, mry, mcy)
+        h1 = combined_interaction(pr, pc, mrx, mcx, **weak_axis)
         rows.append(_row(name, "combined", None, None, h1["unity_check"],
                          submitted.get("combined"), tolerance,
                          f"{h1['reference']} Eq. {h1['equation']}"))  # fmt: skip
