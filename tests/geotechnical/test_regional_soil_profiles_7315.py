@@ -61,9 +61,8 @@ def test_qualified_and_compound_rows_stay_not_established(catalogue):
 
 def test_regions_without_rows_are_named_gaps(catalogue):
     assert set(catalogue.regions) >= {"gulf_of_mexico", "north_sea", "norwegian_sea", "west_africa"}
-    assert select_profiles(catalogue, region="west_africa") == []
     assert select_profiles(catalogue, region="north_sea") == []
-    assert "no row" in catalogue.regions["west_africa"]["not_established"]
+    assert "no row" in catalogue.regions["north_sea"]["not_established"]
     assert [p.id for p in select_profiles(catalogue, region="gulf_of_mexico", soil_type="clay")] == [
         "gom_generic_nc_clay"]
     sands = select_profiles(catalogue, soil_type="sand")
@@ -75,8 +74,9 @@ def test_regions_without_rows_are_named_gaps(catalogue):
 def test_worked_matrix_case_count_and_bounds(catalogue):
     ids = sorted(catalogue.profiles)
     cases = expand_soil_cases(ids, water_depths_m=[100.0, 500.0, 1500.0], catalogue=catalogue)
-    assert len(cases) == 4 * 2 * 3 == 24
-    assert len({c["case_id"] for c in cases}) == 24
+    # Onsøy, Øysand, generic GoM, Luva and Gulf of Guinea (#7315 West Africa slice).
+    assert len(cases) == 5 * 2 * 3 == 30
+    assert len({c["case_id"] for c in cases}) == 30
     by_id = {c["case_id"]: c for c in cases}
     lower = by_id["ngts_oysand_sandy_silt_unit_ii-lower-wd500"]["soil"]["parameters"]
     upper = by_id["ngts_oysand_sandy_silt_unit_ii-upper-wd500"]["soil"]["parameters"]

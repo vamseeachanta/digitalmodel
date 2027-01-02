@@ -1154,8 +1154,8 @@ def test_regional_soil_profiles_are_registered_with_resolved_parameter_ids(build
     assert len(rows) == 1
     row = rows[0]
     assert (row["category"], row["selector"], row["unit"]) == ("Soil", "profiles", "soil profiles")
-    # Onsøy Unit II, Øysand Unit II, generic GoM clay and Luva clay.
-    assert row["count"] == len(profiles) == 4
+    # Onsøy Unit II, Øysand Unit II, generic GoM clay, Luva clay and Gulf of Guinea clay.
+    assert row["count"] == len(profiles) == 5
     assert row["status"] == "populated"
     assert row["provenance"] == "parameter ids per row resolved to locators in sources.yml"
 

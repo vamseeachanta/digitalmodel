@@ -1,0 +1,79 @@
+# Rows added for the regional soil profiles (#7315), in the format of
+# data/geotechnical/geotech_database.yaml. That file is the pinned
+# transcription of a research note, so rows read later live here. Row ids
+# (RPnn) and source ids (RSnn) must not repeat an id of that file.
+meta:
+  description: Cited rows read after the research note, for the regional soil profiles.
+  source_statement: read for #7315, 2027-01-01
+sources:
+- source_id: RS01
+  citation: Torisu, Pereira, De Gennaro, Delage and Puech, "Strain-rate effects in deep marine clays from the
+    Gulf of Guinea", Geotechnique 62(9), 767-775 (2012), doi 10.1680/geot.12.OG.015; read in the HAL accepted
+    manuscript hal-01157368
+  access: https://enpc.hal.science/hal-01157368v1/file/2012-OG-015_hal.pdf
+  reuse_terms: HAL record licence "Autorisation HAL" (no open licence stated); values cited as fact
+  redistribution: not-stated
+  read_status: read
+parameters:
+- row_id: RP01
+  soil_unit: Gulf of Guinea deepwater clay
+  parameter: Water content
+  value_or_range: typically 150 to 250
+  units_as_printed: '%'
+  test_or_derivation_method: Laboratory tests on piston-core samples (summary; samples of Puech et al. 2005)
+  site_or_region: Gulf of Guinea deepwater clay sites (600 to 1,300 m water depth)
+  depth_range: at seabed
+  source_id: RS01
+  locator: Materials and testing procedures, para 1 (HAL manuscript p. 6)
+  licence: NS
+  confidence_grade: B
+- row_id: RP02
+  soil_unit: Gulf of Guinea deepwater clay
+  parameter: Water content
+  value_or_range: typically 100 to 150
+  units_as_printed: '%'
+  test_or_derivation_method: As RP01
+  site_or_region: Gulf of Guinea deepwater clay sites (600 to 1,300 m water depth)
+  depth_range: 8 m below seabed
+  source_id: RS01
+  locator: Materials and testing procedures, para 1 (HAL manuscript p. 6)
+  licence: NS
+  confidence_grade: B
+- row_id: RP03
+  soil_unit: Gulf of Guinea deepwater clay
+  parameter: Void ratio
+  value_or_range: 3 to 5
+  units_as_printed: '-'
+  test_or_derivation_method: As RP01
+  site_or_region: Gulf of Guinea deepwater clay sites (600 to 1,300 m water depth)
+  depth_range: samples up to 8 m below seabed
+  source_id: RS01
+  locator: Materials and testing procedures, para 1 (HAL manuscript p. 6)
+  licence: NS
+  confidence_grade: B
+- row_id: RP04
+  soil_unit: Gulf of Guinea deepwater clay
+  parameter: Undrained shear strength (test type not stated)
+  value_or_range: 5 to 30
+  units_as_printed: kPa
+  test_or_derivation_method: Not stated in the summary
+  site_or_region: Gulf of Guinea deepwater clay sites (600 to 1,300 m water depth)
+  depth_range: 0-20 m below seabed
+  source_id: RS01
+  locator: Materials and testing procedures, para 1 (HAL manuscript p. 6)
+  licence: NS
+  confidence_grade: B
+- row_id: RP05
+  soil_unit: Gulf of Guinea deepwater clay
+  parameter: Sensitivity
+  value_or_range: 2 to 5
+  units_as_printed: '-'
+  test_or_derivation_method: Not stated in the summary; printed as practically independent of depth
+  site_or_region: Gulf of Guinea deepwater clay sites (600 to 1,300 m water depth)
+  depth_range: not stated
+  source_id: RS01
+  locator: Materials and testing procedures, para 1 (HAL manuscript p. 6)
+  licence: NS
+  confidence_grade: B
+gaps: []
+excluded: []

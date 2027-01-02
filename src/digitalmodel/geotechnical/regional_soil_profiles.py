@@ -7,8 +7,10 @@ geotechnical database (``data/geotechnical/geotech_database.yaml``) by region
 and soil type. Each value is resolved from its row with source, locator,
 depth range and confidence grade. A printed range keeps its minimum and
 maximum; a qualified, compound or formula value is ``not established`` and
-keeps its printed text. A region with no row (North Sea seabed, West Africa)
-is listed with the gap named; no value is filled in.
+keeps its printed text. Rows read after that database's research note live
+in ``data/regional_soil_profiles/rows.yaml`` in the same format (ids RPnn and
+RSnn); an id in both files is refused. A region with no row (North Sea
+seabed) is listed with the gap named; no value is filled in.
 
 :func:`expand_soil_cases` expands profiles, lower and upper estimates and
 water depths into solver-neutral soil cases. The lower estimate takes the
@@ -28,10 +30,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
+from types import MappingProxyType
+
 import yaml
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
 
+from digitalmodel.common.validate import positive
 from digitalmodel.units import ureg
 
 from .database import Database, load_database
@@ -67,6 +72,11 @@ _PARAMETER_NAMES = {
     "plastic_limit_percent": ("Plastic limit",),
     "liquid_limit_percent": ("Liquid limit",),
     "relative_density_percent": ("Relative density",),
+    "water_content_at_seabed_percent": ("Water content",),
+    "water_content_at_8_m_percent": ("Water content",),
+    "void_ratio": ("Void ratio",),
+    "su_range_kpa": ("Undrained shear strength (test type not stated)",),
+    "sensitivity": ("Sensitivity",),
 }
 
 
@@ -173,10 +183,26 @@ def _resolve(db: Database, key: str, row_id: str, sites: Iterable[str]) -> SoilV
                      maximum=convert(q.si.maximum), **common)
 
 
+def _with_added_rows(db: Database, added: Database) -> Database:
+    """``db`` with the rows and sources of ``added``; a repeated id is refused."""
+    for kind, ours, theirs in (("row", db.rows, added.rows), ("source", db.sources, added.sources)):
+        repeated = sorted(set(ours) & set(theirs))
+        if repeated:
+            raise RegionalSoilError(f"rows.yaml repeats {kind} id {repeated[0]} of the database")
+    return Database(
+        MappingProxyType({**db.sources, **added.sources}),
+        MappingProxyType({**db.rows, **added.rows}),
+        db.quantities + added.quantities, db.meta, db.gaps, db.excluded, db.indexes)
+
+
 def load_regional_soil_profiles(
     directory: str | Path = DATA_DIR, database: Database | None = None
 ) -> RegionalSoilCatalogue:
-    """Validate the regional dataset and resolve every value from its row."""
+    """Validate the regional dataset and resolve every value from its row.
+
+    Rows come from ``database`` (the geotechnical database if omitted) and
+    from ``rows.yaml`` in ``directory``.
+    """
     directory = Path(directory)
     try:
         schema = json.loads((directory / "schema.json").read_text(encoding="utf-8"))
@@ -193,7 +219,11 @@ def load_regional_soil_profiles(
         if region["id"] in regions:
             raise RegionalSoilError(f"duplicate region id {region['id']}")
         regions[region["id"]] = dict(region)
-    db = database or load_database()
+    try:
+        added = load_database(directory / "rows.yaml")
+    except (OSError, ValueError, yaml.YAMLError) as exc:
+        raise RegionalSoilError(f"cannot read rows.yaml: {exc}") from None
+    db = _with_added_rows(database or load_database(), added)
     known = (sources or {}).get("sources", {})
     profiles: dict[str, RegionalSoilProfile] = {}
     for entry in data["profiles"]:
@@ -234,17 +264,18 @@ def select_profiles(
 
 
 def _water_depths(values: Any) -> list[float]:
+    if isinstance(values, (str, bytes)):
+        raise RegionalSoilError("water_depths_m must be a list of numbers")
     try:
         depths = list(values)
     except TypeError:
         raise RegionalSoilError("water_depths_m must be a list of numbers") from None
     if not depths:
         raise RegionalSoilError("water_depths_m must not be empty")
-    for depth in depths:
-        if (isinstance(depth, bool) or not isinstance(depth, (int, float))
-                or not math.isfinite(depth) or depth <= 0):
-            raise RegionalSoilError("water_depths_m must be finite positive numbers (m)")
-    return [float(d) for d in depths]
+    try:
+        return [positive("water_depths_m", d) for d in depths]
+    except (TypeError, ValueError):
+        raise RegionalSoilError("water_depths_m must be finite positive numbers (m)") from None
 
 
 def _bounded(value: SoilValue, estimate: str) -> dict[str, Any]:

@@ -1,7 +1,7 @@
 # Sources of the soil rows in data.json. The values themselves live in
 # data/geotechnical/geotech_database.yaml (transcribed 2026-10-12, research
-# note on the geotechnical database issue); each locator below is the row's
-# and is checked against the database on load.
+# note on the geotechnical database issue) or, for RSnn sources, in rows.yaml
+# in this folder; each locator below is the row's and is checked on load.
 schema_version: 1
 sources:
   S01:
@@ -28,3 +28,11 @@ sources:
     locators: {P30: Fig. 3, P31: Fig. 3 and text, P32: Fig. 3, P33: Fig. 3}
     retrieved: "2026-10-12"
     licence: terms not stated (US agency-funded report); cited as fact
+  RS01:
+    publisher: ICE Publishing (Geotechnique); read in the HAL open archive
+    title: 'Torisu, Pereira, De Gennaro, Delage and Puech, "Strain-rate effects in deep marine clays from the Gulf of Guinea", Geotechnique 62(9), 767-775, doi 10.1680/geot.12.OG.015 (HAL accepted manuscript hal-01157368)'
+    edition_or_date: "2012 (HAL deposit 3 May 2019)"
+    url: https://enpc.hal.science/hal-01157368v1/file/2012-OG-015_hal.pdf
+    locators: {RP01: "Materials and testing procedures, para 1 (HAL manuscript p. 6)", RP02: "Materials and testing procedures, para 1 (HAL manuscript p. 6)", RP03: "Materials and testing procedures, para 1 (HAL manuscript p. 6)", RP04: "Materials and testing procedures, para 1 (HAL manuscript p. 6)", RP05: "Materials and testing procedures, para 1 (HAL manuscript p. 6)"}
+    retrieved: "2027-01-01"
+    licence: HAL authorization, no open licence stated; cited as fact
