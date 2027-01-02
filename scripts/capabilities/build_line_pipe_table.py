@@ -297,6 +297,7 @@ def direct(od_mm, grade, pressure_mpa, depth_m, config=None):
 
     Grade must name a profile in the optional builder configuration dictionary
     or the default YAML. Each row identifies whether its check is an API proxy.
+    The basis is the table's: seamless pipe only, no corrosion allowance.
     """
     od_mm = validate.positive("od_mm", od_mm)
     pressure_mpa = validate.positive("pressure_mpa", pressure_mpa)

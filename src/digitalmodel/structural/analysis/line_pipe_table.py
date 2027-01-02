@@ -24,6 +24,12 @@ catalogue size from NPS 2 to 48, every grade and each check:
 No interpolation crosses a formula switch or validity limit (the API RP 1111
 burst branch at D/t = 15 and the DNV propagation range 15 < D/t2 < 45), and no
 interpolated value is given where a neighbouring grid point has no result.
+
+Scope: seamless pipe only (API RP 1111 collapse f_o = 0.70, DNV alpha_fab =
+1.00), no corrosion allowance, and the geometry default fabrication
+tolerance of 0.125 of the wall. Welded pipe (UOE, UO, TRB, DSAW) needs a
+lower f_o or alpha_fab and so a thicker wall; every answer carries this in
+its ``scope`` field.
 """
 
 from __future__ import annotations
@@ -45,8 +51,13 @@ DIRECT = (
     '--od-mm {od_mm} --grade "{grade}" --pressure-mpa {pressure} --depth-m {depth}'
 )
 _OD_TOL_MM = 1e-6
+SCOPE = (
+    "seamless pipe only (API RP 1111 f_o 0.70, DNV alpha_fab 1.00); "
+    "no corrosion allowance; fabrication tolerance 0.125 of the wall. "
+    "Welded pipe needs a thicker wall: run a direct check."
+)
 
-__all__ = ["TABLE_PATH", "load_table", "lookup", "interpolate_load"]
+__all__ = ["SCOPE", "TABLE_PATH", "load_table", "lookup", "interpolate_load"]
 
 
 @lru_cache(maxsize=4)
@@ -137,7 +148,7 @@ def _governing(required, indices, partial=False):
 
 
 def _outside(reason, **context):
-    return {"status": "outside the table", "reason": reason, **context}
+    return {"status": "outside the table", "reason": reason, **context, "scope": SCOPE}
 
 
 def lookup(
@@ -259,6 +270,7 @@ def lookup(
     answer = {
         "status": status,
         **context,
+        "scope": SCOPE,
         "interpolated": sorted(axes),
         "required_mm": required,
         "reasons": reasons,

@@ -2,6 +2,8 @@
 
 Use `lookup` for catalogue sizes and interpolated estimates. Confirm an interpolated result with the supplied direct command. The table covers NPS 2 to 48, pressures from 1 to 50 MPa and depths from 10 to 3000 m.
 
+**Scope: seamless pipe only, with no corrosion allowance.** Every profile uses the seamless route (API RP 1111 collapse f_o = 0.70, DNV alpha_fab = 1.00) and the geometry default fabrication tolerance of 0.125 of the wall. Welded pipe needs a thicker wall. For NPS 36 X65 at 5 MPa and 100 m, the lightest passing wall is 22.225 mm; as UOE pipe (alpha_fab 0.85) its DNV propagation utilisation is 0.947 / 0.85 = 1.114. For NPS 24 X65 at 1500 m, API collapse needs 23.850 mm seamless and 25.594 mm with f_o = 0.60. Every `lookup` answer carries this statement in its `scope` field. The direct command uses the same seamless basis.
+
 ## Build and verify
 
 1. From the repository root in the project environment, set the sizes, grades, load grids and tolerance in `scripts/capabilities/line_pipe_table.yaml`.
@@ -26,7 +28,7 @@ Import `lookup` from `digitalmodel.structural.analysis.line_pipe_table`. Give a 
 python scripts/capabilities/build_line_pipe_table.py --direct --od-mm 300 --grade "X65" --pressure-mpa 15 --depth-m 500
 ```
 
-For both ASME codes, collapse and propagation use API proxies. Each direct row identifies this with `api_proxy`. Lookup retains the comparison indices in `governing_by_code` and lists any governing proxy indices in `governing_api_proxies`. In this example API propagation at 13.463 mm governs both ASME comparisons. The overall `governing` and `governing_supported` results exclude proxies.
+For both ASME codes, collapse and propagation are API RP 1111 proxies, not ASME results. The ASME collapse rows use the API RP 1111 collapse resistance with f_o = 0.70; the repository's own ASME B31.4 strategy uses f_c = 0.80. Each direct row identifies this with `api_proxy`. Lookup retains the comparison indices in `governing_by_code` and lists any governing proxy indices in `governing_api_proxies`. In this example API propagation at 13.463 mm governs both ASME comparisons. The overall `governing` and `governing_supported` results exclude proxies.
 
 See [the sweep basis](line-pipe-sweep-basis.md) and `scripts/capabilities/build_line_pipe_sweep.py` for the calculation.
 

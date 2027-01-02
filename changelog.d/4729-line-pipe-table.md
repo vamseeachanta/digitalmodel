@@ -1,1 +1,0 @@
-- Add a compact line pipe wall table for NPS 2 to 48, every catalogue wall, ten material profiles and fine pressure and depth grids, with a lookup that marks listed, interpolated and outside-the-table answers.

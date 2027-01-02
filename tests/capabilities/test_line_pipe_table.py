@@ -353,3 +353,21 @@ def test_invalid_grade_and_options():
         lpt.lookup("X65", 15, 500, nps=12, table=False)
     with pytest.raises(TypeError, match="config"):
         build.direct(300, "X65", 15, 500, config=False)
+
+
+def test_every_answer_states_the_seamless_scope(table):
+    # The table is built for seamless pipe with no corrosion allowance; a
+    # welded-pipe user must see that in the answer itself.
+    answers = [
+        lpt.lookup("X65", 15, 500, nps=12, table=table),
+        lpt.lookup("X65", 15, 500, od_mm=300, table=table),
+        lpt.lookup("X65", 60, 500, nps=12, table=table),
+    ]
+    assert [a["status"] for a in answers] == ["listed", "interpolated", "outside the table"]
+    for answer in answers:
+        assert "seamless pipe only" in answer["scope"]
+        assert "no corrosion allowance" in answer["scope"]
+    assert table["basis"]["api_collapse_factor"] == 0.70
+    steel = build._steel("X65", table["grades"]["X65"])
+    assert steel.fabrication_type.value == "seamless"
+    assert sweep.PipeGeometry(0.3, 0.01).corrosion_allowance == 0

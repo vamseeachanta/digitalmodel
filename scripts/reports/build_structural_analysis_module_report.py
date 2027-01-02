@@ -36,6 +36,9 @@ CHANGES = [{
 }, {
     "revision": "G", "date": "2026-12-27",
     "change": "#8730: wall_thickness.py now refuses non-real measurements and holds loads as floats, so its bytes differ further from the reviewed revision bedd9be7. Section 10 gives, for each hashed package file that changed since that revision, its SHA-256 there; the manifest records the reviewed package digests and the files changed since review. No reported value changes; the infinite Young's modulus probe message now names the value.",
+}, {
+    "revision": "H", "date": "2027-01-01",
+    "change": "#9696: line_pipe_table.py joins the package inventory in section 10 as an inventoried module; nothing in it is evaluated here. No reported value changes.",
 }]
 # Package digests at REVIEWED_REVISION (#8730 review). The hashes under SOURCES
 # identify the current calculation source; files that differ from these are

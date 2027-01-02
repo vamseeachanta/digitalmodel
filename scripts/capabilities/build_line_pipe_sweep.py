@@ -127,7 +127,7 @@ def evaluate(pipe, steel, check, load):
         else:
             loads = DesignLoads(external_pressure=api_water_pressure(load) * 1e6)
         geometry = PipeGeometry(pipe["od_mm"] / 1000, mm / 1000)
-        # DNV-OS-F101 (October 2013), assumed Sec. 5 D401/D501 and Eq. 5.4.
+        # DNV-OS-F101 (October 2013), Sec. 5 D401/D501 and Eq. 5.4.
         # The strategy applies t1 and alpha_U once.
         result = WallThicknessAnalyzer(geometry, steel, loads, DesignFactors(), code)
         analysis = result.perform_analysis()
