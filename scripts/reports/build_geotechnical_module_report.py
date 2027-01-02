@@ -399,6 +399,17 @@ CHANGES = [{
         "6.7 % below the printed range of 108.9 to 113.9 MN; the cause is not "
         "established (F54, open). No computed value changes."
     ),
+}, {
+    "revision": "AJ", "date": "2027-01-02",
+    "change": (
+        "Adds the spudcan layered envelope (LayeredProfile, penetration_curve) worked "
+        "by hand on a synthetic stiff clay crust (su 60 kPa, 0-3 m) over soft clay "
+        "(su 20 kPa, 3-20 m) under a 10 m flat spudcan. Weak-layer Eq. 6 punching gives "
+        "180.8 - 10 z kPa in the crust and 150.8 + 7 (z - 3) kPa below; the peak is "
+        "14 200.0 kN at the mudline, the loss 2 356.2 kN (16.6 %) and the recovery "
+        "depth 3 + 30/7 = 7.286 m. A 15 000 kN preload is flagged and rests at 8.741 m. "
+        "No computed value changes."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/__init__.py", f"{PACKAGE}/pile_capacity.py", f"{PACKAGE}/piles.py",
     f"{PACKAGE}/pile_resistance.py", f"{PACKAGE}/gef_cpt.py", f"{PACKAGE}/ags4_cpt.py", f"{PACKAGE}/cpt.py",
@@ -654,6 +665,18 @@ INPUTS = {
         "relative_densities": [0.35, 0.5, 0.65],
         "preload_kn": 112200.0,
     },
+    # Revision AJ: synthetic stiff clay crust over soft clay; not a site or a published case.
+    "spudcan_layered": {
+        "layers": [
+            {"kind": "clay", "top_m": 0.0, "bottom_m": 3.0, "submerged_weight_kn_m3": 8.0,
+             "su_kpa": 60.0},
+            {"kind": "clay", "top_m": 3.0, "bottom_m": 20.0, "submerged_weight_kn_m3": 7.0,
+             "su_kpa": 20.0},
+        ],
+        "diameter_m": 10.0, "tip_to_bearing_m": 0.0,
+        "depths_m": [0.0, 1.0, 2.0, 3.0, 5.0, 10.0],
+        "preloads_kn": [12000.0, 15000.0],
+    },
     # Revision AC: synthetic mudmat inputs; not a site, a structure or a published case.
     "mudmat": {
         "undrained": {"width_b_m": 4.0, "length_l_m": 6.0, "embedment_depth_m": 0.0,
@@ -896,6 +919,31 @@ def spudcan_hu_case(i):
     }
 
 
+def spudcan_layered_case(i):
+    """Revision AJ: layered envelope, stiff clay over soft clay, by hand."""
+    from dataclasses import asdict
+
+    from digitalmodel.geotechnical import spudcan as sc
+
+    h = i["spudcan_layered"]
+    profile = sc.LayeredProfile(tuple(sc.SoilLayer(**layer) for layer in h["layers"]))
+    spudcan = sc.Spudcan(h["diameter_m"], h["tip_to_bearing_m"])
+    curve = sc.penetration_curve(profile, spudcan, list(h["depths_m"]))
+    preloads = {}
+    for load in h["preloads_kn"]:
+        loaded = sc.penetration_curve(profile, spudcan, list(h["depths_m"]), preload_kn=load)
+        preloads[f"{load:.0f}"] = {
+            "punch_through_flag": loaded.punch_through_flag,
+            "preload_support_depth_m": loaded.preload_support_depth_m,
+        }
+    return {
+        "inputs": h,
+        "points": [asdict(p) for p in curve.points],
+        "events": [asdict(e) for e in curve.events],
+        "preloads": preloads,
+    }
+
+
 def mudmat_case(i):
     """Revision AC: mudmat bearing (undrained and drained) and the sizing grid by hand."""
     from dataclasses import asdict
@@ -1075,6 +1123,7 @@ def calculate():
         "mudmat": mudmat_case(i),
         "gravity_base": gravity_base_case(i),
         "spudcan_hu": spudcan_hu_case(i),
+        "spudcan_layered": spudcan_layered_case(i),
         "pile_resistance": resistance,
         "piles": {
             "mixed": vars(mixed), "mixed_closed": vars(mixed_closed), "per_layer": mixed_layers,
@@ -2190,6 +2239,13 @@ def render(data):
         f"<td>{r['vertical_capacity_kn']:.3f}</td><td>{r['allowable_vertical_kn']:.3f}</td>"
         f"<td>{r['allowable_sliding_kn']:.3f}</td><td>{'pass' if r['bearing_pass'] else 'fail'}</td>"
         f"<td>{'pass' if r['sliding_pass'] else 'fail'}</td></tr>" for r in mmd["sizing"]["evaluations"])
+    lyd = data["spudcan_layered"]
+    ly_event = lyd["events"][0]
+    ly_heavy = lyd["preloads"]["15000"]
+    ly_rows = "".join(
+        f"<tr><td>{p['depth_m']:.3f}</td><td>{p['pressure_kpa']:.3f}</td>"
+        f"<td>{p['load_kn']:.1f}</td><td><code>{p['branch']}</code></td></tr>"
+        for p in lyd["points"])
     hud = data["spudcan_hu"]
     hu_mid, hu_dense = hud["cases"][1], hud["cases"][2]
     hu_rows = "".join(
@@ -2586,6 +2642,10 @@ nav a {{ margin-right: 1em; }}
 <p><code>spudcan.hu_peak_resistance_kpa</code> solves Hu et al. (2015) Eqs. 4 to 12 for q<sub>peak</sub> by bisection inside 0 &lt; I<sub>R</sub> &lt; 4, with the surcharge q<sub>0</sub> of Eq. 4 taken as 0 (the peak is at 0.12 H<sub>s</sub> below the sand surface). <code>hu_clay_resistance_kpa</code> is Eqs. 13 and 14, and <code>punch_through_screen</code> compares both with a preload [S]. The equations were read from the paper (P. Hu, M.J. Cassidy, D. Wang and S.A. Stanier, Jack-up Conference 2015, PDF pp. 4 and 5, Eqs. 4 to 14); each term of the engine matches its printed form, with the conical-base DF of Eq. 7 [S]. The worked inputs are the paper's Case history 1: D 18 m (Figure 2(a)), H<sub>s</sub> 4 m and H<sub>s</sub>/D 0.22, s<sub>u</sub> = 30 + 1 (d &minus; H<sub>s</sub>) kPa, &gamma;'<sub>s</sub> 8.5 and &gamma;'<sub>c</sub> 7.1 kN/m<sup>3</sup> (Table 1, strata 2 and 3), &phi;<sub>cv</sub> 31&deg; and I<sub>D</sub> 0.35, 0.50 and 0.65 (text, PDF p. 5). The paper does not print Q, the bearing area or the cone angle, so the engine defaults Q = 10 and 13&deg; and the area &pi; D<sup>2</sup> / 4 = 254.469 m<sup>2</sup> are assumed. At I<sub>D</sub> 0.50 the engine returns q<sub>peak</sub> = {hu_mid['peak_kpa']:.3f} kPa. By hand at that pressure, I<sub>R</sub> = 0.5 (10 &minus; ln 407.504) &minus; 1 = 0.994974, &phi;' = 33.637&deg;, &psi; = 3.296&deg;, tan &phi;* = 0.571199 (Eq. 9), DF = 0.642 &times; 0.2222<sup>&minus;0.576</sup> = 1.526812, E* = 29.234911 (Eq. 6), N<sub>c0</sub> = 6.683568 (Eq. 5) and (1 + 1.76 (H<sub>s</sub>/D) tan &psi;)<sup>E*</sup> = 1.917745. Eq. 4 then returns the same pressure, so it is the fixed point, and the residual changes sign 0.1 % either side of it [H, T]. The clay branch at the interface is N<sub>c</sub> = 11 &times; 4/18 + 10.5 = 12.944444 and q<sub>clay</sub> = 12.944444 &times; 30 + 0.9 &times; 4 &times; 7.1 = 413.893 kPa (API {hu_mid['interface_kpa']:.3f} kPa), or 105.323 MN [H, T]. At I<sub>D</sub> 0.65 the peak, {hu_dense['peak_kpa']:.3f} kPa, exceeds it, so the screen reports a capacity drop and recovery at 4 + (417.390 &minus; 413.893) / 12.944444 = 4.270 m (API {hu_dense['screen']['peak_recovery_depth_m']:.3f} m). The field preload of 112.2 MN (440.918 kPa) exceeds every peak and comes to rest at 4 + (440.918 &minus; 413.893) / 12.944444 = 6.088 m on the clay branch (API {hu_dense['screen']['preload_equilibrium_depth_m']:.3f} m) [H, T]. The paper reports peaks of 108.9 to 113.9 MN over the same density range, and a punch-through distance of 6.55 m at I<sub>D</sub> 0.50 (text, PDF p. 6). The engine peaks are 7.0 % and 6.7 % lower, and at I<sub>D</sub> 0.50 the engine finds no drop at all (F54). The comparison is with published method results, not with a field measurement or an independent solver.</p>
 <table><thead><tr><th>I<sub>D</sub> [-]</th><th>q<sub>peak</sub> [kPa]</th><th>Q<sub>peak</sub> [MN]</th><th>q<sub>clay</sub>(H<sub>s</sub>) [kPa]</th><th>Q<sub>clay</sub>(H<sub>s</sub>) [MN]</th><th>Capacity drop</th><th>Peak recovery depth [m]</th><th>Preload rest depth [m]</th></tr></thead><tbody>{hu_rows}</tbody></table>
 <p class="caption">Table 4bc. Hu et al. (2015) peak, interface clay resistance and punch-through screen on the Case history 1 inputs; preload 112.2 MN. The published peak range is 108.9 to 113.9 MN.</p>
+<h3>Spudcan layered envelope (revision AJ)</h3>
+<p><code>spudcan.penetration_curve(LayeredProfile, Spudcan, depths)</code> builds the bottom-up envelope of the layered method note: the deepest clay carries general shear q<sub>net</sub> = 6.34 s<sub>u</sub>, and a stronger clay above it punches through with q<sub>net</sub> = min(6.34 s<sub>u</sub>, q<sub>L</sub> + 3 s<sub>u</sub> h / D), the weak-layer paper's Eq. 6 with 4&alpha; = 3 [S]. The synthetic case is a 3 m crust of s<sub>u</sub> 60 kPa (&gamma;' 8 kN/m<sup>3</sup>) over s<sub>u</sub> 20 kPa clay (&gamma;' 7 kN/m<sup>3</sup>) under a 10 m flat spudcan. By hand, q<sub>L</sub> = 6.34 &times; 20 = 126.8 kPa, below the crust's 380.4 kPa, so the crust punches. The gross pressure is 126.8 + 18 (3 &minus; z) + 8 z = 180.8 &minus; 10 z kPa in the crust and 150.8 + 7 (z &minus; 3) kPa below it. The peak, {ly_event['peak']['load_kn']:.1f} kN, is at the mudline. The capacity falls by {ly_event['drop_kn']:.1f} kN ({ly_event['drop_percent']:.1f} %) to the interface and recovers at 3 + 30/7 = {ly_event['recovery_depth_m']:.3f} m. A 15 000 kN preload exceeds the peak and is flagged; it rests at {ly_heavy['preload_support_depth_m']:.3f} m. A 12 000 kN preload is carried at the mudline [S, H].</p>
+<table><thead><tr><th>Tip depth [m]</th><th>Gross pressure [kPa]</th><th>Leg reaction [kN]</th><th>Branch</th></tr></thead><tbody>{ly_rows}</tbody></table>
+<p class="caption">Table 4bd. Layered envelope of a synthetic 60 kPa clay crust (0 to 3 m) over 20 kPa clay under a 10 m flat spudcan; the grid adds the mechanism transitions the engine finds.</p>
 <h2 id="s6">6. Checks</h2>
 <p><code>tests/geotechnical/test_pile_capacity_inputs_7103.py</code> asserts the single-layer capacity by hand, the equality of the one-layer multilayer call and the F1 and F2 refusals; the existing <code>tests/geotechnical/test_pile_capacity_composite.py</code> covers the API further. <code>tests/geotechnical/test_piles_inputs_7103.py</code> asserts the mixed-profile capacity by hand and the F7 refusals. <code>tests/geotechnical/test_pile_resistance_7103.py</code> asserts the revision C hand values and the F11 to F13 refusals; the existing <code>tests/geotechnical/test_pile_resistance_components.py</code> covers the recurrences, legacy fields and input checks further. <code>tests/geotechnical/test_cpt_readers_7103.py</code> asserts the revision D unit conversions by hand and the F16 to F18 refusals; the existing <code>tests/geotechnical/test_gef_cpt.py</code> and <code>tests/geotechnical/test_ags4_cpt.py</code> cover voids, units, test selection and the area-ratio rules further. <code>tests/geotechnical/test_cpt_correct_7103.py</code> asserts the revision E corrections by hand, the missing-u<sub>2</sub> row and the F20 message. <code>tests/geotechnical/test_cpt_normalise_7103.py</code> asserts the revision F normalisation by hand for both methods, the 2009 exponent against an independent bisection, and the unavailable row and iteration budget. <code>tests/reporting/test_geotechnical_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a> and on a fresh API call, rebuilds the report byte for byte and checks the manifest digests [T]. Revision G: <code>tests/geotechnical/test_sand_state_ic_7103.py</code> asserts the clean-sand point by hand, the I<sub>c</sub> = 1.6 bound and the F22 refusal; it failed on the unfixed code (3 failed, 3 passed). The report test repeats S<sub>u</sub>, D<sub>r</sub> and &phi;' from the equations. Revision H: the report test repeats V and the regime of each drainage case from the bands, the row count of the export, q<sub>t</sub> and S<sub>u</sub> at 5 m, and checks the round trip; written before the builder change, it failed on the revision G builder (6 failed, 14 passed). Revision I: <code>tests/geotechnical/test_pile_drivability_inputs_7103.py</code> holds the F23 and F24 tests; they failed on the unfixed code (18 failed, 1 passed). The report test repeats the masses, stiffnesses, bounds, the free-rod translation and the impact momentum from the closed forms; written before the builder change, it failed on the revision H builder (6 failed, 18 passed). The existing <code>tests/geotechnical/test_pile_drivability.py</code> holds the module's own verification cases [T]. Revision J: the report test repeats the published example, current alone, waves alone and the four branch-edge factors from an independent transcription of equations 4 and 13 to 16, and checks the printed F, S<sub>e</sub>/D and S<sub>e</sub>; written before the builder change, it failed on the revision I builder (6 failed, 22 passed). The existing <code>tests/geotechnical/test_pipeline_scour.py</code> holds the module's own cases [T]. Revision K: <code>tests/geotechnical/test_monopile_scour_lateral_inputs_7103.py</code> holds the F26 tests and the &phi;' 30&deg; hand coefficients; they failed on the unfixed code (5 failed, 1 passed). The report test repeats the coefficients, the equivalent depths and the far-field limit; written before the builder change, it failed on the revision J builder (6 failed, 22 passed). The existing <code>tests/geotechnical/test_monopile_scour_lateral.py</code> holds the comparison with Shen et al. [T]. Revision L: <code>tests/geotechnical/test_scour_inputs_7103.py</code> holds the F27 tests and the hand values; they failed on the unfixed code (31 failed, 3 passed). The report test repeats &tau;<sub>cr</sub>, u<sub>*cr</sub>, U<sub>crit</sub>, KC and the current ratio from the equations; written before the builder change, it failed on the revision K builder (6 failed, 30 passed). The existing <code>tests/geotechnical/test_sediment_motion.py</code> holds the module's own cases [T]. Revision M: <code>tests/geotechnical/test_scour_hec18_inputs_7103.py</code> holds the F28 tests and the two hand piers; they failed on the unfixed code (10 failed, 2 passed). The report test repeats Fr<sub>1</sub>, the uncapped and capped ratios and the depths from Eqs. 7.2 and 7.3; written before the builder change, it failed on the revision L builder (6 failed, 34 passed). The existing <code>tests/geotechnical/test_scour_hec18.py</code> holds HEC-18 Example 1 and the Eq. 7.2 transition [T]. Revision N: <code>tests/geotechnical/test_scour_legacy_inputs_7103.py</code> holds the F29 test and the hand values of both legacy screens; it failed on the unfixed code (1 failed, 8 passed). The report test repeats U<sub>crit</sub>, N<sub>s</sub>, the thickness and the statuses from the equations; written before the builder change, it failed on the revision M builder (6 failed, 38 passed) [T]. Revision O: <code>tests/geotechnical/test_py_curves_inputs_7103.py</code> holds the F30 tests and the soft-clay hand values; it failed on the unfixed code (4 failed, 3 passed). The report test repeats p<sub>u</sub>, y<sub>50</sub>, z<sub>r</sub>, both curves and the degraded values from the equations; written before the builder change, it failed on the revision N builder (6 failed, 42 passed) [T]. Revision P: <code>tests/geotechnical/test_py_curves_axial_inputs_7103.py</code> holds the F31 to F33 tests and the axial hand values; it failed on the unfixed code (25 failed, 4 passed). The report test repeats every point of the three curves and the degraded t-z curve from the equations; written before the builder change, it failed on the revision O builder (6 failed, 46 passed) [T]. Revision Q: <code>tests/geotechnical/test_py_family_inputs_7103.py</code> holds the F34 tests and the two-layer hand values; it failed on the unfixed code (9 failed, 2 passed). The report test repeats &sigma;'<sub>v</sub>, p<sub>u</sub>, y<sub>50</sub> and every point of the family from the equations; written before the builder change, it failed on the revision P builder (6 failed, 50 passed) [T]. Revision R: <code>tests/geotechnical/test_liquefaction_inputs_7103.py</code> holds the F35 tests and the three-layer hand values; it failed on the unfixed code (32 failed, 3 passed). The report test repeats r<sub>d</sub>, CSR, CRR<sub>7.5</sub>, MSF and FS of every layer from the equations; it failed on the committed revision Q outputs (4 failed, 56 passed) [T]. Revision S: <code>tests/geotechnical/test_gravity_anchor_sliding_inputs_7103.py</code> holds the F37 tests and the anchor hand values; it failed on the unfixed code (46 failed, 3 passed). The existing <code>tests/geotechnical/test_gravity_anchor_sliding.py</code> now expects a NumPy bool to be refused. The report test repeats every term and both ratios from the equations; it failed on the revision R builder (6 failed, 58 passed) [T]. Revision T: <code>tests/geotechnical/test_anchors_inputs_7103.py</code> holds the F38 tests and the anchor hand values; it failed on the unfixed code (27 failed, 11 passed). The report test repeats the drag capacities, both caisson mechanisms and the ratio from the equations; it failed on the revision S builder (6 failed, 62 passed) [T]. Revision U: <code>tests/geotechnical/test_tabulated_py_inputs_7103.py</code> holds the F39 and F40 tests and the hand values; it failed on the unfixed code (11 failed, 1 passed). The report test repeats every knot and every evaluation from the equations; it failed on the revision T builder (6 failed, 66 passed). The existing <code>tests/geotechnical/test_tabulated_py.py</code> holds the module's own cases [T]. Revision V: <code>tests/geotechnical/test_tabulated_py_curves_inputs_7103.py</code> holds the F41 and F42 tests and the hand values; it failed on the unfixed code (25 failed, 4 passed). The report test repeats every force, the conversions, the depth interpolation and every spring point from the equations; it failed on the revision U builder (6 failed, 70 passed). The existing <code>tests/geotechnical/tabulated_py_curves/</code> holds the module's own exact-arithmetic and validation cases [T]. Revision W: <code>tests/geotechnical/test_lateral_soil_springs_inputs_7103.py</code> holds the F43 to F45 tests and the hand values; it failed on the unfixed code (24 failed, 5 passed). The report test repeats p<sub>u</sub>, X<sub>R</sub>, every knot of the three curves and the tails from the equations; it failed on the revision V builder (6 failed, 74 passed). The existing <code>tests/geotechnical/test_lateral_soil_springs.py</code> holds the module's own cases [T]. Revision X: <code>tests/geotechnical/test_lateral_soil_response_inputs_7103.py</code> holds the F46 to F48 tests and the hand values; it failed on the unfixed code (11 failed, 31 passed). The report test repeats every coefficient, every layer value and the chain to p<sub>u</sub> from the equations; it failed on the revision W builder (6 failed, 78 passed). The existing <code>tests/geotechnical/test_lateral_soil_response.py</code> holds the module's own cases [T]. Revision AC: the report test repeats the undrained and drained mudmat terms and every row of the sizing grid from the equations; written before the builder change, it failed on the revision AB builder (3 failed, 140 deselected). The existing <code>tests/geotechnical/test_mudmat_*.py</code> and <code>test_mudmat_sizing.py</code> hold the modules' own cases [T]. Revisions Z and AG: <code>tests/geotechnical/test_pile_layer_errors_7103.py</code> holds the F3 and F8 tests; the revision AG cases failed on the revision AA code (140 failed, 10 passed) [T]. Revision AH: <code>tests/geotechnical/test_liquefaction_msf_9689.py</code> holds the F36 tests (MSF 1.192749, 0.999639 and 0.966312 at M<sub>w</sub> 7.0, 7.5 and 7.6, and the out-of-range refusals); it failed on the unfixed code (10 failed, 13 passed) [T]. Revision AI: the report test transcribes Hu et al. (2015) Eqs. 4 to 14 independently of the engine and checks the fixed point, the sign change, the clay branch, the screen and the published-range gap; written before the builder change, it failed on the revision AH builder (4 failed, 151 deselected) [T]. The comparator class is hand arithmetic on synthetic inputs, and in revision AI on published inputs; no load test, site data or second implementation is compared.</p>
 <h2 id="s7">7. Results</h2>
@@ -2738,7 +2798,10 @@ capacities are unchanged. Revision AH fixes F36: the MSF uses 10^2.24 from
 Youd et al. (2001) Eq. 24 in place of 174 (#9689). Revision AI works the `spudcan`
 Hu et al. (2015) peak, clay branch and punch-through screen by hand on the
 paper's Case history 1 inputs and records F54 as open: the engine peaks are
-about 7 % below the printed range. The other geotechnical modules are not worked yet.
+about 7 % below the printed range. Revision AJ works the `spudcan` layered
+envelope by hand on a synthetic stiff clay crust over soft clay: the peak is
+at the mudline and the capacity recovers at 7.286 m. The other geotechnical
+modules are not worked yet.
 
 Rebuild from the repository root:
 

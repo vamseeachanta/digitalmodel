@@ -1,0 +1,1 @@
+- Geotechnical module report revision AJ works the `spudcan` layered envelope (`LayeredProfile`, `penetration_curve`) by hand on a synthetic 60 kPa clay crust over 20 kPa clay under a 10 m spudcan: peak 14 200.0 kN at the mudline, loss 2 356.2 kN (16.6 %), recovery at 7.286 m; no computed value changes (#7103).
