@@ -7,6 +7,8 @@ Both --scratch (outside the checkout) and --output-dir must be explicit.
 Only public package functions run; no licensed solver is used.
 """
 from pathlib import Path
+import dataclasses
+import hashlib
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -17,6 +19,12 @@ SCREEN = "mooring_analysis/spread_mooring_screen"
 CATENARY = "src/digitalmodel/marine_ops/marine_analysis/catenary/multi_segment.py"
 CALM = "calm_buoy_fatigue"
 CURVES = "src/digitalmodel/mooring_fatigue/curves.py"
+# Revision L changes these sources after the reviewed main commit (K, fcba79c8).
+# Pin their exact bytes here, so no branch commit that a squash merge drops is named.
+REVISION_L_SOURCES = {
+    CATENARY: "0e525cd5bdbb174c6b7deb0df7b8211e0f4f370bd9510c155520c935a3bfadd3",
+    f"{PACKAGE}/{SCREEN}.py": "14d89186b5735c9a3b6f9bf35967d3ca7fcdcb24ea18255efee2c6f2b1c4e933",
+}
 SPEC = kit.ReportSpec(
     slug="marine_engineering",
     title="Marine engineering module analysis",
@@ -26,8 +34,8 @@ SPEC = kit.ReportSpec(
     reviewed_revision="fcba79c8563fac883084e2cec94f98845159c08c",
     builder="scripts/reports/build_marine_engineering_module_report.py",
     report_test="tests/reporting/test_marine_engineering_module_report.py",
-    sources=[f"{PACKAGE}/__init__.py", f"{PACKAGE}/mooring_analysis/__init__.py", f"{PACKAGE}/{SCREEN}.py",
-             CATENARY, "src/digitalmodel/common/validate.py",
+    sources=[f"{PACKAGE}/__init__.py", f"{PACKAGE}/mooring_analysis/__init__.py",
+             "src/digitalmodel/common/validate.py",
              "tests/marine_ops/marine_engineering/test_spread_mooring_screen.py",
              "tests/marine_ops/marine_engineering/test_spread_independent.py",
              "tests/marine_ops/marine_engineering/test_spread_pattern_check_7849.py",
@@ -83,7 +91,9 @@ SPEC = kit.ReportSpec(
               "solver results, so a rebuild is byte-identical across platforms."},
              {"revision": "L", "date": "2027-01-01", "change":
               "Clarify the suspended-line source. Retain a converged Newton solution if refinement "
-              "leaves the line domain. The transverse offset still rounds to zero."}],
+              "leaves the line domain. The transverse offset still rounds to zero. The reviewed revision "
+              "stays main commit fcba79c8 for the unchanged sources. The manifest pins the changed screen "
+              "and catenary by digest until the merge is rebound on main."}],
     readme_intro=("inventories the spread-mooring screen of\n"
                   "`src/digitalmodel/marine_ops/marine_engineering` (quasi-static offset and line\n"
                   "tensions, intact and one line lost), works a synthetic four-line chain spread\n"
@@ -415,8 +425,12 @@ def stored(data):
 
 def build(scratch, output_dir):
     """Write to a directory path using a scratch directory outside the checkout."""
+    for path, digest in REVISION_L_SOURCES.items():
+        if hashlib.sha256((kit.ROOT / path).read_bytes()).hexdigest() != digest:
+            raise ValueError(f"{path} differs from revision L. Review and update REVISION_L_SOURCES.")
     data = calculate(scratch)
-    kit.build(SPEC, stored(data), sections(data), output_dir)
+    build_spec = dataclasses.replace(SPEC, sources=[*SPEC.sources, *REVISION_L_SOURCES])
+    kit.build(build_spec, stored(data), sections(data), output_dir)
 
 
 if __name__ == "__main__":

@@ -83,3 +83,20 @@ def test_reviewed_revision_is_in_this_branch_and_binds_every_source_and_the_buil
     for key, path in (("generator_sha256", manifest["generator"]), ("kit_sha256", manifest["kit"])):
         digest = hashlib.sha256((ROOT / path).read_bytes()).hexdigest()
         assert digest == manifest[key], f"{path} has SHA-256 {digest[:12]}, manifest binds {manifest[key][:12]}"
+
+
+def test_sources_changed_after_the_reviewed_revision_are_pinned_by_digest():
+    """Revision L keeps the main pin and pins only the changed sources (#8833).
+
+    Every manifest source is either held by the reviewed revision (SPEC.sources),
+    the report test and style files, or pinned in REVISION_L_SOURCES with the
+    digest the manifest binds.
+    """
+    module = builder()
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    pinned = module.REVISION_L_SOURCES
+    assert not set(pinned) & set(module.SPEC.sources)
+    assert set(manifest["sources"]) == set(module.kit.all_sources(module.SPEC)) | set(pinned)
+    for path, digest in pinned.items():
+        assert manifest["sources"][path] == digest, f"{path}: manifest and REVISION_L_SOURCES differ"
+        assert hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == digest, f"{path} changed"
