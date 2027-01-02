@@ -10,6 +10,10 @@ Accepted input domain: every numeric input is a real number (Python or NumPy
 int or float) that is finite. Sizes, energies, areas and distances must be
 zero or more; a flash point may be any finite temperature in degC. Booleans,
 None, strings, NaN and infinity raise TypeError or ValueError.
+
+Limits are judged with ``digitalmodel.common.limits``: a value within 1e-9
+relative of a limit counts as on it, so "above 10 kVA" is ``strictly_below``
+and "at most 20 m" is ``within_limit``.
 """
 
 from __future__ import annotations
@@ -18,6 +22,8 @@ import math
 import numbers
 
 import numpy as np
+
+from digitalmodel.common.limits import strictly_below, within_limit
 
 OIL_TRANSFORMER_KVA_LIMIT = 10.0  # 1/6.1 vi, category A above this
 COOLANT_FLASH_POINT_C_LIMIT = 135.0  # 1/6.1 vii, category A below this
@@ -60,11 +66,11 @@ def server_space_category(
     20 kWh; else ``"server_space"``. ``None`` means the item is absent.
     """
     if oil_transformer_kva is not None:
-        if _real("oil_transformer_kva", oil_transformer_kva) > OIL_TRANSFORMER_KVA_LIMIT:
+        if strictly_below(OIL_TRANSFORMER_KVA_LIMIT, _real("oil_transformer_kva", oil_transformer_kva)):
             return "category_a"
     if coolant_flash_point_c is not None:
         flash = _real("coolant_flash_point_c", coolant_flash_point_c, non_negative=False)
-        if flash < COOLANT_FLASH_POINT_C_LIMIT:
+        if strictly_below(flash, COOLANT_FLASH_POINT_C_LIMIT):
             return "category_a"
     if li_ion_battery_kwh is not None and battery_requirements_apply(li_ion_battery_kwh):
         return "other_machinery"
@@ -104,7 +110,7 @@ def battery_requirements_apply(
     if unit_type == "barge_near_shore":
         return True
     limit = LI_ION_CONTROL_STATION_KWH_LIMIT if in_control_station else LI_ION_KWH_LIMIT
-    return energy > limit
+    return strictly_below(limit, energy)
 
 
 def portable_extinguisher_count(floor_area_m2: float) -> int:
@@ -116,18 +122,18 @@ def portable_extinguisher_count(floor_area_m2: float) -> int:
     """
     area = _real("floor_area_m2", floor_area_m2)
     for threshold, count in _EXTINGUISHER_STEPS:
-        if area > threshold:
+        if strictly_below(threshold, area):
             return count
-    return 2 if area == 250.0 else 1
+    return 2 if within_limit(250.0, area) else 1
 
 
 def manual_call_point_ok(max_distance_m: float) -> bool:
     """True when no point is more than 20 m from a manual call point (1/6.4)."""
-    return _real("max_distance_m", max_distance_m) <= CALL_POINT_MAX_DISTANCE_M
+    return within_limit(_real("max_distance_m", max_distance_m), CALL_POINT_MAX_DISTANCE_M)
 
 
 def escape_route_ok(width_m: float, dead_end_m: float) -> bool:
     """True when the route is at least 0.71 m wide and no dead end exceeds 7 m (2/11)."""
     width = _real("width_m", width_m)
     dead_end = _real("dead_end_m", dead_end_m)
-    return width >= ESCAPE_MIN_WIDTH_M and dead_end <= DEAD_END_MAX_LENGTH_M
+    return within_limit(ESCAPE_MIN_WIDTH_M, width) and within_limit(dead_end, DEAD_END_MAX_LENGTH_M)
