@@ -1,0 +1,1 @@
+- The jacket topside report test now checks the damaged member screen against both the build manifest and the reviewed revision (#9709).
