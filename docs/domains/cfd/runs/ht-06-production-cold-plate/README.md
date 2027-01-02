@@ -10,7 +10,20 @@
 
 Table 1. Fine grids, whole plate at 1000 W. Resistance is the mean heater temperature minus the inlet temperature, per watt. Details in [results.md](results.md).
 
-This is a comparison of two models of one design, not a validation. The resolved reference is itself not yet validated: the programme runs HT-06 after HT-03 and HT-05 pass, and neither has passed yet. No measured curve for this design was available for the comparison.
+This comparison of two models leaves the resolved reference unverified. The programme requires both HT-03 and HT-05 to pass. HT-03 misses its measurement limits. HT-05 meets its numerical limits, but matching operating conditions and settling remain unverified. No measured curve for this design was available for the comparison.
+
+**What the resolved reference is worth (31 Dec 2026, after the HT-05 and HT-03 work).**
+
+| Quantity | Worth | Evidence |
+|---|---|---|
+| Resistance, resolved | Grid change at most 0.07 % (Section 2). Accuracy against hardware remains unestablished. | HT-05 met its 2 % limit with 0.50 % uncertainty on the three finest grids. Convection dominates the refinement change, but copper contributes 0.0002101 of 0.0006054 K/W (34.7 %) from medium to fine and 36.0 % from fine to extra fine. Copper uncertainty was 3.30 % by the spread rule on the coarser three grids and 0.73 % by GCI on the finer three ([HT-05, Tables 3–4](../ht-05-gpu-cold-plate/README.md)). |
+| Resistance, porous against resolved | Holds: within 0.72 % | A model-to-model comparison, unaffected by the points above |
+| Pressure drop, resolved fin block | The fine-grid stencil underpredicts fully developed channel friction by 4.4 %. Applying this deficit to the whole fin block is an estimate. | For the 0.300 × 3.000 mm channel, `ht05_closed_form.fv_ratio` gives developed friction errors of −13.7 %, −7.2 % and −4.4 % on 4 × 10, 6 × 15 and 8 × 20 cells. It excludes developing flow and entry and exit losses. On HT-05’s fine grid the developed friction error was −2.95 % and the total pressure-drop error was −4.24 %. |
+| Pressure drop, against hardware | Not established | HT-03 reads 23 to 29 % above measurement. One change at a time, only a channel width some 5 % above the drawing, with a sharp-edged inlet loss, brings it within 10 %; that is not documented in the source |
+
+Table 1a. The resolved reference, quantity by quantity.
+
+The pressure-drop criterion stays **not established**. The resolved values should be repeated on grids with about 8, 12 and 16 cells across a channel before the porous model is judged on pressure drop. That is the first condition of the [lookup-table proposal](../../cold-plate-lookup-proposal.md).
 
 ## 1. Case
 
@@ -50,9 +63,9 @@ All coefficients come from duct theory; none is fitted to the resolved runs.
 - **Pressure drop.** Not grid-converged in the resolved model. The value rises by 3 to 7 % per refinement, with observed orders 0.7 to 1.2. GCI on the fine grid: 8.6, 15.5 and 18.0 % at 1.0, 1.5 and 2.0 L/min. The cause is not established; the developing flow at the channel entries and the manifold jets are the candidates. A fourth grid (about 5 million cells) is the next step.
 - **Settling.** Over the last 200 iterations the resistance moved by 0.09 % or less. The resolved fine-grid pressure drop moved by 0.3 to 1.6 %. The cause is **not established** without the transient fields.
 - **Heat balance.** In the resolved runs the water takes 500.0 W of the 500 W (half plate) through the wetted walls. The porous outlet carries the power within +0.6 %. The resolved fine-grid outlet temperature is biased (+0.6 to +4.2 %) by water flowing back in through part of the outlet port. It is not used.
-- **Theory.** The resolved fin-block pressure drop on the fine grid is -0.4, +1.4 and +3.3 % from Shah and London with K(∞) for the channels alone.
+- **Theory.** The resolved fin-block pressure drop on the fine grid is -0.4, +1.4 and +3.3 % from the combined channel reference (friction plus entrance loss).
 
-**Independent check.** Recomputing the 24 three-grid studies from the 18 run summaries gives maximum |difference| + GCI of 0.7154 % (rounded up) for resistance, leaving 4.28 percentage points against 5 %. The pressure intervals all cross 5 %. The unequal-ratio order and GCI equations agree with [pyGCS 1.1.1](https://pypi.org/project/pyGCS/1.1.1/). The rectangular-duct series solution gives fRe = 21.169, within 0.04 % of the fit. The Darcy and inertial terms agree with [OpenFOAM Foundation 12](https://github.com/OpenFOAM/OpenFOAM-12/tree/master/src/finiteVolume/cfdTools/general/porosityModel/DarcyForchheimer). Direct checks of references 1–3 and the v2606 implementation are **not established**. The K(∞) and Stephan coefficients remain assumptions.
+**Independent check.** Recomputing the 24 three-grid studies from the 18 run summaries gives maximum |difference| + GCI of 0.7154 % (rounded up) for resistance, leaving 4.28 percentage points against 5 %. The pressure intervals all cross 5 %. The unequal-ratio order and GCI equations agree with [pyGCS 1.1.1](https://pypi.org/project/pyGCS/1.1.1/). The rectangular-duct series solution gives fRe = 21.169, within 0.04 % of the fit. The Darcy and inertial terms agree with [OpenFOAM Foundation 12](https://github.com/OpenFOAM/OpenFOAM-12/tree/master/src/finiteVolume/cfdTools/general/porosityModel/DarcyForchheimer). The K(∞) coefficients match the published fit in reference 4. Applying that asymptote to this finite channel and using the Stephan coefficients remain assumptions. The v2606 implementation was not checked directly.
 
 ## 3. Lessons
 
@@ -84,6 +97,12 @@ py reduce.py --rejudge   # recompute the verdict of the committed results.json; 
 
 ## References
 
-1. Shah, R. K. and London, A. L. (1978). Laminar Flow Forced Convection in Ducts. Academic Press. Rectangular-duct fRe and K(∞) fits, as used in HT-05.
+1. Shah, R. K. and London, A. L. (1978). Laminar Flow Forced Convection in Ducts. Academic Press. [Rectangular-duct friction polynomial, Eq. 341](https://www.sciencedirect.com/topics/engineering/fully-developed-flow).
 2. Stephan, K. (1959). Wärmeübergang und Druckabfall bei nicht ausgebildeter Laminarströmung in Rohren und in ebenen Spalten. Chemie Ingenieur Technik 31(12):773-778. Mean Nusselt number between parallel plates, simultaneously developing flow.
 3. Celik, I. B. et al. (2008). Procedure for estimation and reporting of uncertainty due to discretization in CFD applications. J. Fluids Eng. 130(7):078001.
+4. [Entrance-loss fit, Eq. 3.18](https://www.sciencedirect.com/topics/engineering/fully-developed-region), credited to Steinke and Kandlikar (2005).
+
+## Continual improvement
+
+- Judge porous pressure drop only against resolved grids whose developed friction deficit is below 2 % by the stencil closed form (2.12 % at 12 × 30 and 1.24 % at 16 × 40).
+- Seek a published flow-resistance curve for a skived cold plate; until then, every HT-06 number is model against model.

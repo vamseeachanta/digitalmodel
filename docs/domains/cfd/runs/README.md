@@ -10,6 +10,8 @@ One folder per case of the [December 2026 programme](../cfd-programme-2026-12.md
 
 For a quantity run on four or more grids, and for a validation statement, use the method in [numerical and validation uncertainty](../numerical-uncertainty.md).
 
+Before a laminar channel or cold-plate run, run the stencil closed form (`scripts/cfd/heat_transfer/ht05_closed_form.py`, used by HT-05). It gives the friction and Nusselt-number error that a grid with a given number of cells across the channel produces in developed flow. With 4 cells across, the friction is 13 % low and the Nusselt number 6.5 % high, which was most of HT-05's coarse-grid pressure gap.
+
 ## Benchmark registry
 
 [`../benchmark-registry.yaml`](../benchmark-registry.yaml) lists one known-answer case for each case class, with its status: passed, failed or not run. A case is "passed" only when a record in this folder (or another committed record) proves it, and the registry's evidence checks read that record again. Before a report says "validated", run `python -m digitalmodel.solvers.openfoam.benchmark_registry check-report REPORT.md`: the check refuses the word when the case class has no passed entry. Add `--openfoam-version v2606` to require a pass on that version. `python -m digitalmodel.solvers.openfoam.benchmark_fetch zenodo-7635861 --dest DIR` downloads an open data set to a directory outside the repository and checks every file against its checksum.

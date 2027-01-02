@@ -1,0 +1,1 @@
+- Limit the historical HT-05 result to its numerical checks. Require matching HT-05 operating conditions, grid counts and complete, settled monitors including wall heat flows and pressure drop. Correct the cold-plate pressure and entrance references, verify HT-03 sensitivity settings and protect existing cases and reports from invalid input.

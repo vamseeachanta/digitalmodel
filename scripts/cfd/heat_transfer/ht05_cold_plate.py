@@ -1,12 +1,17 @@
-"""HT-05: conjugate heat transfer in a 700 W GPU cold plate, three grids.
+"""HT-05: conjugate heat transfer in a 700 W GPU cold plate, grid study.
 
 Builds the case from ``docs/domains/cfd/runs/ht-05-gpu-cold-plate/case.yaml``,
-runs it with OpenFOAM v2606 and compares the pressure drop with Shah and
-London and the junction-to-inlet resistance with a hand-calculated network.
+runs it with OpenFOAM v2606 and compares the pressure drop with duct friction plus
+entrance loss and the junction-to-inlet resistance with a hand-calculated network.
 The model is half the plate; heat flows and forces below are for the half.
 
-usage: ht05_cold_plate.py run [--grid coarse ...] [--root DIR]
-       ht05_cold_plate.py reduce [--root DIR]
+Only medium, fine and extra_fine decide the verdict. Other triples are diagnostic.
+
+Both run and mesh rebuild the selected cases from scratch. Use a new root to keep prior runs.
+
+usage: ht05_cold_plate.py run [--grid coarse ...] [--root DIR]       (mesh, then solve)
+       ht05_cold_plate.py mesh --grid extra_fine [--root DIR]          (build, mesh, checkMesh, decompose)
+       ht05_cold_plate.py reduce [--root DIR] [--out DIR]              (default out: the results note)
 """
 
 from __future__ import annotations
@@ -14,14 +19,24 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import operator
 from pathlib import Path
 
 import htlib as ht
 import yaml
+from digitalmodel.common.validate import finite, finite_values, non_negative, non_negative_values, positive
 
 DOC = ht.RUNS_DOC / "ht-05-gpu-cold-plate"
 SOLIDS = ("die", "tim", "copper")
 REGIONS = ("water", *SOLIDS)
+HEAT_PATCHES = {
+    "water": ("water_to_copper",),
+    "die": ("bottom", "die_to_tim"),
+    "tim": ("tim_to_die", "tim_to_copper"),
+    "copper": ("copper_to_tim", "copper_to_water"),
+}
+DECIDING_GRIDS = ("medium", "fine", "extra_fine")
+MONITOR_INTERVAL = 10
 MM = 1e-3
 
 
@@ -30,17 +45,26 @@ def load() -> dict:
 
 
 def friction(cfg: dict) -> dict:
-    """Channel pressure drop: Shah and London f Re and K(inf) for a rectangular duct."""
+    """Shah and London f Re (Eq. 341) plus Steinke and Kandlikar K(inf).
+
+    Require positive finite dimensions, flow, density and viscosity and a positive
+    integer channel count. The short side defines the aspect ratio.
+    """
     g, w = cfg["geometry_mm"], cfg["water"]
-    a = g["channel_width"] / g["fin_height"]
-    area = g["channel_width"] * g["fin_height"] * MM**2
-    dh = 2 * area / ((g["channel_width"] + g["fin_height"]) * MM)
-    v = cfg["flow_l_min"] / 60000 / (g["channels"] * area)
-    re = w["rho"] * v * dh / w["mu"]
+    width, height = positive("channel_width", g["channel_width"]), positive("fin_height", g["fin_height"])
+    length = positive("length", g["length"])
+    positive("channels", g["channels"])
+    channels = operator.index(g["channels"])
+    rho, mu = positive("rho", w["rho"]), positive("mu", w["mu"])
+    a = min(width, height) / max(width, height)
+    area = width * height * MM**2
+    dh = 2 * area / ((width + height) * MM)
+    v = positive("flow_l_min", cfg["flow_l_min"]) / 60000 / (channels * area)
+    re = rho * v * dh / mu
     f_re = 24 * (1 - 1.3553 * a + 1.9467 * a**2 - 1.7012 * a**3 + 0.9564 * a**4 - 0.2537 * a**5)
     k_inf = 0.6796 + 1.2197 * a + 3.3089 * a**2 - 9.5921 * a**3 + 8.9089 * a**4 - 2.9959 * a**5
-    head = 0.5 * w["rho"] * v**2
-    developed = 4 * f_re / re * g["length"] * MM / dh * head
+    head = 0.5 * rho * v**2
+    developed = 4 * f_re / re * length * MM / dh * head
     return {"velocity_m_s": v, "reynolds": re, "dh_m": dh, "f_re": f_re, "k_inf": k_inf,
             "dp_developed_pa": developed, "dp_with_entrance_pa": developed + k_inf * head}
 
@@ -57,6 +81,29 @@ def strips(cfg: dict, n: dict) -> list[tuple[float, float, str, int]]:
         last = i == count - 1
         out.append((y0, y1, "channel", n["channel"]))
         out.append((y1, y1 + (half if last else 2 * half), "fin", n["half_fin"] if last else n["fin"]))
+    return split_at(out, g["die"][1] / 2)
+
+
+def split_at(parts: list[tuple[float, float, str, int]], edge: float) -> list[tuple[float, float, str, int]]:
+    """Put a grid line on ``edge``: the strip it cuts becomes two, each rounded up to whole cells.
+
+    The edge and increasing strip endpoints must be finite, with a positive integer cell count.
+    Where the edge already lies on a grid line (coarse and medium) the mesh is unchanged; on the fine
+    grid the die edge cut a channel of 9 cells in the middle of a cell, which made the die 0.2 % too wide.
+    """
+    edge = finite("edge", edge)
+    out = []
+    for y0, y1, kind, cells in parts:
+        y0, y1 = finite("y0", y0), finite("y1", y1)
+        if y1 <= y0:
+            raise ValueError("strip endpoints must increase")
+        positive("cells", cells)
+        cells = operator.index(cells)
+        if y0 + 1e-9 < edge < y1 - 1e-9:
+            share = (edge - y0) / (y1 - y0) * cells
+            out += [(y0, edge, kind, max(1, math.ceil(share - 1e-6))), (edge, y1, kind, max(1, math.ceil(cells - share - 1e-6)))]
+        else:
+            out.append((y0, y1, kind, cells))
     return out
 
 
@@ -112,7 +159,9 @@ def write_mesh(case: Path, cfg: dict, n: dict) -> None:
 
 
 def functions(cfg: dict) -> dict:
-    every = {"executeControl": "timeStep", "executeInterval": 10, "writeControl": "timeStep", "writeInterval": 10}
+    """Monitor settings for the HT-05 case, sampled every MONITOR_INTERVAL steps."""
+    every = {"executeControl": "timeStep", "executeInterval": MONITOR_INTERVAL,
+             "writeControl": "timeStep", "writeInterval": MONITOR_INTERVAL}
 
     def patch(region: str, name: str, operation: str, fields: str, **extra) -> dict:
         return {"type": "surfaceFieldValue", "libs": "(fieldFunctionObjects)", "region": region, "regionType": "patch",
@@ -140,7 +189,7 @@ def write_numerics(case: Path, cfg: dict) -> None:
     end = cfg["iterations"]
     ht.write_dict(sysd / "controlDict", {
         "application": cfg["solver"], "startFrom": "latestTime", "startTime": 0, "stopAt": "endTime", "endTime": end,
-        "deltaT": 1, "writeControl": "timeStep", "writeInterval": end, "purgeWrite": 1, "writeFormat": "ascii",
+        "deltaT": 1, "writeControl": "timeStep", "writeInterval": cfg.get("write_interval", end), "purgeWrite": 1, "writeFormat": "ascii",
         "writePrecision": 8, "timePrecision": 8, "runTimeModifiable": False, "functions": functions(cfg)})
     ht.write_dict(sysd / "fvSchemes", {
         "ddtSchemes": {"default": "steadyState"}, "gradSchemes": {"default": "Gauss linear"},
@@ -232,12 +281,15 @@ def build(case: Path, cfg: dict, grid: str) -> None:
     (case / "case_setup.json").write_text(json.dumps({"grid": grid, "config": cfg}, indent=1) + "\n")
 
 
-def run(root: Path, grid: str) -> None:
-    cfg, env = load(), ht.foam_env()
+def mesh(root: Path, grid: str) -> Path:
+    """Mesh an exact configured grid name under a run directory. Require every region to pass."""
+    cfg = load()
+    if not isinstance(grid, str) or grid not in cfg["grids"]:
+        raise ValueError(f"unknown HT-05 grid: {grid!r}")
     case = root / "ht-05" / grid
+    env = ht.foam_env()
     ht.fresh(case)
     build(case, cfg, grid)
-    split = cfg["decomposition"]
     ht.sh(case, env, "blockMesh", ["blockMesh"])
     ht.sh(case, env, "topoSet.void", ["topoSet", "-dict", "system/topoSetDict.void"])
     ht.sh(case, env, "subsetMesh", ["subsetMesh", "keep", "-patch", "adiabatic", "-overwrite"])
@@ -247,7 +299,19 @@ def run(root: Path, grid: str) -> None:
     ht.sh(case, env, "fields", ["cp", "-rT", "0.ready", "0"])
     for region in REGIONS:
         ht.sh(case, env, f"checkMesh.{region}", ["checkMesh", "-region", region])
+        if not ht.mesh_quality(case / f"log.checkMesh.{region}")["mesh_ok"]:
+            raise RuntimeError(f"checkMesh failed on {region} of {grid}")
     ht.sh(case, env, "decomposePar", ["decomposePar", "-allRegions", "-force"])
+    return case
+
+
+def run(root: Path, grid: str) -> None:
+    """Build and solve a fresh case for an exact configured grid name under a directory Path."""
+    if not isinstance(root, Path):
+        raise TypeError("root must be a directory Path")
+    case = mesh(root, grid)
+    cfg, env = load(), ht.foam_env()
+    split = cfg["decomposition"]
     seconds = ht.solve(case, env, cfg["solver"], math.prod(split))
     cells = sum(ht.mesh_cells(case / f"log.checkMesh.{r}") for r in REGIONS)
     rec = ht.manifest(case, env, cfg["solver"], math.prod(split), split, seconds, cfg["iterations"], cells)
@@ -255,36 +319,116 @@ def run(root: Path, grid: str) -> None:
 
 
 def monitor(case: Path, region: str, name: str, window: int, pattern: str = "*.dat") -> dict:
-    files = sorted((case / "postProcessing" / region / name).glob(f"*/{pattern}"))
-    if not files:
-        raise FileNotFoundError(f"{case.name}: no output of {name}")
-    return ht.settled([(r[0], r[1]) for r in ht.read_table(files[-1])], window)
+    """Read a named scalar, force or heat patch from a case region over two positive integer windows.
 
-
-def heat(case: Path, region: str, window: int) -> dict[str, dict]:
-    """Settled heat flow in W through each wall of a region (positive into the region)."""
-    out: dict[str, list] = {}
-    path = sorted((case / "postProcessing" / region / f"heat_{region}").glob("*/wallHeatFlux.dat"))[-1]
-    for line in path.read_text().splitlines():
-        if line.strip() and not line.startswith("#"):
-            t, patch, _, _, total = line.split()[:5]
-            out.setdefault(patch, []).append((float(t), float(total)))
-    return {p: ht.settled(h, window) for p, h in out.items() if abs(h[-1][1]) > 1e-9}
+    Require finite time and scalar, first force vector or wall min, max and integral.
+    Heat flow is signed in W, positive into the region.
+    """
+    positive("window", window)
+    window = operator.index(window)
+    if not isinstance(case, Path) or not isinstance(region, str) or region not in REGIONS:
+        raise ValueError("expected an HT-05 case path and region")
+    if not isinstance(name, str) or not name.isidentifier():
+        raise ValueError("expected a monitor name")
+    if not isinstance(pattern, str) or pattern not in ("*.dat", "force.dat", "wallHeatFlux.dat"):
+        raise ValueError("unsupported monitor file pattern")
+    wall = pattern == "wallHeatFlux.dat"
+    if wall and name not in HEAT_PATCHES[region]:
+        raise ValueError(f"unknown heat patch {region}/{name}")
+    function = f"heat_{region}" if wall else name
+    path = ht.latest(case, f"{region}/{function}", pattern)
+    history = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if wall:
+            fields = line.split()
+            if len(fields) != 5:
+                raise ValueError(f"{path}: expected time, patch, min, max and integral")
+            if fields.pop(1) != name:
+                continue
+        else:
+            # The generic table reader drops text fields, which can shift a force component.
+            fields = line.split(")", 1)[0].replace("(", " ").split()
+            if len(fields) != (4 if pattern == "force.dat" else 2):
+                raise ValueError(f"{path}: incomplete or malformed monitor row")
+        try:
+            sample = finite_values(name, [float(field) for field in fields])
+        except ValueError as exc:
+            raise ValueError(f"{path}: invalid numeric sample for {name}") from exc
+        history.append((float(sample[0]), float(sample[-1 if wall else 1])))
+    if not history:
+        raise ValueError(f"{path}: empty monitor {name}")
+    end = history[-1][0]
+    times = [t for t, _ in history if t > end - 2 * window]
+    if times != [end - step for step in reversed(range(0, 2 * window, MONITOR_INTERVAL))]:
+        raise ValueError(f"{path}: incomplete monitor windows for {name}")
+    previous = [v for t, v in history if end - 2 * window < t <= end - window]
+    return ht.settled(history, window) | {"previous_mean": sum(previous) / len(previous), "last_iteration": end}
 
 
 def reduce_case(case: Path, cfg: dict) -> dict:
-    win, half = cfg["monitor_window"], cfg["power_w"] / 2
+    """Reduce a configured HT-05 case directory with matching recorded physics and grid.
+
+    Require positive dimensions, material properties, power, flow and reference resistance,
+    finite inlet temperature, positive integer counts, iterations and window, finite
+    monitor samples and nonnegative drift. Only this grid's counts affect its identity.
+    """
+    if not isinstance(case, Path) or not isinstance(cfg, dict) or case.name not in cfg["grids"]:
+        raise ValueError("expected a configured HT-05 case directory")
+    setup = json.loads((case / "case_setup.json").read_text(encoding="utf-8"))
+    recorded = setup.get("config") if isinstance(setup, dict) else None
+    if not isinstance(recorded, dict) or setup.get("grid") != case.name:
+        raise ValueError(f"{case}: case_setup.json must record grid {case.name!r}")
+    # A previous run need not know about grids added later or changes to reporting.
+    physics = ("solver", "power_w", "flow_l_min", "inlet_c", "geometry_mm", "water", "solids")
+    for key in physics:
+        if recorded.get(key) != cfg[key]:
+            raise ValueError(f"{case}: case_setup.json disagrees with configured {key}")
+    counts = cfg["grids"][case.name]
+    if not isinstance(recorded.get("grids"), dict) or recorded["grids"].get(case.name) != counts:
+        raise ValueError(f"{case}: case_setup.json disagrees with configured grid counts")
+    positive("recorded power_w", recorded["power_w"])
+    positive("recorded flow_l_min", recorded["flow_l_min"])
+    finite("recorded inlet_c", recorded["inlet_c"])
+    for config in (cfg, recorded):
+        for key, count in config["grids"][case.name].items():
+            positive(key, count)
+            operator.index(count)
+        geometry = config["geometry_mm"]
+        for key, dimension in geometry.items():
+            if key != "die":
+                positive(key, dimension)
+        operator.index(geometry["channels"])
+        for key, prop in config["water"].items():
+            positive(key, prop)
+        for key, values in (("die dimensions", geometry["die"]), *config["solids"].items()):
+            vector = finite_values(key, values)
+            if vector.shape != (3,) or (vector <= 0).any():
+                raise ValueError(f"{key} requires three positive values")
+    win = cfg["monitor_window"]
+    positive("iterations", cfg["iterations"])
+    iterations = operator.index(cfg["iterations"])
+    power = positive("power_w", cfg["power_w"])
+    half = power / 2
     theory, g = friction(cfg), cfg["geometry_mm"]
     m = {n: monitor(case, r, n, win) for r, n in (
         ("water", "pIn"), ("water", "pOut"), ("water", "tOut"), ("water", "massOut"), ("die", "dieBottom"),
         ("die", "dieTop"), ("die", "dieMax"), ("copper", "timTop"), ("copper", "wetted"))}
-    drag = {w: monitor(case, "water", f"drag_{w}", win, "force.dat") for w in ("water_to_copper", "lid")}
-    flows = {r: heat(case, r, win) for r in REGIONS}
-    value = {k: v["mean"] for k, v in m.items()}
-    tin = cfg["inlet_c"] + 273.15
-    power = cfg["power_w"]
+    drag = {n: monitor(case, "water", n, win, "force.dat") for n in ("drag_water_to_copper", "drag_lid")}
+    heat = {patch: monitor(case, region, patch, win, "wallHeatFlux.dat")
+            for region, patches in HEAT_PATCHES.items() for patch in patches}
+    signals = {**m, **drag, **heat}
+    # The pass decision rests on the pressure difference, so settle that, not only each absolute pressure.
+    dp_last, dp_prev = m["pIn"]["mean"] - m["pOut"]["mean"], m["pIn"]["previous_mean"] - m["pOut"]["previous_mean"]
+    dp_drift = 100 * abs(dp_last - dp_prev) / abs(dp_last) if dp_last else math.nan
+    drift = non_negative_values("drift_pct", [v["drift_pct"] for v in signals.values()] + [dp_drift])
+    incomplete = {k: v["last_iteration"] for k, v in signals.items() if v["last_iteration"] != iterations}
+    value = {k: finite(k, v["mean"]) for k, v in signals.items()}
+    tin = finite("inlet_c", cfg["inlet_c"]) + 273.15
     dp = value["pIn"] - value["pOut"]
-    carried = value["massOut"] * cfg["water"]["cp"] * (value["tOut"] - tin)
+    carried = value["massOut"] * positive("cp", cfg["water"]["cp"]) * (value["tOut"] - tin)
+    reference = positive("r_junction_to_inlet_k_w", cfg["reference"]["r_junction_to_inlet_k_w"])
     area = g["channels"] / 2 * g["channel_width"] * g["fin_height"] * MM**2
     parts = {"die": (value["dieBottom"] - value["dieTop"]) / power, "interface_layer": (value["dieTop"] - value["timTop"]) / power,
              "copper_base_and_fins": (value["timTop"] - value["wetted"]) / power, "wetted_wall_to_inlet": (value["wetted"] - tin) / power}
@@ -292,84 +436,177 @@ def reduce_case(case: Path, cfg: dict) -> dict:
     return {"manifest": json.loads((case / "manifest.json").read_text()),
             "mesh": {r: ht.mesh_quality(case / f"log.checkMesh.{r}") for r in REGIONS},
             "pressure_drop_pa": dp, "pressure_drop_error_pct": 100 * (dp / theory["dp_with_entrance_pa"] - 1),
-            "wall_friction_pa": sum(d["mean"] for d in drag.values()) / area,
+            "wall_friction_pa": sum(value[w] for w in drag) / area,
             "junction_mean_c": value["dieBottom"] - 273.15, "junction_max_c": value["dieMax"] - 273.15,
             "case_mean_c": value["dieTop"] - 273.15, "water_out_c": value["tOut"] - 273.15,
             "r_junction_to_inlet_k_w": total, "r_junction_max_to_inlet_k_w": (value["dieMax"] - tin) / power,
-            "r_error_against_network_pct": 100 * (total / cfg["reference"]["r_junction_to_inlet_k_w"] - 1),
+            "r_error_against_network_pct": 100 * (total / reference - 1),
             "resistance_parts_k_w": parts, "heat_carried_by_water_w_half": carried,
             "heat_balance_pct": 100 * abs(carried - half) / half,
-            "heat_flow_w_half": {r: {p: v["mean"] for p, v in f.items()} for r, f in flows.items()},
-            "largest_drift_pct": max(v["drift_pct"] for v in [*m.values(), *drag.values()])}
+            "heat_flow_w_half": {r: {p: value[p] for p in patches} for r, patches in HEAT_PATCHES.items()},
+            "largest_drift_pct": float(max(drift)),
+            **({"incomplete_monitors": incomplete} if incomplete else {})}
 
 
-def reduce(root: Path) -> None:
+def expected_cells(cfg: dict, grid: str) -> int:
+    """Cells of all four regions of a configured grid, counted from the geometry as the builder cuts it.
+
+    Require an exact configured grid name, positive integer cell counts and a positive length.
+
+    Fluid and copper fill every column over the base and fins; die and interface layer only the cells
+    whose centres lie inside the die footprint (the builder opens its boxes by 1e-4 mm).
+    """
+    if not isinstance(grid, str) or grid not in cfg["grids"]:
+        raise ValueError(f"unknown HT-05 grid: {grid!r}")
+    n, g = dict(cfg["grids"][grid]), cfg["geometry_mm"]
+    for key, count in n.items():
+        positive(key, count)
+        n[key] = operator.index(count)
+    positive("length", g["length"])
+    parts, stack = strips(cfg, n), layers(cfg, n)
+    full = n["x"] * sum(s[3] for s in parts) * (n["base"] + n["height"])
+    dx = g["length"] / n["x"]
+    x0, x1 = (g["length"] - g["die"][0]) / 2, (g["length"] + g["die"][0]) / 2
+    along = sum(x0 < (i + 0.5) * dx < x1 for i in range(n["x"]))
+    across = sum(y0 + (j + 0.5) * (y1 - y0) / c < g["die"][1] / 2 + 1e-4 for y0, y1, _, c in parts for j in range(c))
+    return full + along * across * (stack[0][2] + stack[1][2])
+
+
+def study_grids(runs: dict) -> list[str]:
+    """Select up to three finest grids by positive integer cell count, coarsest first."""
+    counts = {}
+    for name, run in runs.items():
+        cells = run["manifest"]["cells"]
+        positive("cells", cells)
+        counts[name] = operator.index(cells)
+    return sorted(runs, key=counts.__getitem__)[-3:]
+
+
+def reduce(root: Path, dest: Path = DOC) -> None:
+    """Report one or more HT-05 cases from a run directory to a results directory.
+
+    Require positive integer counts, nonnegative times, drift, heat imbalance
+    and resistance components, positive study values and finite signed errors.
+    Each manifest's cell count must equal the configured grid's count.
+    Only the declared, completed and settled triplet can pass.
+    """
     cfg = load()
     runs = {g: reduce_case(root / "ht-05" / g, cfg) for g in cfg["grids"] if (root / "ht-05" / g / "manifest.json").is_file()}
-    out = {"case": cfg["id"], "theory": friction(cfg), "grids": runs}
-    if len(runs) == 3:
-        cells = [r["manifest"]["cells"] for r in runs.values()]
+    if not runs:
+        raise ValueError(f"no HT-05 manifests in {root}")
+    names = study_grids(runs)
+    lim = {name: positive(name, threshold) for name, threshold in cfg["pass"].items()}
+    positive("iterations", cfg["iterations"])
+    iterations = operator.index(cfg["iterations"])
+    settled = {}
+    rows = []
+    for grid, run in runs.items():
+        manifest = run["manifest"]
+        positive("iterations", manifest["iterations"])
+        manifest["iterations"] = operator.index(manifest["iterations"])
+        manifest["cells"] = operator.index(manifest["cells"])
+        if manifest["cells"] != expected_cells(cfg, grid):
+            raise ValueError(f"{grid}: manifest records {manifest['cells']} cells, the configured grid has "
+                             f"{expected_cells(cfg, grid)}")
+        drift = non_negative("largest_drift_pct", run["largest_drift_pct"])
+        settled[grid] = (
+            manifest["iterations"] == iterations
+            and not run.get("incomplete_monitors")
+            and drift < lim["drift_below_pct"]
+            and all(run["mesh"][r]["mesh_ok"] is True for r in REGIONS)
+        )
+        rows.append([grid, manifest["cells"], non_negative("solver_wall_s", manifest["solver_wall_s"]),
+                     positive("pressure_drop_pa", run["pressure_drop_pa"]),
+                     finite("pressure_drop_error_pct", run["pressure_drop_error_pct"]),
+                     positive("r_junction_to_inlet_k_w", run["r_junction_to_inlet_k_w"]),
+                     finite("junction_max_c", run["junction_max_c"]),
+                     non_negative("heat_balance_pct", run["heat_balance_pct"])])
+    status = "diagnostic"
+    if tuple(names) == DECIDING_GRIDS:
+        status = "valid" if all(settled[g] for g in names) else "not settled"
+    out = {"case": cfg["id"], "theory": friction(cfg), "grids": runs, "study_status": status}
+    if len(names) == 3:
+        cells = [runs[g]["manifest"]["cells"] for g in names]
         picks = {"r_junction_to_inlet": lambda r: r["r_junction_to_inlet_k_w"], "pressure_drop": lambda r: r["pressure_drop_pa"],
                  "junction_max_rise": lambda r: r["r_junction_max_to_inlet_k_w"],
                  "r_wetted_wall_to_inlet": lambda r: r["resistance_parts_k_w"]["wetted_wall_to_inlet"],
                  "r_copper": lambda r: r["resistance_parts_k_w"]["copper_base_and_fins"]}
-        study = {n: ht.gci(cells, [f(r) for r in runs.values()]) for n, f in picks.items()}
-        fine, lim = runs["fine"], cfg["pass"]
+        study = {n: ht.gci(cells, [positive(n, f(runs[g])) for g in names]) for n, f in picks.items()}
+        # "fine" in the key names the finest grid of the study
+        fine = runs[names[-1]]
+        valid = status == "valid"
         unc = study["r_junction_to_inlet"]["uncertainty_pct"]
-        out |= {"grid_study": study, "checks_on_fine_grid": {
-            "grid_uncertainty_resistance": unc is not None and unc <= lim["grid_uncertainty_resistance_pct"],
-            "pressure_drop": abs(fine["pressure_drop_error_pct"]) <= lim["pressure_drop_pct"],
-            "heat_balance": fine["heat_balance_pct"] <= lim["heat_balance_pct"]}}
-    ht.write_json(DOC / "results.json", out)
-    ht.write_csv(DOC / "summary.csv", ["grid", "cells", "wall_s", "dp_pa", "dp_error_pct", "r_ja_k_w", "junction_max_c", "heat_balance_pct"],
-                 [[g, r["manifest"]["cells"], r["manifest"]["solver_wall_s"], r["pressure_drop_pa"], r["pressure_drop_error_pct"],
-                   r["r_junction_to_inlet_k_w"], r["junction_max_c"], r["heat_balance_pct"]] for g, r in runs.items()])
-    plot(cfg, out)
-    print(json.dumps(out, indent=1))
+        out |= {"study_grids": names, "grid_study": study, "checks_on_fine_grid": {
+            "grid_uncertainty_resistance": valid and unc is not None and unc <= lim["grid_uncertainty_resistance_pct"],
+            "pressure_drop": valid and abs(fine["pressure_drop_error_pct"]) <= lim["pressure_drop_pct"],
+            "heat_balance": valid and fine["heat_balance_pct"] <= lim["heat_balance_pct"]}}
+    # Check serialisation and render the complete figure before replacing either data report.
+    report = json.dumps(out, indent=1, allow_nan=False)
+    dest.mkdir(parents=True, exist_ok=True)
+    plot(cfg, out, dest)
+    ht.write_json(dest / "results.json", out)
+    ht.write_csv(dest / "summary.csv", ["grid", "cells", "wall_s", "dp_pa", "dp_error_pct", "r_ja_k_w",
+                                        "junction_max_c", "heat_balance_pct"], rows)
+    print(report)
 
 
-def plot(cfg: dict, out: dict) -> None:
+def plot(cfg: dict, out: dict, dest: Path = DOC) -> None:
+    """Plot a nonempty set of grids with positive counts and references and finite nonnegative results."""
+    runs = out["grids"]
+    if not runs:
+        raise ValueError("no HT-05 grids to plot")
+    names, spots = list(runs), range(len(runs))
+    study_grids(runs)  # validate cell counts for all tick labels
+    theory = positive("dp_with_entrance_pa", out["theory"]["dp_with_entrance_pa"])
+    network = positive("r_junction_to_inlet_k_w", cfg["reference"]["r_junction_to_inlet_k_w"])
+    pressures = non_negative_values("pressure_drop_pa", [r["pressure_drop_pa"] for r in runs.values()])
+    labels = {"die": "Die", "interface_layer": "Interface layer", "copper_base_and_fins": "Copper base and fins",
+              "wetted_wall_to_inlet": "Wetted wall to inlet water"}
+    parts = {key: non_negative_values(key, [r["resistance_parts_k_w"][key] for r in runs.values()])
+             for key in labels}
+
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    runs = out["grids"]
-    names, spots = list(runs), range(len(runs))
     fig, (left, right) = plt.subplots(1, 2, figsize=(11, 4.4), constrained_layout=True)
-    left.plot(spots, [r["pressure_drop_pa"] for r in runs.values()], "o-", color=ht.SERIES[0], label="CFD")
-    left.axhline(out["theory"]["dp_with_entrance_pa"], color=ht.TEXT, ls="--", lw=1.2, label="Shah and London")
+    left.plot(spots, pressures, "o-", color=ht.SERIES[0], label="CFD")
+    left.axhline(theory, color=ht.TEXT, ls="--", lw=1.2, label="Duct friction + entrance loss")
     left.set_ylabel("Channel pressure drop (Pa)")
     left.set_ylim(0, None)
     left.legend(frameon=False, loc="lower right")
-    labels = {"die": "Die", "interface_layer": "Interface layer", "copper_base_and_fins": "Copper base and fins",
-              "wetted_wall_to_inlet": "Wetted wall to inlet water"}
     floor = [0.0] * len(names)
     for color, (key, label) in zip(ht.SERIES, labels.items()):
-        part = [r["resistance_parts_k_w"][key] for r in runs.values()]
+        part = parts[key]
         right.bar(spots, part, 0.55, floor, color=color, label=label, edgecolor="white")
         floor = [a + b for a, b in zip(floor, part)]
-    right.axhline(cfg["reference"]["r_junction_to_inlet_k_w"], color=ht.TEXT, ls="--", lw=1.2, label="Hand network, total")
+    right.axhline(network, color=ht.TEXT, ls="--", lw=1.2, label="Hand network, total")
     right.set_ylabel("Resistance, junction to inlet (K/W)")
     right.set_ylim(0, 0.12)
     right.legend(frameon=False, fontsize=8, loc="upper left", ncols=2)
     for ax in (left, right):
         ax.set_xticks(spots, [f"{n}\n{runs[n]['manifest']['cells'] / 1e6:.2f} M cells" for n in names])
         ax.grid(axis="y", alpha=0.25)
-    fig.savefig(DOC / "grid_study.png", dpi=110)
+    fig.savefig(dest / "grid_study.png", dpi=110)
     plt.close(fig)
 
 
 def main() -> None:
+    """Accept run, mesh or reduce with directory paths and exact configured grid names."""
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("action", choices=("run", "reduce"))
-    ap.add_argument("--grid", nargs="+", default=None)
+    ap.add_argument("action", choices=("run", "mesh", "reduce"))
+    ap.add_argument("--grid", nargs="+", choices=list(load()["grids"]))
     ap.add_argument("--root", type=Path, default=ht.DEFAULT_RUN_ROOT)
+    ap.add_argument("--out", type=Path, default=DOC, help="folder for results.json, summary.csv and the figure")
     a = ap.parse_args()
     if a.action == "reduce":
-        reduce(a.root)
+        reduce(a.root, a.out)
         return
+    if a.action == "mesh" and not a.grid:
+        ap.error("mesh needs --grid (mesh starts the case afresh)")
+    step = mesh if a.action == "mesh" else run
     for grid in a.grid or list(load()["grids"]):
-        run(a.root, grid)
+        step(a.root, grid)
 
 
 if __name__ == "__main__":
