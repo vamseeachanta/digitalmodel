@@ -1,8 +1,8 @@
 {
   "artifacts": {
     "README.md": "2a9098fff4c30451595780fb50c48a81c32a5ca3566dfc8f5f4c9563efc2f697",
-    "changes.json": "850959e9b914eee14a8d7ab3c0bf35982bc9cf2dc13f39411a62c9b45c6d409b",
-    "index.html": "46d780813f69a0197302cb4d76ed0d212969704c3e34c926dd27a2e8295a4c31",
+    "changes.json": "b5347f6ca733e98201070f4130e8964e7e105930a1944aba6e2a91fde68b29ae",
+    "index.html": "ba8bd4b160d2ebf2710c99276efeb0e36bce8fe90e9fc55544ada0013eda86de",
     "results.json": "3124022e07e03469e64adb1dc6ba7e1be12af187d8783d85a3a685fb3acd00ea"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,17 +10,17 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_current_loads_module_report.py": "fd2c3d1b505abddbb57f90fa1e73dc58177fb478db7b7d01f87fe288b5a517b1",
+    "scripts/reports/build_current_loads_module_report.py": "a4700cfafe6124fc5d1ff0a5a9af9269842bd4fa794b1d20ca63a30bbc3bc161",
     "src/digitalmodel/common/validate.py": "400b14efc4da912ebb465ff4c60b07bf57c6f3ea6a46240b0a5f122fb837a835",
     "src/digitalmodel/current_loads/__init__.py": "16099764cab661a8c7e9df2d221e7e8dca603231e80625ea61551f96dd8c87af",
-    "src/digitalmodel/current_loads/codes.py": "11fb226545db8905160edf3903560ce0c886a21b78209f7bea35f657f719c936",
+    "src/digitalmodel/current_loads/codes.py": "d5b65dd6999b9be46060c658078b26ed3eba85728fc20cda154b3b56ad6cb9fa",
     "src/digitalmodel/current_loads/data/current_basis_register.yml": "36f32018d5fa76afc962038ef0f0cd7747ceba8a0c48355ff8b22290a90a59fa",
     "src/digitalmodel/current_loads/loads.py": "640e15800212d31c8e1377afa1927670900aa7400ba93de8b772de50a2774f28",
     "src/digitalmodel/current_loads/lookup.py": "1f30b168c6372adc88f6008e2be5aa97c60add5e46b67de7e1678f9d73a9e3ea",
     "src/digitalmodel/current_loads/profiles.py": "b01638d20e6dcdaa14b5379a080cd8d3a1a50c6b30f65f8f73ebe54acb53e907",
     "src/digitalmodel/current_loads/sources.py": "5cfe37c03fdb71a86fd5f38810594a16941e70ba36dce612cc4c78eb78d68681",
     "tests/current_loads/test_current_loads.py": "307d489f229aab2f24cf5a35b20ce896aabe2f543663d4968f2686c3cac99740",
-    "tests/current_loads/test_review_7986.py": "3b4be6e0ab4ec0117f81e9ee95f7dc360102389c082513d00e60dffcf3b958e0",
+    "tests/current_loads/test_review_7986.py": "4128180934df292552a3c51859bff58c0abf1f64626fbf0dc4217801b630317e",
     "tests/reporting/test_current_loads_module_report.py": "27dfb858c2d9f5f420a231d5b19c5519235a56f3e8414654ef318ecb1fd5a61e"
   }
 }

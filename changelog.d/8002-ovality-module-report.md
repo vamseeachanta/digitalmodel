@@ -1,1 +1,1 @@
-- Ovality module report (`docs/reports/modules/ovality/`) with hand-checked worked example; `pipe_ovality` router now refuses NaN, infinity, booleans, text and an ovality fraction of 2 or more (#8002).
+- Ovality module report (`docs/reports/modules/ovality/`) with hand-checked worked example; `pipe_ovality` router checks the selected route and refuses NaN, infinity, booleans, text and an ovality fraction of 2 or more (#8002).

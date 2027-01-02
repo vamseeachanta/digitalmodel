@@ -189,8 +189,11 @@ def record_fields(schema: dict) -> dict:
     """
     item = _local_item(schema, schema["properties"]["records"]["items"])
     if "oneOf" in item:
-        fields = {}
-        for kind in array(item["oneOf"], "records items oneOf"):
+        kinds = array(item["oneOf"], "records items oneOf")
+        if not kinds:
+            raise ValueError("records items oneOf must have at least one alternative")
+        fields = dict(item.get("properties", {}))
+        for kind in kinds:
             fields.update(_local_item(schema, kind)["properties"])
         return fields
     return item["properties"]
@@ -245,8 +248,8 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
         if not isinstance(sources, dict):
             raise ValueError(f"{relative}: sources.yml must be a mapping")
         fields = record_fields(schema)
-        if "citation_id" in fields and "citations" in sources:
-            citations = sources["citations"]
+        if "citation_id" in fields:
+            citations = sources.get("citations") if isinstance(sources, dict) else None
             if not isinstance(citations, (dict, list)):
                 raise ValueError(f"{relative}: sources.yml citations must be a mapping or a list")
             keys = set(citations) if isinstance(citations, dict) else {c.get("id") for c in citations if isinstance(c, dict)}

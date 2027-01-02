@@ -131,9 +131,14 @@ def test_reviewed_revision_is_on_main_and_holds_the_package_bytes(report):
     assert git("merge-base", "--is-ancestor", revision, ref).returncode == 0, \
         f"{revision} is not an ancestor of {ref}"
     reviewed = manifest.get("reviewed_sources", sources)
+    if report == "structural_analysis":
+        assert "reviewed_sources" in manifest
     assert reviewed.keys() == sources.keys(), "review must cover every package source"
     changed = {path for path in sources if sources[path] != reviewed[path]}
     assert changed == set(manifest.get("changed_since_review", []))
+    if report == "structural_analysis":
+        assert sorted(changed) == manifest["changed_since_review"]
+        assert all(manifest["sources_differing_from_baseline"][path] for path in changed)
     assert holds(git, revision, reviewed), f"{revision} does not hold the reviewed package bytes"
 
 

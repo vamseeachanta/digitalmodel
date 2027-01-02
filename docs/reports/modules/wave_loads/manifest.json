@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "34843f88d5d8e0413a0eee371c74a0ab15bd0d6f80252f52e1c875716c11354b",
     "changes.json": "7a7f2f8fa7de55a331b64f990bcf2b53378dcc3ec607c376e7d4fc1779cbdf4f",
-    "index.html": "2db2b4d2d6ebd38b577f140acc1eec641623c6b8b5181f48af4b499c490baaf1",
+    "index.html": "60cd9e37f5bdb0b2d892e733fc0f0569d19f9533a4d9e28fd3217783e3c2d3c8",
     "results.json": "bad4438f55f914d76f3c33857ec249da75ab585d7376e83e92dd4ef316b3f6b7"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -12,7 +12,7 @@
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "docs/domains/wave/README.md": "91a5df316e07bd41a59714ff5d464bf19ba330e0db556e915ac1f817b31d264c",
     "scripts/reports/build_wave_loads_module_report.py": "febd94dd0c1e840c20ad2769594e66032c3445e97e9b2b22399a597bf21d7be2",
-    "src/digitalmodel/current_loads/codes.py": "11fb226545db8905160edf3903560ce0c886a21b78209f7bea35f657f719c936",
+    "src/digitalmodel/current_loads/codes.py": "d5b65dd6999b9be46060c658078b26ed3eba85728fc20cda154b3b56ad6cb9fa",
     "src/digitalmodel/wave_loads/__init__.py": "5ac3e7b11a56c904088bb4dbff88424e32f879790c9138c923a36dda7bbbe489",
     "src/digitalmodel/wave_loads/codes.py": "33445ea0c7384c04546bd60a4c6361e2dbc99354f4f58872a96cf7c78116645f",
     "src/digitalmodel/wave_loads/coefficients.py": "02d35c3d7c06e32f1089bc44e54d24f3f3c339dbc196394df897eee152a44418",

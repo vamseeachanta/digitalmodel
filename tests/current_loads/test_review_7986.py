@@ -1,5 +1,8 @@
 """Code-review fixes from the current_loads module report (#7986)."""
 
+from datetime import datetime
+
+import numpy as np
 import pytest
 
 from digitalmodel.current_loads import (
@@ -30,3 +33,39 @@ def test_spread_summary_refuses_zero_force_with_value_error():
         rows = reference_spread(surface_speed=0.0)
     with pytest.raises(ValueError, match="zero"):
         spread_summary(rows)
+
+
+@pytest.mark.parametrize("depth", [float("nan"), None])
+def test_tabulated_depth_must_be_finite(depth):
+    from digitalmodel.current_loads import TabulatedProfile
+
+    with pytest.raises(ValueError, match="depths"):
+        TabulatedProfile((0, depth, 100), (1, 0.5, 0), 100)
+
+
+@pytest.mark.parametrize("value", [
+    float("nan"), float("inf"), -float("inf"), None, True, np.bool_(True), np.ma.masked,
+    np.timedelta64(1, "s"), np.datetime64("2026-01-01"), datetime(2026, 1, 1), 1 + 0j, "1",
+])
+@pytest.mark.parametrize("field", ["force", "moment_seabed"])
+@pytest.mark.parametrize("position", [0, 1, 2])
+def test_spread_summary_refuses_nonfinite_or_nonreal_loads(field, value, position):
+    from dataclasses import replace
+
+    with pytest.warns(UserWarning):
+        row = reference_spread()[0]
+    rows = [row, row, row]
+    rows[position] = replace(row, load=replace(row.load, **{field: value}))
+    with pytest.raises(ValueError, match="total-current"):
+        spread_summary(rows)
+
+
+def test_spread_summary_accepts_numpy_integer_loads():
+    from dataclasses import replace
+
+    with pytest.warns(UserWarning):
+        row = reference_spread()[0]
+    small = replace(row, load=replace(row.load, force=np.int32(2), moment_seabed=np.int32(4)))
+    big = replace(row, load=replace(row.load, force=np.int32(6), moment_seabed=np.int32(8)))
+    summary = spread_summary([small, big])
+    assert (summary["force_ratio"], summary["moment_ratio"]) == (3.0, 2.0)

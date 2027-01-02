@@ -7,6 +7,8 @@ Both --scratch (outside the checkout) and --output-dir must be explicit.
 Only public package functions run; no licensed solver is used.
 """
 from pathlib import Path
+import dataclasses
+import hashlib
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -17,6 +19,12 @@ SCREEN = "mooring_analysis/spread_mooring_screen"
 CATENARY = "src/digitalmodel/marine_ops/marine_analysis/catenary/multi_segment.py"
 CALM = "calm_buoy_fatigue"
 CURVES = "src/digitalmodel/mooring_fatigue/curves.py"
+# Revision L changes these sources after the reviewed main commit (K, fcba79c8).
+# Pin their exact bytes here, so no branch commit that a squash merge drops is named.
+REVISION_L_SOURCES = {
+    CATENARY: "0e525cd5bdbb174c6b7deb0df7b8211e0f4f370bd9510c155520c935a3bfadd3",
+    f"{PACKAGE}/{SCREEN}.py": "14d89186b5735c9a3b6f9bf35967d3ca7fcdcb24ea18255efee2c6f2b1c4e933",
+}
 SPEC = kit.ReportSpec(
     slug="marine_engineering",
     title="Marine engineering module analysis",
@@ -26,8 +34,8 @@ SPEC = kit.ReportSpec(
     reviewed_revision="fcba79c8563fac883084e2cec94f98845159c08c",
     builder="scripts/reports/build_marine_engineering_module_report.py",
     report_test="tests/reporting/test_marine_engineering_module_report.py",
-    sources=[f"{PACKAGE}/__init__.py", f"{PACKAGE}/mooring_analysis/__init__.py", f"{PACKAGE}/{SCREEN}.py",
-             CATENARY, "src/digitalmodel/common/validate.py",
+    sources=[f"{PACKAGE}/__init__.py", f"{PACKAGE}/mooring_analysis/__init__.py",
+             "src/digitalmodel/common/validate.py",
              "tests/marine_ops/marine_engineering/test_spread_mooring_screen.py",
              "tests/marine_ops/marine_engineering/test_spread_independent.py",
              "tests/marine_ops/marine_engineering/test_spread_pattern_check_7849.py",
@@ -80,7 +88,12 @@ SPEC = kit.ReportSpec(
               "in a separate test file, so the bound report test keeps the bytes main commit fcba79c8 holds. "
               "Corrects the grounded-line reference and the stated H3 tolerance. Rounding once changes the last "
               "digits of the displayed L3 tension and stiffness. results.json keeps 10 significant digits of the "
-              "solver results, so a rebuild is byte-identical across platforms."}],
+              "solver results, so a rebuild is byte-identical across platforms."},
+             {"revision": "L", "date": "2027-01-01", "change":
+              "Clarify the suspended-line source. Retain a converged Newton solution if refinement "
+              "leaves the line domain. The transverse offset still rounds to zero. The reviewed revision "
+              "stays main commit fcba79c8 for the unchanged sources. The manifest pins the changed screen "
+              "and catenary by digest until the merge is rebound on main."}],
     readme_intro=("inventories the spread-mooring screen of\n"
                   "`src/digitalmodel/marine_ops/marine_engineering` (quasi-static offset and line\n"
                   "tensions, intact and one line lost), works a synthetic four-line chain spread\n"
@@ -344,7 +357,7 @@ def sections(data):
         f"<p>[H5] At zero offset every line of the one-sided spread carries H0 = 715 000 N along its azimuth (0°, 10°, 20°, 30°), so the resultant is H0 × |Σ e_i| = {data['f1_one_sided_zero_load_residual_N']:.3f} N; for the balanced spread the unit vectors cancel and the resultant is {data['balanced_zero_load_residual_N']:.3f} N.</p>"
         f"<p>[H6] A = 2π × 84² / 4 = 11 083.539 mm². L1: S = 200 000 / 11 083.539 = {l1['stress_range_MPa']:.3f} MPa and N = 6.0e10 × S^-3; the 21 points give 10 cycles of 200 kN (rainflow: ranges {c['rainflow_L1']['ranges_kN']}, counts {c['rainflow_L1']['counts']}), so D = 10 / N × (20 × 365.25 × 86 400 / 100) = {l1['damage']:.3f}, a fatigue life of 20 / D = {l1['fatigue_life_years']:.3f} years, and design life exceeded: {str(l1['design_life_exceeded']).lower()}. L2 (100 kN): D = {l2['damage']:.3f}, life {l2['fatigue_life_years']:.3f} years, inspection interval {l2['inspection_interval_years']:.3f} years, design life exceeded: {str(l2['design_life_exceeded']).lower()}.</p>",
         "<p>The report test [K] solves H1, H2 and H4 independently with the inextensible catenary and Brent's method. It checks the zero-load tensions at relative tolerance 1e-8, the anchor radius at 1e-7, the along-load offsets and the L3 tension at 1e-5, and the two H3 identities at 1e-6 and 1e-8 respectively. A regenerated report with a wrong offset or wrong CALM damage must fail the hand checks. Two clean builds must give identical bytes, and every manifest digest is read back. "
-        "The revision K checks [K2] reuse that hand law: L1 to L4 must each occur once, each line's horizontal tension, the L3 tension and the minimum safety factors are checked at 1e-8 and the stiffness at 1e-7, and regenerated reports with missing or duplicate lines, wrong offsets, factors or stiffness must fail. They sit in a file the manifest does not bind, so the bound report test keeps the bytes of the reviewed revision. The module tests [T] add a Gauss-quadrature elastic check of mixed chain-polyester-chain spreads, refusals by input name and clearance to hull points.</p>"
+        "The revision K checks [K2] reuse that hand law: L1 to L4 must each occur once, each line's horizontal tension, the L3 tension and the minimum safety factors are checked at 1e-8 and the stiffness at 1e-7, and regenerated reports with missing or duplicate lines, wrong offsets, factors or stiffness must fail. They sit in a separate file. The bound report test also checks that an invalid refinement trial preserves a converged solution. The module tests [T] add a Gauss-quadrature elastic check of mixed chain-polyester-chain spreads, refusals by input name and clearance to hull points.</p>"
         "<p>H6 is checked in the report test at relative tolerance 1e-9 from the formula alone, with the ratio of the L1 and L2 damage at 8 (m = 3). The F3 to F5 probes require a <code>ValueError</code> for each refused input. The CALM module tests [T] add rainflow counts, scatter-diagram weighting and the refusals of #8289.</p>",
         "<p>The table rounds the solver results directly to three decimal places. The same results are stored separately in <a href=\"results.json\">results.json</a>: the spread-mooring solver results at 10 significant digits, the two force residuals to 0.001 N and the cross-load offset to 1e-6 m, because the digits beyond are platform round-off. The CALM results keep 13 significant digits.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
@@ -357,9 +370,9 @@ def sections(data):
         f"<ul><li>[S] {kit.source_link(PACKAGE + '/' + SCREEN + '.py')}: spread-mooring screen.</li>"
         f"<li>[M] {kit.source_link(CATENARY)}: elastic multi-segment catenary. "
         '<a href="https://docs.nlr.gov/docs/fy08osti/41958.pdf#page=63">Jonkman, NREL/TP-500-41958 (2007), pp. 39–40</a>, '
-        "Eqs. 2-37a/b describe a grounded line. The friction term vanishes in the zero-friction limit. "
+        "Eq. 2-35 describes a suspended line. Eqs. 2-37a/b describe a grounded line. The friction term vanishes in the zero-friction limit (C_B = 0 in 2-37a). "
         "Eq. 2-38 defines the grounded length. Irvine, <em>Cable Structures</em> (1981), §2.2 assumed "
-        "(section unconfirmed).</li>"
+        "(the solver cites Sec. 2.2 (assumed), section unconfirmed).</li>"
         f"<li>[T] {kit.source_link('tests/marine_ops/marine_engineering/test_spread_mooring_screen.py')} and {kit.source_link('tests/marine_ops/marine_engineering/test_spread_independent.py')}: module tests.</li>"
         f"<li>[K] {kit.source_link(SPEC.report_test)}: hand checks, negative control, links and byte rebuild.</li>"
         f"<li>[K2] {kit.source_link('tests/reporting/test_marine_engineering_report_checks_7923.py')}: revision K checks of every line, factor, stiffness, force balance and stored precision (not bound).</li>"
@@ -412,8 +425,12 @@ def stored(data):
 
 def build(scratch, output_dir):
     """Write to a directory path using a scratch directory outside the checkout."""
+    for path, digest in REVISION_L_SOURCES.items():
+        if hashlib.sha256((kit.ROOT / path).read_bytes()).hexdigest() != digest:
+            raise ValueError(f"{path} differs from revision L. Review and update REVISION_L_SOURCES.")
     data = calculate(scratch)
-    kit.build(SPEC, stored(data), sections(data), output_dir)
+    build_spec = dataclasses.replace(SPEC, sources=[*SPEC.sources, *REVISION_L_SOURCES])
+    kit.build(build_spec, stored(data), sections(data), output_dir)
 
 
 if __name__ == "__main__":

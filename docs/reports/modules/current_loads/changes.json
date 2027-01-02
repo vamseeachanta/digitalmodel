@@ -8,5 +8,10 @@
     "change": "Check both sweep grids and all load columns. Align the missing lever with its heading, distinguish the profile and drag clauses from the shared density, and document sum precision and both power-law overflow outcomes. Calculated loads are unchanged.",
     "date": "2027-01-01",
     "revision": "B"
+  },
+  {
+    "change": "Sample the power-law plot in speed near the bed, take the DNV clause status text from the register, restate the Re applicability of DNV-RP-C205 Sec. 6.7.1.5 and refuse nonfinite loads in spread_summary. Calculated loads are unchanged.",
+    "date": "2027-01-02",
+    "revision": "C"
   }
 ]

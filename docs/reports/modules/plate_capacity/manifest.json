@@ -9,7 +9,7 @@
   "generator": "scripts/reports/build_plate_capacity_module_report.py",
   "generator_sha256": "e01022591fa3e44c8d4483185378dde2ce137ce4dd779c88296ac236b21c43c7",
   "kit": "scripts/reports/module_report_kit.py",
-  "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
+  "kit_sha256": "19708500b149b7b94d0cbc9f8da4db025caffe616398f4d17af4125ba0bf452a",
   "reviewed_source_revision": "a6bc338f4ff61d15e9df569c12f0dd19148b6d93",
   "schema_version": 1,
   "sources": {

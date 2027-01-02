@@ -53,5 +53,10 @@
     "change": "Checks all four lines, the minimum safety factors, stiffness and the unrounded force balance in a separate test file, so the bound report test keeps the bytes main commit fcba79c8 holds. Corrects the grounded-line reference and the stated H3 tolerance. Rounding once changes the last digits of the displayed L3 tension and stiffness. results.json keeps 10 significant digits of the solver results, so a rebuild is byte-identical across platforms.",
     "date": "2026-12-31",
     "revision": "K"
+  },
+  {
+    "change": "Clarify the suspended-line source. Retain a converged Newton solution if refinement leaves the line domain. The transverse offset still rounds to zero. The reviewed revision stays main commit fcba79c8 for the unchanged sources. The manifest pins the changed screen and catenary by digest until the merge is rebound on main.",
+    "date": "2027-01-01",
+    "revision": "L"
   }
 ]

@@ -9,7 +9,7 @@
   "generator": "scripts/reports/build_tug_module_report.py",
   "generator_sha256": "50fe9e167a1400bd072155c904c43246eecfb242062f13d57c5d6594954ad0f8",
   "kit": "scripts/reports/module_report_kit.py",
-  "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
+  "kit_sha256": "19708500b149b7b94d0cbc9f8da4db025caffe616398f4d17af4125ba0bf452a",
   "reviewed_source_revision": "eee3303b5df22070a0ffaf14a3811e2c7f11628f",
   "schema_version": 1,
   "sources": {
