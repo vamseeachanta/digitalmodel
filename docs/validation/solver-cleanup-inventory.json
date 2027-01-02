@@ -74,7 +74,7 @@
         },
         {
           "path": "src/digitalmodel/solvers/ghs/_qualification_scenarios.py",
-          "sha256": "65d57f4b87707e0d841e303abbce1445ca3bd5b8f724195d61e3167106a61c05"
+          "sha256": "66081d89e73617749722cc4d69766d68a5db193ccec32da27c837b0e442da92e"
         },
         {
           "path": "src/digitalmodel/solvers/ghs/_qualification_state.py",
@@ -120,7 +120,7 @@
       "sources": [
         {
           "path": "src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py",
-          "sha256": "a9ad18e45a619ef311a9809479152fc6bd72ae27ffbbe43f2ae2e8c7693d3eba"
+          "sha256": "fb64363f714b0b86ad089a673f8fb74e81608d324d259c892ea3922970445ba6"
         }
       ],
       "observations": {
@@ -192,7 +192,7 @@
       "sources": [
         {
           "path": "src/digitalmodel/solvers/calculix/fem_chain.py",
-          "sha256": "bc98d888390f19891e7109246d18569a91d42e127a45ddfa2609c637fc523e5a"
+          "sha256": "0fe6640234fd620b09220bc39777a5829dd8c52f65fa971996b4a834e1c1a518"
         }
       ],
       "observations": {

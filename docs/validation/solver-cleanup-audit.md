@@ -30,6 +30,9 @@ licence release and solver reuse remain `NOT_EVALUATED` for every entry.
 | Update | 2027-01-01 | `orcaflex-pool` (`9e1d0a05e9d3`) retains failed attempts and records ledger and callback errors. A broken pool can still be replaced after `shutdown(wait=False)` without a job census. |
 | Update | 2027-01-01 | `openfoam-detached` (`b3de6b3f336d`) refuses detached runs with prebuilt meshes. For other detached runs the poller still checks the root and signals the group without confirming that it emptied. |
 | Update | 2027-01-01 | `calculix-chain` (`bc98d888390f`) validates the thread count and limits the child environment. The timeout and exit status still cover only the direct child. |
+| Update | 2027-01-01 | Re-reviewed `orcawave-batch` after #9705. In `orchestrator.py`, geometry validation now passes a per-invocation `--run-id` and reads only that run's result file, with each quality score checked in [0, 10]. The phase-2 batch call is unchanged, so the `ROOT_ONLY` observations stand. Only the digest is renewed, to prefix `fb64363f714b`. |
+| Update | 2027-01-01 | Re-reviewed `calculix-chain` after #9006. In `fem_chain.py`, boundary conditions refuse `dof_start` above `dof_end`, concentrated loads refuse a `dof` outside 1 to 3 or in conflict with `direction`, the hole-stress search skips loaded nodes, and the Gmsh mesh goes through `set_mesh`. The `ccx` launch is unchanged, so the `ROOT_ONLY` observations stand. Only the digest is renewed, to prefix `0fe6640234fd`. |
+| Update | 2027-01-01 | Re-reviewed `ghs-sentinel` after #9006. In `_qualification_scenarios.py`, `terminated` measures the cleanup deadline from the trigger time and fails a wait that returns after the deadline; the ordinary scenarios confirm each process is alive before closing the job. The caller still requires a complete process census, so the observations stand. Only the digest is renewed, to prefix `66081d89e736`. |
 
 ## Scope and method
 
