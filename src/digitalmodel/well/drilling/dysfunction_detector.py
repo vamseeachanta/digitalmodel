@@ -35,7 +35,7 @@ from typing import Optional
 
 import pandas as pd
 
-from digitalmodel.common.validate import finite
+from digitalmodel.common.validate import finite, positive
 
 # ---------------------------------------------------------------------------
 # Optional sibling imports — graceful stub fallback
@@ -147,8 +147,14 @@ class DysfunctionDetector:
         kick_pit_gain_pct: float = 0.05,
         bit_dia_in: float = 8.5,
     ) -> None:
+        # A zero or fractional window or count breaks the windowing, and a zero
+        # threshold divides the severity ratio by zero (#7856).
+        for name, count in (("stick_slip_window_s", stick_slip_window_s),
+                            ("stick_slip_consecutive_windows", stick_slip_consecutive_windows)):
+            if isinstance(count, bool) or not isinstance(count, int) or count < 1:
+                raise ValueError(f"{name} must be a positive integer, got {count!r}")
         self.stick_slip_window_s = stick_slip_window_s
-        self.stick_slip_threshold = stick_slip_threshold
+        self.stick_slip_threshold = positive("stick_slip_threshold", stick_slip_threshold)
         self.stick_slip_consecutive_windows = stick_slip_consecutive_windows
         self.washout_rop_ratio = washout_rop_ratio
         self.washout_param_tol = washout_param_tol
@@ -222,6 +228,17 @@ class DysfunctionDetector:
                     statuses.append(f"{name} not evaluated")
                 else:
                     statuses.append(f"{name} uses complete rows only")
+            if "torque" in invalid:
+                # A window with an invalid torque sample cannot exceed the CV
+                # threshold, so it breaks a streak; say so (#7856).
+                w = self.stick_slip_window_s
+                windows = n // w
+                skipped = sum(
+                    not all(math.isfinite(t) for t in df["torque"].iloc[k * w:(k + 1) * w])
+                    for k in range(windows)
+                )
+                if skipped:
+                    statuses.append(f"stick slip skips {skipped} of {windows} torque windows")
             warnings.warn(
                 f"Invalid samples in {', '.join(invalid)}: {', '.join(statuses)}",
                 RuntimeWarning, stacklevel=2,
