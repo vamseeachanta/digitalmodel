@@ -84,6 +84,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import json
 import math
+from collections.abc import Mapping
 from numbers import Integral
 from typing import Any
 
@@ -467,6 +468,23 @@ def _table_at(table: list[dict[str, float]], disp: float) -> dict[str, float]:
     raise AssertionError("unreachable")
 
 
+def _table_slack(table: list[dict[str, float]], disp: float, key: str) -> float:
+    """Bound on the error of ``key`` interpolated at ``disp`` from displacement roundoff.
+
+    The final displacement is a rounded sum and the table displacements are rounded
+    inputs, so the interpolation fraction can be off by a few units in the last place
+    of the displacement; the interpolated value is then off by that much times the
+    segment slope. Zero checks on GM and effective MCT add this bound to their
+    tolerance so that splitting a segment at an exact intermediate row cannot change
+    their outcome.
+    """
+    pairs = list(zip(table, table[1:]))
+    a, b = next(((a, b) for a, b in pairs if disp <= b["displacement_t"]), pairs[-1])
+    span = b["displacement_t"] - a["displacement_t"]
+    d_err = 4 * math.ulp(max(abs(disp), b["displacement_t"]))
+    return abs(b[key] - a[key]) / span * d_err
+
+
 def _mean_lcf(table: list[dict[str, float]], start: dict[str, float],
               end: dict[str, float]) -> float:
     """Centre of added buoyancy from the integral of piecewise linear LCF over displacement."""
@@ -614,7 +632,16 @@ def ballast_list_trim(
     at each step's final displacement and the sinkage is the table draft
     difference; displacements outside the table raise ValueError. MCT is taken
     as tabulated, on the table's own KG basis. Added buoyancy acts at the
-    displacement-weighted mean LCF. Trim rotates about the final LCF.
+    displacement-weighted mean LCF. Trim rotates about the final LCF. GM and
+    effective MCT within roundoff of zero count as zero (list or trim not
+    established); with a table the bound includes the interpolation error from
+    displacement roundoff, so inserting an exact intermediate row cannot change it.
+
+    Accepted inputs (each refused with ValueError otherwise, through
+    digitalmodel.common.validate): kg_m, tcg_m and tank x_m, y_m, z_m finite real;
+    lcf_m and table lcf_m non-negative and at most lbp_m; every other hydrostatic,
+    table and tank number positive and finite; inertias non-negative; fill fractions
+    in [0, 1]. Booleans, NaN, None, dates, times, complex, masked and text are refused.
     """
     if not isinstance(hydrostatics, dict):
         raise ValueError("hydrostatics must be a dict")
@@ -684,8 +711,11 @@ def ballast_list_trim(
             moment_lcf = lcf
             sinkage = w / h["tonnes_per_m_immersion"]
             basis = "reference draft (small-weight method)"
+            km_slack = mct_slack = 0.0
         else:
             row = _table_at(table, disp1)
+            km_slack = _table_slack(table, disp1, "km_t_m")
+            mct_slack = _table_slack(table, disp1, "mct_t_m_per_m")
             km, lcf, mct0 = row["km_t_m"], row["lcf_m"], row["mct_t_m_per_m"]
             moment_lcf = _mean_lcf(table, ref, row)
             sinkage = row["draft_m"] - ref["draft_m"]
@@ -699,13 +729,13 @@ def ballast_list_trim(
         fsc = sum(t["density"] * i for t, i in zip(parsed, i_t)
                   if part and i is not None) / disp1
         gm1 = km - kg1 - fsc
-        if abs(gm1) <= 4 * math.ulp(max(km, abs(kg1), fsc)):
+        if abs(gm1) <= 4 * math.ulp(max(km, abs(kg1), fsc)) + km_slack:
             gm1 = 0.0
         fs_moment_long = sum(t["density"] * i for t, i in zip(parsed, i_l)
                              if part and i is not None)
         reduction = fs_moment_long / length
         mct = mct0 - reduction
-        if abs(mct) <= 4 * math.ulp(max(mct0, reduction)):
+        if abs(mct) <= 4 * math.ulp(max(mct0, reduction)) + mct_slack:
             mct = 0.0
         step: dict[str, Any] = {
             "fill_fraction": f, "added_mass_t": w, "displacement_t": disp1,
@@ -938,6 +968,8 @@ def ring_main_network(
         raise ValueError("offtakes_m3_h must carry a positive total flow")
     z = [0.0] * n
     seen = set()
+    if node_elevations_m is not None and not isinstance(node_elevations_m, Mapping):
+        raise ValueError("node_elevations_m must be a mapping")
     for key, value in (node_elevations_m or {}).items():
         node = _node_index("node_elevations_m", key, n)
         elevation = _number(f"node_elevations_m[{node}]", value, allow_negative=True)
@@ -1221,6 +1253,8 @@ def ring_main_mesh(
             n = _node_name(name, key)
             if n not in nodes:
                 raise ValueError(f"{name} names node {n!r}, which no pipe connects")
+            if name == "node_elevations_m" and n in out:
+                raise ValueError(f"duplicate node_elevations_m entry for node {n!r}")
             out[n] = out.get(n, 0.0) + _number(f"{name}[{n!r}]", value, allow_zero=True,
                                                allow_negative=allow_negative)
         return out
@@ -1291,7 +1325,7 @@ def ring_main_mesh(
         demands[root] = -(total - stated_total - math.fsum(extra)) / 3600.0
         return solve_network(live_pipes, demands, reference_node=root, reference_head_m=0.0,
                              fluid=fluid, method="colebrook",
-                             tolerance_m=MESH_HEAD_TOL_M)
+                             tolerance_m=MESH_HEAD_TOL_M, max_iterations=1000)
 
     solved = None
     extra = [0.0] * len(names)
@@ -1496,6 +1530,16 @@ def fire_water_demand(
     if ring_main is not None:
         if not isinstance(ring_main, dict):
             raise ValueError("ring_main must be a mapping")
+        required = {"inner_diameter_m", "roughness_m", "density_kg_m3",
+                    "kinematic_viscosity_m2_s"}
+        if "pipes" in ring_main:
+            required.update(("offtakes_m3_h", "supply_node"))
+        elif "segments" in ring_main:
+            required.add("offtakes_m3_h")
+        else:
+            required.update(("path_a_length_m", "path_b_length_m"))
+        if missing := required - ring_main.keys():
+            raise ValueError(f"ring_main missing {sorted(missing)}")
         if "pipes" in ring_main or "segments" in ring_main:
             ring = (ring_main_mesh if "pipes" in ring_main else ring_main_network)(**ring_main)
             if not math.isclose(ring["total_offtake_m3_h"], demand, rel_tol=1e-9):
@@ -1539,6 +1583,16 @@ def fire_water_demand(
             required_independent_systems=redundancy.get("required_independent_systems"),
             capacity_fraction=redundancy.get("capacity_fraction"),
             citation=_basis("redundancy", redundancy))
+        if not isinstance(pump_systems, list):
+            raise ValueError("pump_systems must be a list of mappings")
+        for i, pump in enumerate(pump_systems):
+            if not isinstance(pump, Mapping):
+                raise ValueError(f"pump_systems[{i}] must be a mapping")
+            modes = pump.get("common_mode")
+            if isinstance(modes, Mapping):
+                keys = [key.strip() for key in modes if isinstance(key, str)]
+                if len(set(keys)) != len(keys):
+                    raise ValueError(f"pump_systems[{i}] has duplicate common_mode categories")
         systems = [FireWaterPumpSystem.from_units(
             name=p.get("name"), flow=p.get("flow_m3_h"), flow_unit="m3/h", head=p.get("head_m"),
             head_unit="m", common_mode=p.get("common_mode"),

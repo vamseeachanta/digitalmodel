@@ -76,6 +76,10 @@ def test_gaps_keep_the_allowable_length_and_fatigue_open():
     assert "allowable span length" in gaps and "fatigue" in gaps
 
 
-def test_sag_is_refused_as_in_the_frequency_function():
-    with pytest.raises(ValueError, match="sag"):
-        seabed_span_screen_for_case(_case(geometry={"sag_m": 0.05}))
+def test_sag_enters_through_the_frequency_function():
+    # C3 0.4 (Table 6-1, p. 33) raises the cross-flow frequency only.
+    sagged, flat = _case(geometry={"sag_m": 0.05}), _case()
+    out, base = seabed_span_screen_for_case(sagged), seabed_span_screen_for_case(flat)
+    assert out["cross_flow"]["fn_hz"] == seabed_span_frequency_for_case(sagged)["fn_CF_hz"]
+    assert out["cross_flow"]["fn_hz"] > base["cross_flow"]["fn_hz"]
+    assert out["in_line"]["fn_hz"] == base["in_line"]["fn_hz"]

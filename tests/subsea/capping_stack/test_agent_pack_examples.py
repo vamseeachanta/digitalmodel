@@ -35,7 +35,7 @@ def test_lift_hand_calculation():
     """DOE-HDBK-1012/3-92 HT-03 buoyancy; NIST SP811 (2008), B.8 g.
 
     Synthetic m=200000 kg, rho=1000 kg/m3, V=100 m3, DAF=1, SWL=1961330 N.
-    W=(200000-1000*100)*9.80665=980665 N; hook=980665 N; U=0.5.
+    W=(200000-1000*100)*9.80665=980665 N; dry pickup governs at 1961330 N, U=1.
     Hs=1 m <= limit=2 m. Inputs have no lifting-standard qualification.
     """
     result = feasibility(
@@ -44,8 +44,8 @@ def test_lift_hand_calculation():
         seawater_density=1000,
     )
     assert result.submerged_weight == pytest.approx(980665)
-    assert result.hook_load == pytest.approx(980665)
-    assert result.lift_utilisation == 0.5
+    assert result.hook_load == pytest.approx(1961330)
+    assert result.lift_utilisation == 1
     assert result.feasible
 
 

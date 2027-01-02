@@ -36,6 +36,32 @@ def test_checked_delivery_is_repeatable(tmp_path, slug):
     assert files(out) == first
 
 
+def test_drilling_rebuild_matches_published_hashes(tmp_path):
+    """Check a fresh build against the published manifest, including its inputs."""
+    config = EXAMPLES / "drilling.yaml"
+    published = (ROOT / "docs/reports/modules/drilling/manifest.json").read_bytes()
+    manifest = json.loads(published)
+    assert hashlib.sha256(config.read_bytes()).hexdigest() == manifest["config_sha256"]
+    for key in ("generator", "kit"):
+        path = ROOT / manifest[key]
+        actual = hashlib.sha256(path.read_bytes()).hexdigest()
+        assert actual == manifest[f"{key}_sha256"], key
+    for name, digest in manifest["sources"].items():
+        assert hashlib.sha256((ROOT / name).read_bytes()).hexdigest() == digest, name
+
+    out = tmp_path / "drilling"
+    builder.main([str(config), "--output-dir", str(out)])
+    # The manifest excludes itself, so take its expected hash from the checkout.
+    expected = {
+        **manifest["artifacts"],
+        "manifest.json": hashlib.sha256(published).hexdigest(),
+    }
+    rebuilt = {
+        name: hashlib.sha256(data).hexdigest() for name, data in files(out).items()
+    }
+    assert rebuilt == expected
+
+
 @pytest.fixture
 def scalar():
     # Same drilling hydrostatics, using only the public scalar function.
@@ -156,3 +182,43 @@ def test_failed_computation_cannot_use_reference_value(tmp_path, scalar, monkeyp
     with pytest.raises(SystemExit):
         run(tmp_path, scalar)
     assert not (tmp_path / "out").exists()
+
+
+@pytest.mark.parametrize("depth", ["3:00:00", "020000"])
+def test_ambiguous_depth_rejected_before_sweep(tmp_path, scalar, depth):
+    path = tmp_path / "case.yaml"
+    path.write_text(yaml.safe_dump(scalar).replace("- 20000", f"- {depth}"))
+    with pytest.raises(ValueError, match="decimal"):
+        builder.Report(path)
+
+
+def test_failed_publication_restores_entire_delivery(tmp_path, scalar, monkeypatch):
+    run(tmp_path, scalar)
+    out = tmp_path / "out"
+    before = files(out)
+    replace = Path.replace
+
+    def fail_publication(source, target):
+        if target in (out, out / "results.json"):
+            raise PermissionError("publication blocked")
+        return replace(source, target)
+
+    monkeypatch.setattr(Path, "replace", fail_publication)
+    with pytest.raises(SystemExit):
+        run(tmp_path, {**scalar, "title": "Revised pressure"})
+    assert files(out) == before
+
+
+def test_read_only_delivery_stays_intact(tmp_path, scalar):
+    run(tmp_path, scalar)
+    out = tmp_path / "out"
+    before = files(out)
+    result = out / "results.json"
+    mode = result.stat().st_mode
+    result.chmod(0o444)
+    try:
+        with pytest.raises(SystemExit):
+            run(tmp_path, {**scalar, "title": "Revised pressure"})
+        assert files(out) == before
+    finally:
+        result.chmod(mode)

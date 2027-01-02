@@ -1,0 +1,1 @@
+- Added a run manifest for the DP capability polar: thrusters, polygon sides, named environment values, a summary of the points, package versions and output file digests (#3929).

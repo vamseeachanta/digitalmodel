@@ -8,6 +8,7 @@ import logging
 from dataclasses import replace
 from typing import Dict, List, Tuple
 
+from digitalmodel.common.validate import positive
 from digitalmodel.structural.analysis.wall_thickness import (
     DesignCode,
     DesignFactors,
@@ -53,6 +54,12 @@ class ApiStd2rdStrategy:
         loads: DesignLoads,
         factors: DesignFactors,
     ) -> Dict[str, Tuple[float, Dict[str, float]]]:
+        geometry.validate()
+        try:
+            material.validate()
+        except ValueError as exc:
+            raise ValueError(f"Invalid material for burst, collapse and combined checks: {exc}") from exc
+        loads.validate()
         results = {}
         results["burst"] = self._check_burst(geometry, material, loads)
         results["collapse"] = self._check_collapse(geometry, material, loads)
@@ -208,9 +215,7 @@ class ApiStd2rdStrategy:
         form is dimensionless so it is unit-system independent. Validated by
         the cross-check unit test against that legacy analyzer.
         """
-        for field in ("internal_pressure", "external_pressure", "effective_tension", "bending_moment"):
-            if not math.isfinite(getattr(loads, field)):
-                raise ValueError(f"{field} must be finite")
+        loads.validate()
 
         D = geometry.outer_diameter
         t = geometry.wall_thickness
@@ -234,6 +239,7 @@ class ApiStd2rdStrategy:
 
         if f_d is None:
             f_d = self.COMBINED_DESIGN_FACTOR
+        f_d = positive("f_d", f_d)
         # Factor the difference of squares to retain the pressure margin
         # even when the rounded pressure ratio equals the design factor.
         pressure_margin = f_d * p_capacity - abs(p_net)

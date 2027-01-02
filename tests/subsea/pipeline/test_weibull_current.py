@@ -167,11 +167,6 @@ def test_fit_refuses_mismatched_lengths():
         fit_weibull_current([0.9, 0.1], [1.0])
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=ZeroDivisionError,
-    reason="Constant sample divides by zero instead of refusing it",
-)
 def test_fit_refuses_constant_sample():
     """Equal speeds give ln(x2/x1)=0: no finite Weibull shape is identifiable."""
     with pytest.raises(ValueError):
@@ -184,11 +179,7 @@ def test_fit_refuses_constant_sample():
         ("probability", math.nan),
         ("probability", math.inf),
         ("probability", -math.inf),
-        pytest.param(
-            "speed",
-            math.nan,
-            marks=pytest.mark.xfail(strict=True, reason="NaN speed produces NaN shape"),
-        ),
+        ("speed", math.nan),
         ("speed", math.inf),
         ("speed", -math.inf),
     ],
@@ -208,12 +199,7 @@ def test_fit_refuses_nonfinite_pairs(known_weibull_pairs, bad, field):
         1.0,
         -0.1,
         1.1,
-        pytest.param(
-            math.nan,
-            marks=pytest.mark.xfail(
-                strict=True, reason="NaN target produces NaN current"
-            ),
-        ),
+        math.nan,
         math.inf,
         -math.inf,
     ],

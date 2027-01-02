@@ -1,0 +1,1 @@
+- The integrated fatigue reader accepts `kN`, `kilonewton` and `kilonewtons` with location and component labels. It rejects conflicting units such as `metric tons`, `tonnes`, `kpf` and `klbf`, missing physical columns and invalid samples. Batch drivers reject double-counted exposure, invalid weights and invalid lives. They withhold overall life for incomplete strut histories.

@@ -473,3 +473,36 @@ def test_requires_hose_value_and_source_mappings(cfg, tmp_path, field, value):
     with pytest.raises(ValueError, match="hose property"):
         prepare_campaign(cfg, ROOT, output)
     assert not output.exists()
+
+
+@pytest.mark.parametrize("option,content", [
+    ("--criteria", "Hawser:\n  value: 100\n  value: 200\n  source: fixture\n  unit: kN\n"),
+    ("--responses", '[{"max":120,"max":60}]'),
+])
+def test_duplicate_keys_are_ambiguous(tmp_path, option, content):
+    from digitalmodel.solvers.orcaflex.calm_workflow import main
+
+    path = tmp_path / "data"
+    path.write_text(content)
+    with pytest.raises(ValueError, match="duplicate"):
+        main([str(ARITHMETIC_INPUT), "--repo-root", str(ROOT),
+              "--output", str(tmp_path / "out"), option, str(path)])
+
+
+def test_boolean_period(prepared):
+    row = response(prepared, kind="solver_export")
+    row["period_s"] = [False, 100]
+    with pytest.raises(ValueError):
+        assess_results(prepared, [row], limits(prepared))
+
+
+def test_report_bend_decision(prepared):
+    row = response(prepared, kind="solver_export")
+    row["extrema"]["TransferHose"]["max"] = 1.4
+    criteria = limits(prepared)
+    criteria["TransferHose"]["value"] = .74
+    report = build_report(prepared, assess_results(prepared, [row], criteria))
+    results = next(s for s in report.sections if s.key == "results").blocks[0]
+    hose = next(r for r in results.rows if r[1] == "TransferHose" and r[8] == "FAIL")
+    assert float(hose[3]) * float(hose[4]) == pytest.approx(1.036)
+    assert hose[7] == "1.036"

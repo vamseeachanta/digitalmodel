@@ -40,7 +40,7 @@
 # square_cylinder.py, wake_profiles.py, wall_skin_friction.py,
 # wave_excited_body_decay.py), solver step
 # guards (wave_tank.py:116), refinement-ratio input checks (kcs_step1.py:390) and the
-# resonance band choice (wave_excited_body_rao.py:237), which selects a limit.
+# resonance band choice (wave_excited_body_rao.py:257), which selects a limit.
 # orcaflex is enumerated by sub-package. mooring_tension_iteration also excludes the
 # line-length clamps (line_manager.py:126, :132, :278), which limit a step and set no verdict.
 # mooring_analysis also excludes the eigenvalue zero clamp (natural_periods.py:317),
@@ -75,11 +75,11 @@
 # modules are not yet enumerated.
 # orcaflex modular_input_validation has no row: it checks model inputs, not a response.
 # Its hits compare model inputs with project data at a +/- tolerance_percent
-# (modular_input_validation/utils.py:93, called at level_3_physical.py:595, :596 for
-# wave Hs and Tp and :667 for line MBL), grade an input difference by severity
-# (modular_input_validation/level_3_physical.py:672) and check the tolerance input
+# (modular_input_validation/utils.py:93, called at level_3_physical.py:603, :604 for
+# wave Hs and Tp and :675 for line MBL), grade an input difference by severity
+# (modular_input_validation/level_3_physical.py:680) and check the tolerance input
 # (modular_input_validation/config.py:59); the is_within_range calls
-# (level_3_physical.py:309, :400, :484) compare inputs with CALM buoy reference ranges.
+# (level_3_physical.py:317, :408, :492) compare inputs with CALM buoy reference ranges.
 # All are input validation, which the header excludes.
 schema_version: 1
 search_command: >-
@@ -146,8 +146,8 @@ rows:
       The value is a von Mises equivalent stress, which is non-negative, against a
       positive upper limit; the signed comparison is the magnitude comparison.
   - module: src/digitalmodel/solvers/calculix/elbow_response.py
-    line: 119
-    operator: "drop > tol (relative post-peak drop, (peak - last) / peak)"
+    line: 120
+    operator: "mom[-1] < limit (last moment below peak * (1 - tol); equal within rounding is no drop)"
     class: signed-by-design
     reason: >-
       One-sided criterion: only a fall below the peak shows a limit point; a rise
@@ -261,15 +261,20 @@ rows:
     class: gap
     follow_up: 7055
   - module: src/digitalmodel/solvers/openfoam/warm_start/admissibility.py
-    line: 270
-    operator: "abs(fit - cycle) / max(abs(cycle), 1e-9) <= .02 (local relative error; also lines 331, 345)"
-    class: gap
-    follow_up: 7056
+    line: 75
+    operator: >-
+      Criterion(operator=relative_error, comparator=<=): FIT_CYCLE_AGREEMENT for A1
+      (fit against cycle total, 1e-9 N floor, line 75), speed_hop_criterion for A6
+      (target against source speed, no floor, line 96) and CELL_COUNT_MATCH for the
+      A7 cell-count fallback (source against target cells, no floor, line 102) (#7056)
+    class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/warm_start/fields.py
-    line: 496
-    operator: "abs(volume - expected) / max(abs(expected), 1e-12) > .005 (local relative error)"
-    class: gap
-    follow_up: 7057
+    line: 497
+    operator: >-
+      Criterion(operator=relative_error, comparator=<=): ALPHA_VOLUME_MATCH for A8
+      (resharpened water volume against the expected volume, 0.5 %, no floor: a zero
+      or non-finite volume refuses) (#7057)
+    class: shared-operator
   - module: src/digitalmodel/solvers/orcaflex/mooring_analysis/comprehensive_analysis/pretension.py
     line: 54
     operator: >-
@@ -332,11 +337,13 @@ rows:
       floor, so a zero reference is NOT_EVALUATED (#8261)
     class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/validation/cylinder_stats.py
-    line: 99
+    line: 132
     operator: >-
-      abs(cd2 - cd1) < limit * abs(cd2) and abs(a2 - a1) < limit * abs(a2) (local relative change, settled cycles)
-    class: gap
-    follow_up: 8262
+      Criterion(operator=relative_error, comparator=<, limit settled_limit).evaluate(first half,
+      second half) for the mean Cd and the lift amplitude in _half_window_check; settled only
+      when both PASS; no denominator floor, so a zero second-half value is NOT_EVALUATED and
+      the window is not settled; records returned under criteria (#8262)
+    class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/validation/double_body_form_factor.py
     line: 375
     operator: >-
@@ -362,11 +369,14 @@ rows:
     class: gap
     follow_up: 8268
   - module: src/digitalmodel/solvers/openfoam/validation/maccamy_fuchs.py
-    line: 770
+    line: 756
     operator: >-
-      force_rel_error <= MACCAMY_FUCHS_FORCE_TOLERANCE (local relative error; also lines 771, 776)
-    class: gap
-    follow_up: 8272
+      Criterion(operator=relative_error, comparator=<=).evaluate(F, F_mf) in N for the force
+      gate, Criterion(operator=absolute_residual, comparator=<=).evaluate(wrapped lead error, zero)
+      in deg for the phase gate and Criterion(operator=relative_error, comparator=<=)
+      .evaluate(T_F, T) in s for the period gate, in cylinder_loading_gate; records returned
+      under gate.criteria (#8272)
+    class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/validation/referent_free_resistance.py
     line: 681
     operator: >-
@@ -380,11 +390,13 @@ rows:
     class: gap
     follow_up: 8279
   - module: src/digitalmodel/solvers/openfoam/validation/sloshing_2d_analysis.py
-    line: 216
+    line: 244
     operator: >-
-      rel_err <= SLOSHING_FREQ_TOLERANCE, rel_err = abs(measured - analytical) / analytical (local relative error)
-    class: gap
-    follow_up: 8282
+      Criterion(operator=relative_error, comparator=<=, limit SLOSHING_FREQ_TOLERANCE)
+      .evaluate(measured, analytical) in Hz in score_free_decay_frequency; no denominator
+      floor, so a zero analytical frequency is NOT_EVALUATED; within_tolerance is a bool
+      and the record is returned under criterion (#8282)
+    class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/validation/wave_excited_body.py
     line: 1049
     operator: >-
@@ -392,11 +404,13 @@ rows:
     class: gap
     follow_up: 8283
   - module: src/digitalmodel/solvers/openfoam/validation/wave_excited_body_rao.py
-    line: 278
+    line: 294
     operator: >-
-      rel_err <= band, rel_err = abs(rao_cfd - rao_ref) / rao_ref (local relative error, line 264)
-    class: gap
-    follow_up: 8286
+      Criterion(operator=relative_error, comparator=<=, limit RAO_SWEEP_BAND or
+      RAO_SWEEP_BAND_RESONANCE).evaluate(rao_cfd, rao_ref) in m/m in rao_band_check;
+      a non-finite CFD RAO is NOT_EVALUATED, a reference RAO not finite and > 0 is
+      refused; the record is returned under band_criterion (#8286)
+    class: shared-operator
   - module: src/digitalmodel/solvers/orcaflex/reporting/models/design_checks.py
     line: 20
     operator: within_limit(self.uc, 1.0) from digitalmodel.common.limits
@@ -500,19 +514,23 @@ rows:
       criterion (#8981)
     class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/convergence_guard.py
-    line: 139
+    line: 174
     operator: >-
-      worst > DT_RATIO_TOL, worst = max _rel(r_h, r_dt) (local relative error, lines 120, 137;
-      the max Courant check at line 145 is one-sided)
-    class: gap
-    follow_up: 8982
+      DT_RATIO_CRITERION = Criterion(operator=relative_error, comparator=<=, limit 0.02,
+      unit 1).evaluate(r_dt, r_h) per refinement pair, reference the mesh ratio; the worst
+      record is returned as dt_ratio_criterion (dt_ratio_check, #8982). The max Courant
+      check (line 180) is a one-sided bound
+    class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/heat_run_monitor.py
-    line: 306
+    line: 346
     operator: >-
-      last <= tol, last = max of 100 abs(net) / incoming over the window (local relative
-      residual, line 275)
-    class: gap
-    follow_up: 8984
+      Criterion(operator=relative_error, comparator=<=).evaluate(outgoing, incoming) at
+      every time of the last window, in an opaque term unit, limit tolerance_pct / 100
+      (|net| / incoming = |outgoing - incoming| / incoming); the worst record is returned
+      as the balance check's criterion detail (#8984). The divergence test (line 358)
+      compares a window-mean imbalance with the tolerance and the term-settle test uses
+      the two-window mean change; neither is a value-reference pair
+    class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/force_cycle_average.py
     line: 68
     operator: >-

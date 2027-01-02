@@ -112,12 +112,17 @@ class ConceptPrediction:
         The water-depth band used for the prediction.
     rationale : str
         Human-readable explanation of the prediction drivers.
+    band_project_count : int
+        Benchmark projects (with a concept type) in ``depth_band``. When it
+        is 0 the base probabilities are a uniform prior over TLP, Spar, Semi,
+        FPSO and Subsea Tieback, not benchmark data, and the rationale says so.
     """
 
     predicted_concept: str
     probabilities: dict[str, float]
     depth_band: str
     rationale: str
+    band_project_count: int = 0
 
 
 # ---------------------------------------------------------------------------
@@ -235,7 +240,8 @@ def subsea_architecture_stats(
     -------
     dict[str, dict[str, float]]
         Each key is a metric name.  The value dict contains:
-        ``count``, ``min``, ``max``, ``mean``.
+        ``count``, ``min``, ``max``, ``mean``; a metric with no data has
+        count 0 and min, max and mean None.
     """
     tieback_vals = [
         p.tieback_distance_km
@@ -379,10 +385,14 @@ def predict_concept_type(
         depth_band = DEPTH_BANDS[-1]  # treat as ultra-deep
 
     # --- Step 2: Base probabilities from benchmark matrix ---
+    band_project_count = sum(
+        concept_benchmark_bands(projects).get(depth_band, {}).values()
+    )
     matrix = concept_probability_matrix(projects)
     base_probs = dict(matrix.get(depth_band, {}))
 
-    # If the band is empty, seed with uniform priors over common types
+    # If the band is empty, seed with uniform priors over common types; the
+    # rationale reports this, because no benchmark data stand behind it.
     if not base_probs:
         _common = ["TLP", "Spar", "Semi", "FPSO", "Subsea Tieback"]
         base_probs = {c: 1.0 / len(_common) for c in _common}
@@ -445,9 +455,21 @@ def predict_concept_type(
     dist_str = f"{distance_to_infra_km:.0f} km" if distance_to_infra_km is not None else "unknown"
     top_3 = sorted(normalised.items(), key=lambda x: x[1], reverse=True)[:3]
     top_3_str = ", ".join(f"{c} {p:.0%}" for c, p in top_3)
+    if band_project_count:
+        basis = (
+            f"Depth band {depth_band} ({band_project_count} benchmark "
+            f"project{'s' if band_project_count != 1 else ''}): "
+            f"empirical prediction is {predicted}. "
+        )
+    else:
+        basis = (
+            f"Depth band {depth_band} has no benchmark project: base "
+            "probabilities are a uniform prior over TLP, Spar, Semi, FPSO and "
+            f"Subsea Tieback, not benchmark data; prediction is {predicted}. "
+        )
     rationale = (
-        f"Depth band {depth_band}: empirical prediction is {predicted}. "
-        f"Top options: {top_3_str}. "
+        basis
+        + f"Top options: {top_3_str}. "
         f"Inputs: depth={water_depth:.0f}m, reservoir={reservoir_size_mmbbl:.0f} MMbbl, "
         f"distance={dist_str}."
     )
@@ -457,6 +479,7 @@ def predict_concept_type(
         probabilities=normalised,
         depth_band=depth_band,
         rationale=rationale,
+        band_project_count=band_project_count,
     )
 
 
@@ -499,7 +522,8 @@ def validate_against_cases(
     -------
     dict
         Keys:
-        - ``accuracy`` (float): Fraction of correct predictions (0.0–1.0).
+        - ``accuracy`` (float or None): Fraction of correct predictions
+          (0.0–1.0); None (not established) when no case study is given.
         - ``total`` (int): Number of case studies evaluated.
         - ``correct`` (int): Number of correct predictions.
         - ``incorrect`` (int): Number of incorrect predictions.
@@ -514,8 +538,9 @@ def validate_against_cases(
     0.75
     """
     if not case_studies:
+        # No case, no accuracy: 0.0 would read as every prediction wrong.
         return {
-            "accuracy": 0.0,
+            "accuracy": None,
             "total": 0,
             "correct": 0,
             "incorrect": 0,
@@ -621,10 +646,14 @@ def _classify_depth(depth_m: float) -> Optional[str]:
     return None
 
 
-def _describe(values: list) -> dict[str, float]:
-    """Return min/max/mean/count for a numeric list."""
+def _describe(values: list) -> dict[str, Optional[float]]:
+    """Return min/max/mean/count for a numeric list.
+
+    An empty list gives count 0 and min, max and mean None: no value is
+    established, which is not the same as a value of zero (F2, #7104).
+    """
     if not values:
-        return {"count": 0, "min": 0.0, "max": 0.0, "mean": 0.0}
+        return {"count": 0, "min": None, "max": None, "mean": None}
     return {
         "count": len(values),
         "min": min(values),

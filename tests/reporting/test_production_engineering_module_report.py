@@ -315,6 +315,17 @@ def test_wrong_pi_value_fails_oracle():
 def test_report_records_revision_e_and_f15():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "<b>F15, fixed (revision E).</b>" in page and "<code>pi_diagnostics</code>" in page
+    assert "either input triggered mobility_change at step 3" in page
+
+
+def test_triage_table_includes_current_oil_rates(results):
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    table = page.split("Table 4c.")[0].rsplit("<table>", 1)[1]
+    assert "<th>Current oil rate (STB/d)</th>" in table
+    pi = results["pi"]
+    for row in pi["triage"]:
+        rate = row["current"].get("q_oil_stb_d", pi["inputs"]["base_test"]["q_oil_stb_d"])
+        assert f"<td>{row['case']}</td><td>{rate:g}</td><td>{row['cause']}</td>" in table
 
 
 # Revision F: test quality credits written from the criteria of section 4,
@@ -377,6 +388,18 @@ def test_report_records_revision_f_and_f16_f17():
     for marker in ("<b>F16, fixed (revision F).</b>", "<b>F17, fixed (revision F).</b>",
                    "<b>F18, open (revision F).</b>", "Table 3d.", "Table 4e.", "Table 4f."):
         assert marker in page
+
+
+def test_f17_reports_the_separator_pressure_that_earned_full_credit(results):
+    fields = results["quality"]["cases"][0]["fields"]
+    invalid = dict(fields, static_wellhead_pressure_psi=-100, flowing_wellhead_pressure_psi=50)
+    assert quality_hand(invalid) == 85
+    assert quality_hand(dict(invalid, separator_pressure_psi=10)) == 100
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("F17: invalid records", "<b>F17, fixed"):
+        assert "separator pressure of 10 psi" in page.split(marker)[1].split("gave")[0]
+    assert "static WHP -100 psi, FWHP 50 psi, separator 10 psi (F17)" in results["quality"]["refusals"]
+    assert "FWHP 50 psi, separator 10 psi (F17)" in page.split("Table 4f.")[0]
 
 
 # Revision G: nonlinearity flags written from the rules of section 4,

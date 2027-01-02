@@ -252,11 +252,13 @@ def screen_preload_sequence(
             reasons = []
             rate = None
             if stage.name == 'preload' and previous is not None:
-                load_change = sample.applied_load_kn - previous.applied_load_kn
+                load_change = (_decimal_input(sample.applied_load_kn)
+                               - _decimal_input(previous.applied_load_kn))
                 depth_change = sample.penetration_m - previous.penetration_m
                 if load_change > 0:
-                    rate = depth_change / load_change
-                if 0 <= load_change <= criteria.small_load_increment_fraction * target_preload_per_leg_kn:
+                    rate = depth_change / float(load_change)
+                if 0 <= load_change <= (_decimal_input(criteria.small_load_increment_fraction)
+                                        * _decimal_input(target_preload_per_leg_kn)):
                     if load_change == 0 and depth_change > 0:
                         reasons.append('penetration_at_constant_preload_step')
                     elif rate is not None and not within_limit(

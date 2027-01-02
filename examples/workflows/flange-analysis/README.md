@@ -19,7 +19,7 @@ python -m pytest 'tests/workflows/test_durable_workflows.py::test_workflow_regis
 The engine emits `results/input.yml`; the workflow writes a summary JSON,
 a per-check CSV and a self-contained HTML report under `results/flange_analysis`.
 Each check carries units, demand, allowable, utilization, pass/fail and its
-validated clause. Generated outputs are not tracked.
+assumed clause locator. Generated outputs are not tracked.
 
 ## Published validation
 
@@ -83,9 +83,10 @@ The golden full-rating case remains the published uniform-hub example.
 
 The calculation references ASME VIII-1, 2019 Edition, Appendix 2. The vendored
 clause index contains metadata and original paraphrases, not standard text.
-Citation metadata and resolution are checked before results are returned.
-The hub polynomial/cofactor equations implement Table 2-7.1; the three linear
-systems use Cramer's rule, equivalent to the expanded equations (18)–(27).
+The automated check resolves the page and matches its code ID, publisher and
+revision. Clause mappings, stress limits and sketch-dependent neck bounds are
+**assumed pending licensed verification**. This includes the mapping of the
+three Cramer solves to Table 2-7.1 equations (18)–(27).
 
 The hub limit at each condition is the smaller of the flange-material bound
 and the neck-material bound. `design.Sn_operating` and `design.Sn_seating` are

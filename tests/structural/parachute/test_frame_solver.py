@@ -230,3 +230,13 @@ class TestGT1RFrameEquilibrium:
             result = self._solve_gt1r(F)
             total_ry = sum(r["fy"] for r in result.reactions.values())
             assert abs(total_ry - F) / F < 0.001
+
+
+@pytest.mark.parametrize("key", ["E", "A", "I"])
+@pytest.mark.parametrize("invalid", [-10, 0, math.inf, math.nan])
+def test_cantilever_stiffness_domain(key, invalid):
+    # TestCantileverBeam uses PL³/(3EI). Negative I reverses tip motion.
+    section = dict(E=29e6, A=5, I=10)
+    section[key] = invalid
+    with pytest.raises(ValueError, match=key):
+        FrameElement2D(1, 1, 2, 0, 0, 100, 0, **section)

@@ -360,9 +360,10 @@ def build_results():
             "comparator_criterion": "relative difference <= 1e-6 before output rounding",
             "diagnostic_serialization": {
                 "difference_resolution_percent": 10**-DIAGNOSTIC_DECIMALS,
-                "geometry_resolution_m": 10**-DIAGNOSTIC_DECIMALS,
+                "pre_export_geometry_step_m": 10**-DIAGNOSTIC_DECIMALS,
+                "json_significant_figures": 6,
                 "closure_envelope_tie_rule": "smallest closure margin at diagnostic resolution; violations precede passes on a tie, then declared offset order",
-                "basis": "nearest resolution for diagnostic differences, closure values/margins and shape coordinates; statuses use unrounded values"},
+                "basis": "Diagnostic differences, closure values, margins and shape coordinates are quantised before JSON rounding. Statuses use unrounded values."},
             "stress_comparator_evidence": stress_evidence(cases),
             "cases": cases}
 

@@ -76,7 +76,12 @@ include overstrength.
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 from typing import Any, Sequence
+
+from digitalmodel.common import validate
+from digitalmodel.common.limits import within_limit
+from digitalmodel.structural.rack_floor_load import rack_footprint
 
 __all__ = [
     "PSF_TO_KPA",
@@ -136,9 +141,20 @@ def _num(name: str, value: Any, *, positive: bool = False, nonneg: bool = False)
 
 
 def presumptive_soil_values(soil_class: int) -> dict:
-    """IBC 2021 Table 1806.2 row for ``soil_class`` (1 to 5), with kPa values."""
-    if isinstance(soil_class, bool) or soil_class not in IBC_TABLE_1806_2:
-        raise ValueError("soil_class must be one of 1, 2, 3, 4, 5 (IBC Table 1806.2)")
+    """IBC 2021 Table 1806.2 row for ``soil_class`` (1 to 5), with kPa values.
+
+    Accepted input: a real scalar (Python or NumPy integer or float, Decimal)
+    equal to a whole number from 1 to 5. Booleans, time values, masked, complex,
+    NaN, None and text are refused.
+    """
+    msg = "soil_class must be one of 1, 2, 3, 4, 5 (IBC Table 1806.2)"
+    try:
+        number = validate.in_range("soil_class", soil_class, 1, 5)
+    except ValueError as exc:
+        raise ValueError(msg) from exc
+    if not number.is_integer():
+        raise ValueError(msg)
+    soil_class = int(number)
     row = dict(IBC_TABLE_1806_2[soil_class])
     row["soil_class"] = soil_class
     row["vertical_kpa"] = row["vertical_psf"] * PSF_TO_KPA
@@ -220,36 +236,53 @@ def equipment_pad_bearing_check(
     nominal wind force ``W`` for ``"wind"``. ``force_height_m`` is its height
     above the pad base (soil contact); anchor uplift uses the same lever.
     ``eccentricity_m`` is the static offset of the equipment weight from the pad
-    centre along ``L``, taken in the direction of the lateral force.
+    centre along ``L``. Seismic and wind loads reverse, so its sign is ignored:
+    the checks take ``|e|``, the offset towards the leeward toe, which is the
+    adverse direction for bearing and overturning, so +e and -e give the same
+    result.
+
+    Accepted inputs (``digitalmodel.common.validate``): equipment_weight_kn > 0;
+    pad_dims_m two finite values, each > 0; soil_allowable_bearing_kpa None or
+    > 0; soil_class None or a whole number 1 to 5; lateral_force_kn,
+    force_height_m and pad_weight_kn >= 0; sds None or >= 0 (needed for
+    seismic, and checked whenever given); eccentricity_m finite, either sign;
+    anchor_spacing_m None or > 0; lateral_load the text "seismic" or "wind".
+    Booleans, NumPy booleans, masked entries, NaN, infinity, timedelta,
+    datetime, complex values and text are refused for every numeric input.
     """
-    we = _num("equipment_weight_kn", equipment_weight_kn, positive=True)
-    if isinstance(pad_dims_m, (str, bytes)) or len(pad_dims_m) != 2:
+    we = validate.positive("equipment_weight_kn", equipment_weight_kn)
+    try:
+        dims = validate.finite_values("pad_dims_m", pad_dims_m)
+    except ValueError as exc:
+        raise ValueError("pad_dims_m must be (L, B), two finite numbers") from exc
+    if dims.shape != (2,):
         raise ValueError("pad_dims_m must be (L, B)")
-    length = _num("pad length", pad_dims_m[0], positive=True)
-    width = _num("pad width", pad_dims_m[1], positive=True)
-    wpad = _num("pad_weight_kn", pad_weight_kn, nonneg=True)
-    h_force = _num("lateral_force_kn", lateral_force_kn, nonneg=True)
-    lever = _num("force_height_m", force_height_m, nonneg=True)
-    ecc = _num("eccentricity_m", eccentricity_m)
-    if lateral_load not in ("seismic", "wind"):
+    length = validate.positive("pad length", dims[0])
+    width = validate.positive("pad width", dims[1])
+    wpad = validate.non_negative("pad_weight_kn", pad_weight_kn)
+    h_force = validate.non_negative("lateral_force_kn", lateral_force_kn)
+    lever = validate.non_negative("force_height_m", force_height_m)
+    ecc = abs(validate.finite("eccentricity_m", eccentricity_m))
+    if not isinstance(lateral_load, str) or lateral_load not in ("seismic", "wind"):
         raise ValueError("lateral_load must be 'seismic' or 'wind'")
+    s = None if sds is None else validate.non_negative("sds", sds)
+    d_anchor = None if anchor_spacing_m is None else validate.positive("anchor_spacing_m", anchor_spacing_m)
 
     soil = None
     if soil_class is not None:
         soil = presumptive_soil_values(soil_class)
     if soil_allowable_bearing_kpa is not None:
-        allowable = _num("soil_allowable_bearing_kpa", soil_allowable_bearing_kpa, positive=True)
+        allowable = validate.positive("soil_allowable_bearing_kpa", soil_allowable_bearing_kpa)
         allowable_source = "user supplied"
     elif soil is not None:
         allowable = soil["vertical_kpa"]
-        allowable_source = "IBC 2021 Table 1806.2, class %d" % soil_class
+        allowable_source = "IBC 2021 Table 1806.2, class %d" % soil["soil_class"]
     else:
         raise ValueError("give soil_allowable_bearing_kpa or soil_class")
 
     if lateral_load == "seismic":
-        if sds is None:
+        if s is None:
             raise ValueError("sds is needed for lateral_load='seismic'")
-        s = _num("sds", sds, nonneg=True)
         k_bear, k_stab, k_h = 1.0 + 0.14 * s, 0.6 - 0.14 * s, 0.7
         combos = {"bearing": "ASCE 7-16 12.4.2.3 (5): (1.0 + 0.14 SDS) D + 0.7 Eh",
                   "stability": "ASCE 7-16 12.4.2.3 (8): (0.6 - 0.14 SDS) D + 0.7 Eh"}
@@ -263,10 +296,10 @@ def equipment_pad_bearing_check(
     m_lat = h_f * lever
 
     # Bearing: worst of gravity alone (D) and the lateral combination.
-    gravity = _pressure(dead, we * ecc if ecc >= 0 else -we * ecc, length, width)
+    gravity = _pressure(dead, we * ecc, length, width)
     p_b = k_bear * dead
     m_b = m_lat + k_bear * we * ecc
-    lateral = _pressure(p_b, abs(m_b), length, width)
+    lateral = _pressure(p_b, m_b, length, width)
     cases = [("D", gravity), (combos["bearing"], lateral)]
     if any(c["q_max_kpa"] is None for _, c in cases):
         gov_name, gov = next((n, c) for n, c in cases if c["q_max_kpa"] is None)
@@ -309,8 +342,8 @@ def equipment_pad_bearing_check(
                    "required_ratio": 1.0, "basis": basis, "combination": combos["stability"]}
 
     anchorage = None
-    if anchor_spacing_m is not None:
-        d = _num("anchor_spacing_m", anchor_spacing_m, positive=True)
+    if d_anchor is not None:
+        d = d_anchor
         t = max(m_lat / d - k_stab * we / 2.0, 0.0)
         anchorage = {"tension_per_side_kn": t, "shear_kn": h_f, "anchor_spacing_m": d,
                      "combination": combos["stability"],
@@ -353,80 +386,97 @@ ACI_318_19_TABLE_7_3_1_1 = {
 }
 
 
+_OMITTED = object()
+
+
 def rack_floor_load_screen(
     rack_weight_kn: float,
-    footprint_m: Sequence[float],
+    footprint_m: Mapping[str, float],
     aisle_pitch_m: float,
     slab_span_m: float,
     live_load_allowance_kpa: float,
-    slab_thickness_m: float | None = None,
+    slab_thickness_m: float | object = _OMITTED,
     support: str = "simply_supported",
     fy_psi: float = 60000.0,
-    concentrated_load_allowance_kn: float | None = None,
+    concentrated_load_allowance_kn: float | object = _OMITTED,
 ) -> dict:
     """Rack weight against a floor live-load allowance, with a span-to-depth flag.
 
-    ``footprint_m`` is ``(width, depth)`` of one rack; ``aisle_pitch_m`` is the
-    distance between row centrelines (rack depth plus aisle), so one rack's bay
-    is ``width x aisle_pitch_m``. The allowances are the caller's (design live
-    load of the floor and its concentrated load); none are held here.
+    ``footprint_m`` is the mapping ``{"depth": ..., "width": ...}`` of one rack
+    (:func:`digitalmodel.structural.rack_floor_load.rack_footprint`); a bare
+    pair is refused because the two rack screens once read it in opposite
+    orders. ``aisle_pitch_m`` is the distance between row centrelines (rack
+    depth plus aisle), so one rack's bay is ``width x aisle_pitch_m``. The
+    allowances are the caller's (design live load of the floor and its
+    concentrated load per leg); none are held here.
+
+    Accepted domain: every number, including both footprint values, is a
+    positive finite real scalar (Python or NumPy integer or float); booleans,
+    NumPy booleans, masked entries, NaN, infinity, None, time values, complex
+    values and text are refused. ``aisle_pitch_m`` is at least the rack depth.
+    ``support`` is a key of :data:`ACI_318_19_TABLE_7_3_1_1`. Omit
+    ``slab_thickness_m`` or ``concentrated_load_allowance_kn`` to leave that
+    check not established; ``detailed_analysis_needed`` is then True, because
+    the screen has not cleared it. Values on a limit (to 1e-9 relative) pass.
     """
-    w = _num("rack_weight_kn", rack_weight_kn, positive=True)
-    if isinstance(footprint_m, (str, bytes)) or len(footprint_m) != 2:
-        raise ValueError("footprint_m must be (width, depth)")
-    width = _num("rack width", footprint_m[0], positive=True)
-    depth = _num("rack depth", footprint_m[1], positive=True)
-    pitch = _num("aisle_pitch_m", aisle_pitch_m, positive=True)
-    if pitch < depth and not math.isclose(pitch, depth, rel_tol=1e-9):
+    w = validate.positive("rack_weight_kn", rack_weight_kn)
+    depth, width = rack_footprint(footprint_m, allow_pair=False)
+    pitch = validate.positive("aisle_pitch_m", aisle_pitch_m)
+    if not within_limit(depth, pitch):
         raise ValueError("aisle_pitch_m must be at least the rack depth")
-    span = _num("slab_span_m", slab_span_m, positive=True)
-    allow = _num("live_load_allowance_kpa", live_load_allowance_kpa, positive=True)
-    if support not in ACI_318_19_TABLE_7_3_1_1:
+    span = validate.positive("slab_span_m", slab_span_m)
+    allow = validate.positive("live_load_allowance_kpa", live_load_allowance_kpa)
+    if not isinstance(support, str) or support not in ACI_318_19_TABLE_7_3_1_1:
         raise ValueError("support must be one of " + ", ".join(ACI_318_19_TABLE_7_3_1_1))
-    fy = _num("fy_psi", fy_psi, positive=True)
+    fy = validate.positive("fy_psi", fy_psi)
 
     uniform = w / (width * pitch)
     footprint = w / (width * depth)
     leg = w / 4.0
     not_established: list[str] = []
-    conc_util = None
-    if concentrated_load_allowance_kn is None:
-        not_established.append("concentrated load check: no concentrated_load_allowance_kn given")
+    leg_util = None
+    if concentrated_load_allowance_kn is _OMITTED:
+        not_established.append("leg load check: no concentrated_load_allowance_kn given")
     else:
-        conc = _num("concentrated_load_allowance_kn", concentrated_load_allowance_kn, positive=True)
-        conc_util = leg / conc
+        conc = validate.positive("concentrated_load_allowance_kn", concentrated_load_allowance_kn)
+        leg_util = leg / conc
 
     factor = 1.0 if fy == 60000.0 else 0.4 + fy / 100000.0
     h_min = span / ACI_318_19_TABLE_7_3_1_1[support] * factor
-    if slab_thickness_m is None:
+    if slab_thickness_m is _OMITTED:
         thick = None
         deflection_needed = None
         not_established.append("span-to-depth flag: no slab_thickness_m given")
     else:
-        thick = _num("slab_thickness_m", slab_thickness_m, positive=True)
-        deflection_needed = thick < h_min
+        thick = validate.positive("slab_thickness_m", slab_thickness_m)
+        deflection_needed = not within_limit(h_min, thick)
 
     u_util = uniform / allow
-    detailed = (
-        u_util > 1.0 or footprint / allow > 1.0
-        or (conc_util is not None and conc_util > 1.0)
+    f_util = footprint / allow
+    exceeded = (
+        not within_limit(u_util, 1.0) or not within_limit(f_util, 1.0)
+        or (leg_util is not None and not within_limit(leg_util, 1.0))
         or bool(deflection_needed)
     )
     return {
         "uniform_load_kpa": uniform,
         "uniform_utilisation": u_util,
         "footprint_pressure_kpa": footprint,
-        "footprint_utilisation": footprint / allow,
+        "footprint_utilisation": f_util,
         "leg_load_kn": leg,
-        "concentrated_utilisation": conc_util,
+        "leg_load_utilisation": leg_util,
         "minimum_thickness_m": h_min,
         "slab_thickness_m": thick,
         "deflection_check_needed": deflection_needed,
-        "detailed_analysis_needed": detailed,
+        "limit_exceeded": exceeded,
+        "detailed_analysis_needed": exceeded or bool(not_established),
         "not_established": not_established,
         "edition_basis": "ACI 318-19 Table 7.3.1.1 (normalweight concrete); allowances user supplied",
         "notes": [
             "both local footprint pressure and uniform bay load are screened against the allowance",
+            "leg_load_utilisation is the load on one of four legs over the concentrated "
+            "load allowance; it is not the midspan moment check of "
+            "rack_floor_load.concentrated_moment_utilisation",
             "slab flexure, shear and punching under the legs are not checked",
         ],
         "notice": SCREENING_NOTICE,
@@ -469,6 +519,7 @@ def wind_force_on_equipment(
 
 
 def _shortlist(catalog_path, z_req_in3: float, fy_ksi: float, count: int) -> dict:
+    import re
     from numbers import Integral
 
     from digitalmodel.section_catalog import load_shapes, normalize_designation
@@ -481,13 +532,18 @@ def _shortlist(catalog_path, z_req_in3: float, fy_ksi: float, count: int) -> dic
     ok, excluded = [], []
     for name, row in shapes.items():
         name = normalize_designation(str(name))
-        weight = float(name.split("x")[1])
+        match = re.fullmatch(r"W([0-9]+)x([0-9]+(?:\.[0-9]+)?)", name)
+        if not match or float(match[1]) <= 0:
+            raise ValueError(f"invalid W-shape designation {name!r}")
+        weight = _num(f"designation {name} weight", float(match[2]), positive=True)
         if not isinstance(row, dict):
             raise ValueError(f"catalogue row {name} must be a mapping")
         bf, tf, d, k_des, tw, zx = (
             _num(f"{name} {key}", row.get(key), positive=True)
             for key in ("bf", "tf", "d", "k_des", "tw", "Zx")
         )
+        if not tf <= k_des < d / 2 or tw >= bf:
+            raise ValueError(f"catalogue row {name} needs tf <= k_des < d/2 and tw < bf")
         flange = bf / (2.0 * tf)
         web = (d - 2.0 * k_des) / tw
         entry = {"designation": name, "weight_lb_per_ft": weight, "zx_in3": zx,

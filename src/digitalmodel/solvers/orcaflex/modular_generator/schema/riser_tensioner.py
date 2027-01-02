@@ -27,9 +27,10 @@ class RiserTensioner(BaseModel):
 
         T_i = (total_tension / count) * L / dz,   L0 = L - T_i / stiffness
 
-    where L is the link length and dz its vertical extent. The tension is a
-    target for the initial geometry; static equilibrium changes it by
-    stiffness x (top displacement along the link).
+    where L is the link length and dz its vertical extent. At equilibrium,
+    relative motion changes both link extension and force direction. The
+    rise-only linearisation applies for vertical relative motion or when
+    horizontal coupling cancels across the links.
 
     Attributes:
         name: Prefix for the link names (``<name>_1`` ... ``<name>_<count>``).
@@ -56,9 +57,10 @@ class RiserTensioner(BaseModel):
         ...,
         gt=0,
         description=(
-            "Target total vertical link tension in the generated geometry (kN); "
-            "the static value is lower by vertical tensioner stiffness x top rise "
-            "(linearised)."
+            "Target total vertical link tension in the generated geometry (kN). "
+            "The linearised static value is the target minus vertical tensioner "
+            "stiffness x top rise only for vertical relative motion or when "
+            "horizontal coupling cancels."
         ),
     )
     stiffness: float = Field(..., gt=0, description="Stiffness per unit (kN/m)")

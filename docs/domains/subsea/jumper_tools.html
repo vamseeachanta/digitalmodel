@@ -101,8 +101,10 @@ Curve (2019), equations (1), (3), (4), (9), (10) and (14)</a> establishes force
 balance, arc length and tension. Its y origin is translated downward by a to
 place touchdown at z = 0. The hyperbolic identity cosh²u − sinh²u = 1 gives
 s² = h(h + 2a). Combining it with T² = H² + (ws)² gives T = H + wh.
-The implementation uses inverse sinh to preserve small h/a and rejects length
-infeasibility without silently truncating suspended length.</p>
+The implementation uses inverse sinh to preserve small h/a. When s and L
+agree within a relative tolerance of 1e-9, the entire length L is suspended
+and touchdown is at the origin. A shorter line outside this tolerance is
+infeasible.</p>
 <p>This is a static, inextensible, perfectly flexible line under uniform vertical
 load. It excludes bending stiffness, current, axial extension, soil resistance,
 friction, buoyancy transitions and dynamic effects. It cannot establish a rigid
@@ -174,7 +176,19 @@ counts between views raise an error. Macros, external links
 and Excel formulas are not executed. Missing or stale cached values are not
 promoted to validated engineering results. Extraction records can contain private
 sheet names or formula text and require a separate publication review.</p>
-<p>Spreadsheet comparison and design-code checks are NOT_EVALUATED. Qualification
+<p>To compare selected formulas, first confirm that the Python outputs and
+spreadsheet cells use the same units. For example, if the Area sheet stores
+pipe area in square metres at B1, pass the section result as follows.</p>
+<pre>differences = extraction.cached_differences({("Area", "B1"): section.pipe_area_m2})</pre>
+<p>Each difference is the calculated value minus the stored value. Supply at
+least one exact sheet and cell pair. Each pair must identify one formula, and
+both values and their difference must be finite real numbers. Even a zero
+difference leaves cache freshness and workbook equivalence unverified.</p>
+<p>Three synthetic cases in <code>test_jumper_touchdown.py</code> compare
+section area, suspended and grounded lengths, hang-off angle and mesh
+coordinates against results recalculated in LibreOffice Calc. The test records
+the cell formulas and expected values. It runs without a spreadsheet engine.</p>
+<p>Original workbook comparison and design-code checks are NOT_EVALUATED. Qualification
 requires the source workbooks, formula-to-API mapping, units and assumptions,
 and at least two independently reviewed reference cases for each calculator.
 Configuration optimization and workbook-specific FE conventions require those

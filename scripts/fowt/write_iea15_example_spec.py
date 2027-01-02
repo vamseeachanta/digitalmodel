@@ -10,8 +10,9 @@ golden models in ``tests/solvers/orcaflex/modular_generator/goldens/``
 """
 from __future__ import annotations
 
-import shutil
+import subprocess
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import yaml
 
@@ -39,17 +40,33 @@ HEADER = (
 
 
 def _write(spec: dict, path: Path, golden: Path, header: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(header + yaml.safe_dump(spec, sort_keys=False, width=100),
-                    encoding="utf-8", newline="\n")
-    if golden.exists():
-        shutil.rmtree(golden)
-    ModularModelGenerator(path).generate(golden)
-    # The input manifest hashes platform-dependent line endings; the golden
-    # test compares normalised text instead, so the manifest is not kept.
-    (golden / "input-manifest.json").unlink(missing_ok=True)
-    for item in golden.rglob("*.yml"):
-        item.write_bytes(item.read_bytes().replace(b"\r\n", b"\n"))
+    # Stage the spec and model together. Only publish the generated YAML files.
+    golden.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=golden.parent) as temp:
+        source = Path(temp) / path.name
+        source.write_text(header + yaml.safe_dump(spec, sort_keys=False, width=100),
+                          encoding="utf-8", newline="\n")
+        model = Path(temp) / "model"
+        ModularModelGenerator(source).generate(model)
+        outputs = {item: golden / item.relative_to(model) for item in model.rglob("*.yml")}
+        outputs[source] = path
+        for item, target in outputs.items():
+            item.write_bytes(item.read_bytes().replace(b"\r\n", b"\n"))
+            if target.resolve() != target.absolute():
+                raise FileExistsError(f"Refusing linked output {target}")
+            if target.exists():
+                current = target.read_bytes().replace(b"\r\n", b"\n")
+                if current != item.read_bytes():
+                    # A changed output may replace only an unedited repository fixture.
+                    original = subprocess.run(
+                        ["git", "show", f"HEAD:./{target.name}"], cwd=target.parent,
+                        capture_output=True,
+                    )
+                    if original.returncode or original.stdout != current:
+                        raise FileExistsError(f"Refusing to replace local changes in {target}")
+        for item, target in outputs.items():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            item.replace(target)
 
 
 def main() -> int:

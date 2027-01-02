@@ -1,0 +1,1 @@
+- The Re=100 cylinder settled-cycles check (`settled_cycle_statistics`) evaluates its half-window test with the shared `relative_error` operator (strict `<`, no denominator floor) and returns both records under the new `SettledCycles.criteria` field; verdicts are unchanged (#8262).

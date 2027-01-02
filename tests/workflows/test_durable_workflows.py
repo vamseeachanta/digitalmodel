@@ -46,6 +46,7 @@ _INPUT_COMPANIONS = {
     ),
     "ocimf-tanker-loads": ("data/ocimf_vlcc_coefficients.csv",),
     "orcawave-input-prep": ("spec.yml", "sample_box.gdf"),
+    "rao-read-across": ("data/reference_barge.yml", "data/candidate_barge.yml"),
     "response-spectrum": ("data/elcentro_ns_1940.txt",),
     "ship-design-seasam": (
         "fatigue_data.csv",
@@ -2232,6 +2233,17 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
             200 * 2.5 * 6.72605**3 / 1.51949753540689e12, rel=1e-9)
         assert rows.loc[1488.0, "status"].startswith("NOT_EVALUATED")
         assert pd.isna(rows.loc[1488.0, "lcf_damage"])
+    elif workflow["id"] == "rao-read-across":
+        # #711: the plots go inside results/, one amplitude and one phase per vessel.
+        results = Path(cfg["Analysis"]["result_folder"])
+        assert sorted(p.name for p in results.glob("*.html")) == sorted(
+            Path(output).name for output in workflow["outputs"]
+        )
+        assert not list(results.parent.glob("results*.html"))
+        for output in workflow["outputs"]:
+            html = (output_root / output).read_text(encoding="utf-8")
+            kind = "Amplitude" if output.endswith("_amp.html") else "Phase"
+            assert f"{kind} RAOs, Draught: operating" in html
     else:
         raise AssertionError(f"Missing workflow assertion for {workflow['id']}")
 
@@ -2790,8 +2802,8 @@ def test_liquefaction_seed_idriss_closed_form():
     # rd piecewise (Liao & Whitman 1986)
     assert stress_reduction_factor(3.0) == pytest.approx(1.0 - 0.00765 * 3.0)
     assert stress_reduction_factor(15.0) == pytest.approx(1.174 - 0.0267 * 15.0)
-    # MSF = 174 / Mw^2.56
-    assert magnitude_scaling_factor(7.0) == pytest.approx(174.0 / 7.0**2.56)
+    # MSF = 10^2.24 / Mw^2.56 (Youd et al. 2001 Eq. 24, #9689)
+    assert magnitude_scaling_factor(7.0) == pytest.approx(10**2.24 / 7.0**2.56)
     # CSR closed form
     rd = stress_reduction_factor(3.0)
     assert cyclic_stress_ratio(0.25, 54.0, 34.0, rd) == pytest.approx(
