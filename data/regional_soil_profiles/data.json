@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "database": "regional_soil_profiles",
-  "description": "Published soil profiles grouped by region and soil type. Each parameter names a row of data/geotechnical/geotech_database.yaml; values, units, depth ranges and confidence grades are resolved from that row. A region without a row is listed with the gap named; no value is filled in.",
+  "description": "Published soil profiles grouped by region and soil type. Each parameter names a row of data/geotechnical/geotech_database.yaml or of rows.yaml in this folder (rows read later); values, units, depth ranges and confidence grades are resolved from that row. A region without a row is listed with the gap named; no value is filled in.",
   "regions": [
     {
       "id": "gulf_of_mexico",
@@ -26,7 +26,7 @@
     {
       "id": "west_africa",
       "label": "West Africa",
-      "not_established": "no row of the geotechnical database comes from West Africa; soft clay profiles there need a public, free source read with locators"
+      "not_established": "only a deepwater clay summary from unnamed Gulf of Guinea sites (source RS01, grade B); no measured site profile, no unit weight, no sand row and no CPT summary"
     }
   ],
   "profiles": [
@@ -91,6 +91,25 @@
       },
       "not_established": {
         "su_profile": "no row gives su, unit weight or depth range for the Luva clay"
+      }
+    },
+    {
+      "id": "gulf_of_guinea_deepwater_clay",
+      "region": "west_africa",
+      "soil_type": "clay",
+      "sites": ["Gulf of Guinea deepwater clay sites (600 to 1,300 m water depth)"],
+      "description": "Gulf of Guinea deepwater soft clay: a summary of piston samples from 600 to 1,300 m water depth, up to 8 m below the seabed (RS01). The su range spans 0-20 m depth; it is a range, not a law with depth.",
+      "parameters": {
+        "water_content_at_seabed_percent": "RP01",
+        "water_content_at_8_m_percent": "RP02",
+        "void_ratio": "RP03",
+        "su_range_kpa": "RP04",
+        "sensitivity": "RP05"
+      },
+      "not_established": {
+        "total_unit_weight_kn_m3": "source RS01 gives no unit weight",
+        "su_gradient_kpa_per_m": "source RS01 gives a range over 20 m, not a strength law with depth",
+        "plasticity_index_and_liquid_limit": "RS01 prints them as general values at the seabed and at 8 m; not transcribed in this slice"
       }
     }
   ]
