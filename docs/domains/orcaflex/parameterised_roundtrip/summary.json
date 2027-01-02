@@ -1,7 +1,7 @@
 {
   "generator": "src/digitalmodel/solvers/orcaflex/parameterised_model.py",
   "table": "roundtrip.jsonl",
-  "table_sha256": "0f0867d5e98c309ea2b23716be3ace725fbf91f212ed87e1458c716f05360dd7",
+  "table_sha256": "73351be03c4798ae2009259bef3c6686c6f597c144f6998309f5dc0ed33c1ac6",
   "schema": "digitalmodel.orcaflex.parameterised-model/0.1",
   "models": 508,
   "status": {
@@ -179,13 +179,10 @@
     "Environment.WaveTrains": {
       "objects": 495,
       "keys": 3768,
-      "keys_in_spec": 3173,
-      "fraction": 0.8421,
+      "keys_in_spec": 3473,
+      "fraction": 0.9217,
       "residual": {
         "WaveCurrentSpeedInWaveDirectionAtMeanWaterLevel": 242,
-        "WaveSpectrumMaxRelFrequency": 101,
-        "WaveSpectrumMinRelFrequency": 101,
-        "WaveSpectrumMaxComponentFrequencyRange": 98,
         "WaveUserSpecifiedComponentPeriod, WaveUserSpecifiedComponentAmplitude, WaveUserSpecifiedComponentPhaseLag": 7,
         "<operation Deleted>": 6,
         "<operation New>": 6,

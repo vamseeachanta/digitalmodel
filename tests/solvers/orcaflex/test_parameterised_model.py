@@ -110,6 +110,7 @@ def test_extract_names_in_scope_parameters(model):
     assert env["seabed_shear_stiffness"] is None
     assert env["wave_trains"]["Wave1"] == {
         "wave_type": "JONSWAP", "direction": 180, "hs": 4.5, "tz": 8, "gamma": 3.3,
+        "spectrum_min_rel_frequency": 0.5,
     }
     assert env["current_profile"] == [
         {"depth": 0, "factor": 1, "rotation": 0},
@@ -135,7 +136,7 @@ def test_residual_is_named_per_type(model):
     ext = extract(model)
     env = ext.coverage["Environment"]
     assert env.residual == {"SeaSurfaceClarity": 1}
-    assert ext.coverage["Environment.WaveTrains"].residual == {"WaveSpectrumMinRelFrequency": 1}
+    assert ext.coverage["Environment.WaveTrains"].residual == {}
     assert ext.coverage["LineTypes"].residual == {"Pen": 1}
     assert ext.coverage["Vessels"].residual == {"IncludeWindLoad": 1}
     assert ext.coverage["Lines"].keys_in_spec == ext.coverage["Lines"].keys
@@ -868,3 +869,78 @@ def test_saved_grid_point_accepts_equal_numeric_spellings():
     del row["pressure"]
     with pytest.raises(SpecApplicationError, match="expected"):
         apply_spec(model, spec)
+
+
+SPECTRUM_KEYS = {
+    "WaveSpectrumMinRelFrequency": "spectrum_min_rel_frequency",
+    "WaveSpectrumMaxRelFrequency": "spectrum_max_rel_frequency",
+    "WaveSpectrumMaxComponentFrequencyRange": "spectrum_max_component_frequency_range",
+}
+
+
+def _wave_model(values: str) -> ModelText:
+    return parse_model_text(
+        "Environment:\n  WaveTrains:\n    - Name: Wave1\n      WaveType: JONSWAP\n" + values
+    )
+
+
+def test_spectrum_discretisation_is_in_the_spec():
+    model = _wave_model(
+        "      WaveSpectrumMinRelFrequency: 0.5\n      WaveSpectrumMaxRelFrequency: 10\n"
+        "      WaveSpectrumMaxComponentFrequencyRange: 5e-2\n"
+    )
+    ext = extract(model)
+    wave = ext.spec["environment"]["wave_trains"]["Wave1"]
+    assert wave == {
+        "wave_type": "JONSWAP", "spectrum_min_rel_frequency": 0.5,
+        "spectrum_max_rel_frequency": 10, "spectrum_max_component_frequency_range": 0.05,
+    }
+    assert ext.coverage["Environment.WaveTrains"].residual == {}
+    assert verify_round_trip(model).ok
+    # The unchanged exponent token keeps its spelling; edits are written.
+    assert "5e-2" in render(model, ext.spec)
+    wave["spectrum_min_rel_frequency"] = 3 * 0.1
+    wave["spectrum_max_rel_frequency"] = np.int32(12)
+    edited = parse_model_text(render(model, ext.spec)).data["Environment"]["WaveTrains"][0]
+    assert edited["WaveSpectrumMinRelFrequency"] == 3 * 0.1
+    assert edited["WaveSpectrumMaxRelFrequency"] == 12
+    assert type(edited["WaveSpectrumMaxRelFrequency"]) is int
+
+
+def test_unlimited_component_frequency_range_round_trips():
+    model = _wave_model("      WaveSpectrumMaxComponentFrequencyRange: ~\n")
+    spec = extract(model).spec
+    wave = spec["environment"]["wave_trains"]["Wave1"]
+    assert wave["spectrum_max_component_frequency_range"] is None
+    assert verify_round_trip(model).ok
+    wave["spectrum_max_component_frequency_range"] = 0.05
+    assert apply_spec(model, spec)["Environment"]["WaveTrains"][0][
+        "WaveSpectrumMaxComponentFrequencyRange"] == 0.05
+
+
+@pytest.mark.parametrize("key", SPECTRUM_KEYS)
+@pytest.mark.parametrize("bad", [*INVALID_WING_CELLS, 0, 0.0, -0.1, "1e-999"])
+def test_invalid_spectrum_discretisation_is_refused(key, bad):
+    if bad is None and key == "WaveSpectrumMaxComponentFrequencyRange":
+        pytest.skip("~ means the component ranges are not limited")
+    model = _wave_model(f"      {key}: 0.5\n")
+    spec = extract(model).spec
+    wave = model.data["Environment"]["WaveTrains"][0]
+    wave[key] = bad
+    with pytest.raises(ModelTextError, match=key):
+        extract(model)
+    with pytest.raises(SpecApplicationError, match=key):
+        apply_spec(model, spec)
+    wave[key] = 0.5
+    spec["environment"]["wave_trains"]["Wave1"][SPECTRUM_KEYS[key]] = bad
+    with pytest.raises(SpecApplicationError, match=SPECTRUM_KEYS[key]):
+        apply_spec(model, spec)
+
+
+@pytest.mark.parametrize("key", SPECTRUM_KEYS)
+def test_smallest_positive_spectrum_value_is_accepted(key):
+    model = _wave_model(f"      {key}: 0.5\n")
+    spec = extract(model).spec
+    # 0.1 + 0.2 - 0.3 is the rounding residue callers get; it is above zero.
+    spec["environment"]["wave_trains"]["Wave1"][SPECTRUM_KEYS[key]] = 0.1 + 0.2 - 0.3
+    assert apply_spec(model, spec)["Environment"]["WaveTrains"][0][key] == 0.1 + 0.2 - 0.3

@@ -28,7 +28,7 @@ differ. `Yes`, `No`, `On` and `Off` stay as text, so OrcaFlex enumerations are
 unchanged. No OrcaFlex load, statics or dynamics run is part of these checks; a
 model that round-trips here is not shown to load in OrcaFlex.
 
-## Result, 2026-12-30
+## Result, 2027-01-01
 
 508 text models under `docs/domains/orcaflex/` and `docs/benchmarks/` hold
 top-level `Environment` and `Lines` sections. All 508 pass the four checks. 417
@@ -38,7 +38,7 @@ resolved, so their spec holds only the values set in the file itself.
 | Object type | Objects | Keys | Keys in spec | Coverage |
 | --- | ---: | ---: | ---: | ---: |
 | Environment | 508 | 18,937 | 11,738 | 62.0 % |
-| Environment wave trains | 495 | 3,768 | 3,173 | 84.2 % |
+| Environment wave trains | 495 | 3,768 | 3,473 | 92.2 % |
 | Environment currents | 145 | 1,433 | 1,279 | 89.3 % |
 | Line types | 4,340 | 133,374 | 96,157 | 72.1 % |
 | Vessels | 466 | 9,622 | 3,526 | 36.6 % |
@@ -64,6 +64,17 @@ added-mass properties. The older template spelling (`DragAreaX`, `DragAreaY`,
 `AddedMassCoefficient` share `added_mass_coefficient`, so an object that
 carries both spellings is refused. Pen, visibility, label colour, `Locked`,
 `CharacteristicLength` and `CharacteristicForce` stay in the residual.
+
+For wave trains, the spec also holds the spectrum discretisation:
+`spectrum_min_rel_frequency` and `spectrum_max_rel_frequency` (multiples of
+the spectral peak frequency) and `spectrum_max_component_frequency_range`.
+Each must be a finite real above zero; the component frequency range may
+also be `~`, which Orcina defines as "not limited". Zero, negative values,
+NaN, infinity, booleans, complex values, dates, durations, masked values and
+text other than an exponent token are refused, in the base and in the spec.
+Orcina's page does not state the sign rule; "above zero" is assumed from the
+meaning of the three values. Whether the minimum lies below the maximum is
+not checked.
 
 For wing types, `wing_types[name].coefficients` holds rows of finite real
 `angle`, `lift`, `drag` and `moment` values. All four columns must be present
