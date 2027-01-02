@@ -277,6 +277,87 @@ def dnv_external_collapse_check(
     }
 
 
+def dnv_collapse_required_wall(
+    depth: float,
+    D: float,
+    mat: PipeMaterial,
+    safety_class: str = "normal",
+    t_fab: float = 0.0,
+    t_corr: float = 0.0,
+    f_0: float = 0.005,
+    E: float = _E_STEEL,
+    nu: float = _NU_STEEL,
+    rho_sw: float = _RHO_SW,
+    *,
+    alpha_fab: float = 1.0,
+) -> dict[str, object]:
+    """Smallest wall that meets :func:`dnv_external_collapse_check` (website #1006).
+
+    Solves ``p_water = p_c(t1) / (gamma_m * gamma_sc)`` for t1 (DNV-OS-F101,
+    October 2013, Sec. 5 D401, Eq. 5.10) by bisection on (0, D/2); p_c rises
+    with t1, so the root is unique. The nominal wall is
+    ``t1 + t_fab + t_corr``: pass ``t_corr = 0`` for a condition without
+    corrosion (installation), and the fabrication tolerance as a length (a
+    percentage tolerance is the caller's conversion). Inputs have the meaning
+    and defaults of :func:`dnv_external_collapse_check`, whose
+    ``NOT_EVALUATED`` qualification this result keeps. No rounding to a
+    listed wall is done.
+
+    Args:
+        depth:  Water depth [m], finite and positive (no pressure, no wall).
+        t_fab:  Fabrication tolerance [m], finite and nonnegative.
+        t_corr: Corrosion allowance [m], finite and nonnegative.
+        Other arguments as in :func:`dnv_external_collapse_check`.
+
+    Returns:
+        Dict with ``t1_required``, ``nominal_wall_required``, ``t_fab``,
+        ``t_corr`` and the check result at ``t1_required`` (``utilization``,
+        ``p_water``, ``p_c``, ``p_allowable``, ``f_0``, ``alpha_fab``,
+        ``standard_compliance``, ``not_evaluated``).
+
+    Raises:
+        ValueError: depth is not positive, an allowance is negative, another
+            input is invalid, or no wall below D/2 meets the criterion.
+    """
+    depth = _v.positive("depth", depth)
+    t_fab = _v.non_negative("t_fab", t_fab)
+    t_corr = _v.non_negative("t_corr", t_corr)
+    D = _v.positive("D", D)
+
+    def _check(t1: float) -> dict[str, object]:
+        return dnv_external_collapse_check(
+            depth, D, t1, mat, safety_class=safety_class, f_0=f_0, E=E, nu=nu,
+            rho_sw=rho_sw, alpha_fab=alpha_fab,
+        )
+
+    lo, hi = 0.0, D / 2.0
+    # Largest wall the collapse geometry accepts (t < D/2).
+    top = _check(math.nextafter(hi, 0.0))
+    if top["utilization"] > 1.0:
+        raise ValueError(
+            f"no wall below D/2 meets the collapse criterion at depth {depth:g} m: "
+            f"p_water {top['p_water']:.6g} MPa exceeds p_allowable "
+            f"{top['p_allowable']:.6g} MPa at t1 = D/2"
+        )
+    # 64 halvings reach binary64 resolution of (0, D/2); stop on stagnation.
+    for _ in range(64):
+        mid = 0.5 * (lo + hi)
+        if mid == lo or mid == hi:
+            break
+        if _check(mid)["utilization"] > 1.0:
+            lo = mid
+        else:
+            hi = mid
+    result = _check(hi)
+    result.update({
+        "t1_required": hi,
+        "nominal_wall_required": hi + t_fab + t_corr,
+        "t_fab": t_fab,
+        "t_corr": t_corr,
+    })
+    return result
+
+
 # ---------------------------------------------------------------------------
 # DNV-ST-F101: propagating buckle pressure and check
 # ---------------------------------------------------------------------------

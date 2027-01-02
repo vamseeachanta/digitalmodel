@@ -1,0 +1,1 @@
+- `subsea.pipeline.pipeline_pressure_dnv.dnv_collapse_required_wall`: the wall t1 and nominal wall (t1 + fabrication tolerance + corrosion allowance) at which the DNV-OS-F101 Sec. 5 D401 collapse check reaches utilisation 1 (part of aceengineer-website#1006).
