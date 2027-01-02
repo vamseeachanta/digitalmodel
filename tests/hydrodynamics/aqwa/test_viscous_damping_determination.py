@@ -237,7 +237,7 @@ def test_deck3_mass_follows_selected_strc(tmp_path, pairs, expected):
     module, dataset, config = case(tmp_path)
     module.lis_parser = PrecedenceLIS({"C33": 2e8, "C44": 2e8, "C55": 2e8})
     dat = dataset["manifest"][0]["dat"]
-    text = "".join(f"\n* DECK 3 - MATERIAL\n          MATE\n" + "\n".join(masses(p)) + "\n END"
+    text = "".join("\n* DECK 3 - MATERIAL\n          MATE\n" + "\n".join(masses(p)) + "\n END"
                    for p in pairs)
     dat.write_text(dat.read_text() + text + "\n")
     assert heave(module._process_case(dataset, config)["records"][0]) == pytest.approx(expected)
