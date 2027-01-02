@@ -337,11 +337,13 @@ rows:
       floor, so a zero reference is NOT_EVALUATED (#8261)
     class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/validation/cylinder_stats.py
-    line: 99
+    line: 132
     operator: >-
-      abs(cd2 - cd1) < limit * abs(cd2) and abs(a2 - a1) < limit * abs(a2) (local relative change, settled cycles)
-    class: gap
-    follow_up: 8262
+      Criterion(operator=relative_error, comparator=<, limit settled_limit).evaluate(first half,
+      second half) for the mean Cd and the lift amplitude in _half_window_check; settled only
+      when both PASS; no denominator floor, so a zero second-half value is NOT_EVALUATED and
+      the window is not settled; records returned under criteria (#8262)
+    class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/validation/double_body_form_factor.py
     line: 375
     operator: >-
