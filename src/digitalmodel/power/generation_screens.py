@@ -39,11 +39,12 @@ governing document.
 
 Capacity reliability (``generation_capacity_reliability``)
 -----------------------------------------------------------
-Two-state units (in service or on forced outage with probability equal to the
-forced outage rate), independent; exact capacity outage probability table by
-recursive addition of one unit at a time (Billinton and Allan, Reliability
-Evaluation of Power Systems, 2nd ed., 1996, chapter 2). Loss-of-load probability
-at a constant load is the probability that available capacity is below the load.
+The screen builds the capacity outage probability table by adding one
+independent two-state unit at a time. Each unit is on forced outage with
+probability equal to its forced outage rate and in service otherwise.
+Loss-of-load probability at a constant load is the probability that available
+capacity is below the load. See ``RELIABILITY_REFERENCES`` for the
+assumed table location and the conflicting edition records for Billinton and Allan.
 Forced outage rates are user input: IEEE 493 (Gold Book) data are not held here,
 so no default rate is given (not established without the user's source).
 """
@@ -75,8 +76,12 @@ LOAD_STEP_REFERENCES = [
 ]
 
 RELIABILITY_REFERENCES = [
-    "Billinton and Allan, Reliability Evaluation of Power Systems, 2nd ed. (1996), "
-    "chapter 2: two-state unit model and capacity outage probability table",
+    "Billinton and Allan, Reliability Evaluation of Power Systems (1996), "
+    "chapter 2, pp. 18–82 (doi:10.1007/978-1-4899-1860-4_2). "
+    "The Library of Congress record (LCCN 96027011) gives 2nd ed.; "
+    "Springer's catalogue lists edition 1. "
+    "Capacity outage probability tables: §2.2.2, p. 24 (assumed). "
+    "The method text is unverified.",
     "Forced outage rates: user supplied (IEEE 493 values not held here: not established)",
 ]
 
