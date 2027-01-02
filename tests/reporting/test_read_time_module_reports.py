@@ -164,3 +164,14 @@ def test_revision_tool_adds_a_row_file(tmp_path, monkeypatch):
     assert json.loads((tmp_path / result["row"]).read_text(encoding="utf-8")) == request
     assert tool.advance_history("example", request, folder, dry=False)["status"] == "unchanged"
     assert len(list((folder / "history").iterdir())) == 2
+
+
+def test_gate_selects_report_tests_for_a_bound_source_without_a_manifest():
+    """No committed manifest names the sources, so the builder's literals do."""
+    sys.path.insert(0, str(ROOT / "scripts/ci"))
+    import fast_gate
+
+    source = "src/digitalmodel/process_piping/hydraulics.py"
+    assert fast_gate.read_time_report_builders([source, "README.md"]) == {
+        source: ["build_process_piping_module_report.py"]}
+    assert "tests/reporting/test_process_piping_module_report.py" in fast_gate.named_tests([source])[source]
