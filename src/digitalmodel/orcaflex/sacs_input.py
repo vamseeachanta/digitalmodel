@@ -39,6 +39,9 @@ LOAD JOIN  joint 8-11; FX FY FZ 17-23, 24-30, 31-37; MX MY MZ        kN, kN m
            unassigned columns 45, 60, 65, 70-72 must be blank
 LOAD UNIF  direction 6; joints 8-11, 12-15; start 17-23; w1 24-30;   m, kN/m
            loaded length 31-37; w2 38-44; axes 61-64; type 66-69
+LOAD CONC  direction 6; joints 8-11, 12-15; distance 17-23 (from    m, kN
+           the first joint, required); force 24-30; 31-45 blank;
+           axes 61-64; type 66-69 (#6154)
 =========  =========================================================  ==========
 
 Each card section may start with a header line that holds only its keyword
@@ -46,6 +49,9 @@ Each card section may start with a header line that holds only its keyword
 
 UNIF: a blank loaded length runs the load to the member end; a blank
 intensity is zero, so one blank intensity gives a ramp (Bentley LOAD UNIF).
+CONC: the distance runs along the offset member from the card's first
+joint, as SACS2OrcaFlex 1.0.0 ``_parse_load`` reads it; Bentley agreement
+is assumed. A blank distance is refused (that converter assumes midspan).
 Supports: ``FIXED`` = ``111111``, ``PINNED`` = ``111000``, or six 0/1 digits.
 
 MEMBER offsets: flag 1 gives global X, Y, Z. Flag 2 gives member local
@@ -69,6 +75,7 @@ import math
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+from digitalmodel.common.validate import non_negative
 from digitalmodel.structural.mass_properties import (
     MassItem,
     centre_of_gravity_m,
@@ -161,7 +168,7 @@ class Load:
 
     case: str
     label: str
-    kind: str  # "JOIN" or "UNIF"
+    kind: str  # "JOIN", "UNIF" or "CONC"
     joints: tuple[str, ...]
     force_kn: Point = (0.0, 0.0, 0.0)
     moment_knm: Point = (0.0, 0.0, 0.0)
@@ -170,6 +177,7 @@ class Load:
     span_length_m: float | None = None  # None: to the member end
     w1_kn_m: float = 0.0
     w2_kn_m: float = 0.0
+    p_kn: float = 0.0  # CONC force at start_m
 
 
 @dataclass(frozen=True)
@@ -348,10 +356,36 @@ class SacsModel:
             start, end, w1, w2 = length - end, length - start, w2, w1
         return UnifSpan(member, length, start, end, w1, w2, a, b)
 
+    def conc_point(self, load: Load) -> tuple[Member, float, Point]:
+        """Member, distance from its end A [m] and global point of a CONC load.
+
+        Accepted domain: 0 <= distance <= offset member length; a distance
+        within ``SPAN_TOL_M`` past the end counts as on it.
+        """
+        member = self.find_member(*load.joints)
+        a, b = self.member_ends(member)
+        length = math.dist(a, b)
+        d = load.start_m
+        if d > length + SPAN_TOL_M:
+            raise SacsInputError(f"CONC {load.joints[0]}-{load.joints[1]} case {load.case}: distance "
+                                 f"{d:g} m is outside the member length {length:.6f} m")
+        d = min(d, length)
+        if (member.joint_a, member.joint_b) != load.joints:
+            d = length - d
+        t = d / length
+        return member, d, tuple(a[i] + t * (b[i] - a[i]) for i in range(3))  # type: ignore[return-value]
+
     def load_parts(self, load: Load) -> list[tuple[Point, Point]]:
         """(force [kN], point of action [m]) of one load card."""
         if load.kind == "JOIN":
             return [(load.force_kn, self.joints[load.joints[0]])]
+        if load.kind == "CONC":
+            point = self.conc_point(load)[2]
+            if load.p_kn == 0.0:
+                return []
+            force = [0.0, 0.0, 0.0]
+            force["XYZ".index(load.direction)] = load.p_kn
+            return [(tuple(force), point)]  # type: ignore[list-item]
         span = self.unif_span(load)
         total = span.total_kn
         if total == 0.0:
@@ -372,6 +406,8 @@ class SacsModel:
         """
         if load.kind == "JOIN":
             return load.moment_knm
+        if load.kind == "CONC":
+            return (0.0, 0.0, 0.0)
         span = self.unif_span(load)
         if span.total_kn != 0.0:
             return (0.0, 0.0, 0.0)
@@ -679,7 +715,7 @@ def _scaled(load: Load, factor: float) -> Load:
         return load
     return replace(load, force_kn=tuple(factor * v for v in load.force_kn),
                    moment_knm=tuple(factor * v for v in load.moment_knm),
-                   w1_kn_m=factor * load.w1_kn_m, w2_kn_m=factor * load.w2_kn_m)
+                   w1_kn_m=factor * load.w1_kn_m, w2_kn_m=factor * load.w2_kn_m, p_kn=factor * load.p_kn)
 
 
 def _parse_load(line: str, case: str, where: str) -> Load:
@@ -702,6 +738,19 @@ def _parse_load(line: str, case: str, where: str) -> Load:
                     span_length_m=_num(_cols(line, 31, 37), where),
                     w1_kn_m=_num(_cols(line, 24, 30), where, 0.0) or 0.0,
                     w2_kn_m=_num(_cols(line, 38, 44), where, 0.0) or 0.0)
+    if kind == "CONC":
+        _blank(line, 31, 45, "LOAD CONC second distance and force", where)
+        direction = line[5].strip().upper() or "Z"
+        if direction not in "XYZ":
+            raise SacsInputError(f"{where}: CONC direction {direction!r}; X, Y or Z only")
+        try:
+            distance = non_negative("CONC distance (columns 17-23)", _req(_cols(line, 17, 23), where))
+        except ValueError as exc:
+            if isinstance(exc, SacsInputError):
+                raise
+            raise SacsInputError(f"{where}: {exc}") from exc
+        return Load(case, label, kind, (_cols(line, 8, 11).strip(), _cols(line, 12, 15).strip()),
+                    direction=direction, start_m=distance, p_kn=_num(_cols(line, 24, 30), where, 0.0) or 0.0)
     raise SacsInputError(f"{where}: LOAD type {kind!r} is not supported")
 
 
