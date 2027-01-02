@@ -23,10 +23,27 @@ so every branch tends to d*tau_max and |tau| stays below tau_max. Virgin
 loading (g_r = tau_r = 0) is the backbone. There is no small-strain viscous
 damping: all damping is hysteretic or radiated into the rock. Time stepping
 is central difference (leapfrog), the base dashpot taken at the mid-step
-velocity, with the record step split into substeps of at most
-0.5*min(h/vs); the record is linear between samples and v_out is its
-exact integral (the trapezoidal sum at the samples). The layers are the elements: split thick layers so that
-h is at most about vs/(10*f_max).
+velocity; the record is linear between samples and v_out is its exact
+integral (the trapezoidal sum at the samples). The layers are the elements:
+split thick layers so that h is at most about vs/(10*f_max).
+
+Step limit. The record step is split into equal substeps of at most
+``max_substep_s``. Leapfrog is stable up to min(h/vs), and 0.5*min(h/vs) is
+the largest substep accepted, but that step is not converged once the soil
+yields. Near a strain stall the coarse step makes reversals of about 2e-11
+strain, and each one starts a new Pyke branch at full stiffness G (PEER
+2008/04, section 3.3, reports this hardening after small reversals).
+Measured on 30 layers of 1 m (Vs 200 m/s, 1900 kg/m3, on 800 m/s rock), 27
+records of 10 s at 5 ms (8 band-limited 0.3-10 Hz and one 1.7 + 4.3 Hz
+two-sine, 2 m/s2 peak, each at reference strain 1e-4, 3e-4 and 1e-3),
+against min(h/vs)/256, the largest miss in any layer's peak strain and in
+surface PGA was 145 % and 7.8 % at min(h/vs)/16, 22 % and 3.8 % at /64,
+and 3.9 % and 0.011 % at /128. On the four worst cases /256 was within
+0.005 % of /1024. Coarser steps can agree with each other and still be
+wrong (/32 and /64 agreed within 0.07 % on one record, both 21 % off), so
+one halving is not a convergence check. The default is min(h/vs)/256, at
+about 40 microseconds per substep for 30 layers. For another column or
+record, rerun at a quarter of the substep and compare peak strains and PGA.
 """
 
 from __future__ import annotations
@@ -39,6 +56,7 @@ from digitalmodel.common.validate import finite_values, positive
 from digitalmodel.seismic.site_response import _profile
 
 _MAX_STEPS = 1 << 24
+_DEFAULT_SUBSTEP_FRACTION = 1.0 / 256.0
 
 
 def _record(name: str, values: object) -> np.ndarray:
@@ -57,17 +75,19 @@ class _Pyke:
         zeros = np.zeros_like(modulus)
         self.strain, self.stress = zeros.copy(), zeros.copy()
         self.direction, self.rev_strain, self.rev_stress = zeros.copy(), zeros.copy(), zeros.copy()
+        self.span = reference.copy()  # c*g_ref of the current branch, c = 1 before any loading
 
     def update(self, strain: np.ndarray) -> np.ndarray:
         move = np.sign(strain - self.strain)
         turn = (move != 0.0) & (move != self.direction)
-        self.rev_strain = np.where(turn, self.strain, self.rev_strain)
-        self.rev_stress = np.where(turn, self.stress, self.rev_stress)
-        self.direction = np.where(move != 0.0, move, self.direction)
-        scale = np.where(self.direction == 0.0, 1.0,
-                         np.abs(self.direction - self.rev_stress / self.strength))
+        if turn.any():
+            self.rev_strain = np.where(turn, self.strain, self.rev_strain)
+            self.rev_stress = np.where(turn, self.stress, self.rev_stress)
+            self.direction = np.where(turn, move, self.direction)
+            self.span = np.where(self.direction == 0.0, 1.0,
+                                 np.abs(self.direction - self.rev_stress / self.strength)) * self.reference
         delta = strain - self.rev_strain
-        self.stress = self.rev_stress + self.modulus * delta / (1.0 + np.abs(delta) / (scale * self.reference))
+        self.stress = self.rev_stress + self.modulus * delta / (1.0 + np.abs(delta) / self.span)
         self.strain = strain.copy()
         return self.stress
 
@@ -85,13 +105,18 @@ def pyke_hyperbolic_stress(strain: object, *, shear_modulus_pa: float, reference
 
     Raises:
         ValueError: A strain is not finite or real, or the path is not 1-D
-            with at least 2 entries; a scalar is not positive and finite.
+            with at least 2 entries; a scalar is not positive and finite;
+            the stress overflows.
         TypeError: A scalar is not a real number (booleans included).
     """
     path = _record("strain", strain)
     state = _Pyke(np.array([positive("shear_modulus_pa", shear_modulus_pa)]),
                   np.array([positive("reference_strain", reference_strain)]))
-    return np.array([state.update(np.array([g]))[0] for g in path])
+    with np.errstate(over="ignore", invalid="ignore"):
+        stress = np.array([state.update(np.array([g]))[0] for g in path])
+    if not np.isfinite(stress).all():
+        raise ValueError("stress exceeds floating-point range")
+    return stress
 
 
 def nonlinear_column(
@@ -102,6 +127,7 @@ def nonlinear_column(
     shear_wave_speed_m_s: object,
     density_kg_m3: object,
     reference_strain: object,
+    max_substep_s: float | None = None,
 ) -> dict:
     """Return the nonlinear surface motion, layer strains and stresses.
 
@@ -113,6 +139,8 @@ def nonlinear_column(
         shear_wave_speed_m_s, density_kg_m3: 1-D, n+1 finite positive
             small-strain speeds (m/s) and densities (kg/m3), rock last.
         reference_strain: 1-D, n finite positive tau_max/Gmax per layer.
+        max_substep_s: None (default min(h/vs)/256, see the module note) or a
+            finite positive substep limit, in s, at most 0.5*min(h/vs).
 
     Returns:
         Dict with ``surface_acceleration_m_s2`` (samples), ``strain`` and
@@ -120,8 +148,10 @@ def nonlinear_column(
 
     Raises:
         ValueError: An input is not finite, not real, not positive or of the
-            wrong shape, the run exceeds 2**24 steps, or the motion overflows.
-        TypeError: The time step is not a real number (booleans included).
+            wrong shape, ``max_substep_s`` exceeds 0.5*min(h/vs), the run
+            exceeds 2**24 steps, or the motion overflows.
+        TypeError: The time step or ``max_substep_s`` is not a real number
+            (booleans included).
     """
     record = _record("acceleration_m_s2", acceleration_m_s2)
     step = positive("time_step_s", time_step_s)
@@ -134,7 +164,17 @@ def nonlinear_column(
     density = _profile("density_kg_m3", density_kg_m3, layers + 1)
     reference = _profile("reference_strain", reference_strain, layers)
 
-    ratio = step / (0.5 * float(np.min(thickness / speed[:-1])))
+    with np.errstate(under="ignore"):
+        transit = float(np.min(thickness / speed[:-1]))
+    if transit == 0.0:
+        raise ValueError("min(thickness_m/shear_wave_speed_m_s) underflows to zero")
+    if max_substep_s is None:
+        limit = transit * _DEFAULT_SUBSTEP_FRACTION
+    else:
+        limit = positive("max_substep_s", max_substep_s)
+        if limit > 0.5 * transit:
+            raise ValueError(f"max_substep_s must be at most 0.5*min(h/vs) = {0.5 * transit!r} s, got {limit!r}")
+    ratio = step / limit
     if ratio > _MAX_STEPS:
         raise ValueError(f"run exceeds {_MAX_STEPS} steps")
     substeps = max(1, round(ratio) if math.isclose(ratio, round(ratio), rel_tol=1e-9) else math.ceil(ratio))
@@ -146,11 +186,11 @@ def nonlinear_column(
     mass = np.append(layer_mass, 0.0) / 2.0 + np.append(0.0, layer_mass) / 2.0
     dashpot = density[-1] * speed[-1]
     soil = _Pyke(density[:-1] * speed[:-1] ** 2, reference)
-    outcrop = np.concatenate(([0.0], np.cumsum(0.5 * step * (record[1:] + record[:-1]))))
     u, v = np.zeros(layers + 1), np.zeros(layers + 1)
     surface = np.zeros(record.size)
     strain, stress = np.zeros((layers, record.size)), np.zeros((layers, record.size))
     with np.errstate(over="ignore", invalid="ignore"):
+        outcrop = np.concatenate(([0.0], np.cumsum(0.5 * step * (record[1:] + record[:-1]))))
         for k in range(substeps * (record.size - 1) + 1):
             j, part = divmod(k, substeps)
             tau = soil.update(np.diff(u) / thickness)

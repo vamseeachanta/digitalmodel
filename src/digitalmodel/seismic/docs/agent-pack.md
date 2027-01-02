@@ -36,8 +36,8 @@ and PGD, and `housner_spectrum_intensity` gives Housner SI. The elastic layer mo
 | `propagate_outcrop_record` | Rock-outcrop record, time step (s) and layered column to the surface record, in the unit of the input | [src/digitalmodel/seismic/site_response.py:L229-L278] |
 | `layer_strain_stress` | Rock-outcrop acceleration (m/s²), time step (s) and layered column to mid-depth shear strain and stress (Pa) of each layer | [src/digitalmodel/seismic/site_response.py:L281-L356] |
 | `equivalent_linear_column` | Outcrop acceleration, small-strain column and G/Gmax and damping curves to strain-compatible properties and their strains | [src/digitalmodel/seismic/site_response.py:L386-L473] |
-| `pyke_hyperbolic_stress` | Shear-strain path, Gmax (Pa) and reference strain to the hyperbolic Pyke-rule stress history (Pa) | [src/digitalmodel/seismic/nonlinear_site_response.py:L75-L94] |
-| `nonlinear_column` | Outcrop acceleration, time step (s), lumped-mass column and per-layer reference strains to nonlinear surface acceleration, layer strain and stress (Pa) | [src/digitalmodel/seismic/nonlinear_site_response.py:L97-L171] |
+| `pyke_hyperbolic_stress` | Shear-strain path, Gmax (Pa) and reference strain to the hyperbolic Pyke-rule stress history (Pa) | [src/digitalmodel/seismic/nonlinear_site_response.py:L95-L119] |
+| `nonlinear_column` | Outcrop acceleration, time step (s), lumped-mass column and per-layer reference strains to nonlinear surface acceleration, layer strain and stress (Pa) | [src/digitalmodel/seismic/nonlinear_site_response.py:L122-L211] |
 | `AccelerogramRecord` | Immutable SI snapshots and source identity | [src/digitalmodel/seismic/readers/ascii.py:L17-L101] |
 | `AccelerogramRecord.npts` | Number of samples | [src/digitalmodel/seismic/readers/ascii.py:L82-L83] |
 | `AccelerogramRecord.dt_s` | Sampling interval (s) | [src/digitalmodel/seismic/readers/ascii.py:L86-L89] |
@@ -84,6 +84,8 @@ for a free surface and rigid base referenced to rock outcrop motion.
 and is iterated on G/Gmax and damping curves for equivalent-linear properties.
 `nonlinear_site_response.py` steps a lumped-mass shear column in time (central difference)
 with a hyperbolic backbone, the Pyke (1979) unload-reload rule and a compliant rock base.
+Its default substep is min(h/vs)/256: at min(h/vs)/16, yielding runs
+missed layer peak strains by up to 145 % (module note); check a new case at a quarter of the substep.
 `hvsr.py` computes the ambient-noise H/V spectral ratio (Nakamura, 1989): windowed,
 tapered FFT amplitudes smoothed with the Konno and Ohmachi (1998) window, the
 horizontals combined by geometric or quadratic mean, and lognormal window
