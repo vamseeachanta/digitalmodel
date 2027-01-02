@@ -1,0 +1,1 @@
+- Add the FSICR 2021 ice stringer section modulus and shear area (section 4.5, formulas 4.11 to 4.14, with the p·h floor of 0.15 MN/m and the 4.5.3 deck-strip floor down to 0.10) in `naval_architecture/ice_stringers.py` (part of #619).
