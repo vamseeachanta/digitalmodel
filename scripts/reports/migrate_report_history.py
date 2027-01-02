@@ -18,7 +18,7 @@ conflicts): for every report main builds at read time,
     ``changes=`` arguments taken out of all three sides. The PR's new rows are
     written as history/<date>-pr-<n>.json files without a label, so the build
     gives them the next letters after main's rows, and the PR's reviewed
-    revision goes into its last new row. A builder that still conflicts keeps
+    revision goes into its last new row, unless main moved it too. A builder that still conflicts keeps
     Git's markers and is listed;
   * README.md is rebuilt from the merged builder when that builder is clean.
   It prints what it resolved and exits 1 when conflicts remain.
@@ -187,6 +187,10 @@ def resolve_builder(path, slug, tag):
     new_rows = [row for row in pr_changes if json.dumps(row, sort_keys=True) not in known]
     if pr_reviewed != base_reviewed and not new_rows:
         return False, "the PR moves the reviewed revision without a revision row"
+    main_reviewed = kit.history(slug)["reviewed_revision"]
+    if pr_reviewed != base_reviewed and main_reviewed not in {base_reviewed, pr_reviewed}:
+        return False, (f"main moved the reviewed revision to {main_reviewed[:8]} and the PR "
+                       f"to {str(pr_reviewed)[:8]}: a person picks one")
     ok, merged = merge_text(strip_history(base or "", slug), strip_history(pr_side, slug), main_side)
     if not ok:
         return False, "builder text still conflicts outside the history arguments"

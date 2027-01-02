@@ -175,3 +175,73 @@ def test_gate_selects_report_tests_for_a_bound_source_without_a_manifest():
     assert fast_gate.read_time_report_builders([source, "README.md"]) == {
         source: ["build_process_piping_module_report.py"]}
     assert "tests/reporting/test_process_piping_module_report.py" in fast_gate.named_tests([source])[source]
+
+
+def _builder(reviewed, rows, body="x"):
+    listed = ",\n             ".join(json.dumps(r, ensure_ascii=False) for r in rows)
+    return (f'SPEC = kit.ReportSpec(\n    slug="example",\n    reviewed_revision="{reviewed}",\n'
+            f'    changes=[{listed}],\n    readme_intro="intro",\n)\nBODY = "{body}"\n')
+
+
+@pytest.fixture
+def repo(tmp_path, monkeypatch):
+    """A repository on main (converted) with a PR branch from before the conversion."""
+    migrate = load("migrate_report_history_repo", ROOT / "scripts/reports/migrate_report_history.py")
+    monkeypatch.setattr(migrate, "ROOT", tmp_path)
+    monkeypatch.setattr(migrate.kit, "ROOT", tmp_path)
+
+    def git(*args, check=True):
+        return subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=t", "-c",
+                               "user.email=t@example.invalid", *args],
+                              capture_output=True, text=True, check=check)
+
+    builder = tmp_path / "scripts/reports/build_example_module_report.py"
+    builder.parent.mkdir(parents=True)
+    row_a = {"revision": "A", "date": "2026-12-25", "change": "first"}
+    git("init", "-q", "-b", "main")
+    builder.write_text(_builder("a" * 40, [row_a]))
+    git("add", ".")
+    git("commit", "-qm", "base")
+
+    def branch(reviewed, body="x"):
+        git("checkout", "-qb", "pr-9999")
+        builder.write_text(_builder(reviewed, [row_a, {"revision": "B", "date": "2027-01-02",
+                                                       "change": "pr row"}], body))
+        git("commit", "-qam", "pr")
+        git("checkout", "-q", "main")
+        history = tmp_path / "docs/reports/modules/example/history"
+        history.mkdir(parents=True)
+        (history / "A.json").write_text(json.dumps({**row_a, "reviewed_source_revision": "a" * 40}))
+        builder.write_text(migrate.strip_history(builder.read_text(), "example").replace('"x"', '"main"'))
+        git("add", ".")
+        git("commit", "-qm", "convert")
+        git("checkout", "-q", "pr-9999")
+        merged = git("merge", "-q", "--no-edit", "main", check=False)
+        assert merged.returncode, "the old layout must conflict"
+        return migrate
+
+    return tmp_path, git, branch
+
+
+def test_resolver_moves_a_pr_row_into_a_history_file(repo, monkeypatch):
+    root, git, branch = repo
+    migrate = branch("c" * 40)
+    monkeypatch.setattr(migrate, "rebuild_readme", lambda slug: None)
+    assert migrate.resolve() == 0
+    rows = sorted((root / "docs/reports/modules/example/history").iterdir())
+    assert [p.name for p in rows] == ["2027-01-02-pr-9999-1.json", "A.json"]
+    assert json.loads(rows[0].read_text()) == {"date": "2027-01-02", "change": "pr row",
+                                               "reviewed_source_revision": "c" * 40}
+    text = (root / "scripts/reports/build_example_module_report.py").read_text()
+    assert '**kit.history("example")' in text and "<<<<<<<" not in text
+
+
+def test_resolver_leaves_two_moved_reviews_open(repo, monkeypatch):
+    root, git, branch = repo
+    migrate = branch("c" * 40)
+    history = root / "docs/reports/modules/example/history"
+    (history / "2027-01-01-main.json").write_text(json.dumps(
+        {"date": "2027-01-01", "change": "main review", "reviewed_source_revision": "d" * 40}))
+    ok, note = migrate.resolve_builder("scripts/reports/build_example_module_report.py", "example", "9999")
+    assert not ok and "a person picks one" in note
+    assert sorted(p.name for p in history.iterdir()) == ["2027-01-01-main.json", "A.json"]
