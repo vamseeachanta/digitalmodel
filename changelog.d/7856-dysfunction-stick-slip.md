@@ -1,0 +1,1 @@
+- `well.drilling.dysfunction_detector.DysfunctionDetector`: when torque has invalid samples, the warning names how many stick-slip windows were skipped (a skipped window breaks a streak, so an event can be missed), and the constructor refuses a stick-slip window or window count that is not a positive integer and a threshold that is not a positive number (#7856).

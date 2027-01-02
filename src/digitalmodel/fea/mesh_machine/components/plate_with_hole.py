@@ -54,13 +54,23 @@ class HoleStudy:
         return EvidenceStatus.NOT_ESTABLISHED
 
 
-def run_hole_study(directory: Path) -> HoleStudy:
-    """Double both boundary distances twice at fixed gross tension of 100 MPa."""
+def run_hole_study(
+    directory: Path, *, rim_size_mm: float | None = None, element_order: int = 1,
+) -> HoleStudy:
+    """Double both boundary distances twice at fixed gross tension of 100 MPa.
+
+    The hole-relative sizing field is the same on every side, so the mesh at
+    the rim does not change. ``rim_size_mm`` and ``element_order`` pass to
+    ``FEMChain.run_plate_validation`` (defaults: r/8 and C3D4).
+    """
     sides = (200.0, 400.0, 800.0)
     factors = []
     for side in sides:
         chain = FEMChain(directory / f"side-{side:g}")
-        result = chain.run_plate_validation(sigma_applied=100.0, side_mm=side)
+        result = chain.run_plate_validation(
+            sigma_applied=100.0, side_mm=side, rim_size_mm=rim_size_mm,
+            element_order=element_order,
+        )
         status = result["status"]
         last = status and status.get("last_converged")
         if not last or last["step_time"] != 1:

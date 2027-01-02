@@ -1,0 +1,1 @@
+- The geotechnical module report revision AI works the `spudcan` Hu et al. (2015) sand-over-clay peak, the underlying-clay branch and the punch-through screen by hand on the paper's Case history 1 inputs, and records F54 (open): the engine peaks of 101.312 to 106.213 MN lie about 7 % below the printed 108.9 to 113.9 MN, cause not established (#7103, #9920).

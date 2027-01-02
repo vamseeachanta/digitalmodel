@@ -1,0 +1,1 @@
+- Each OrcaWave geometry check reads its own validation results, even when checks for the same vessel overlap. Missing or invalid results stop the workflow (#2738).

@@ -9,11 +9,13 @@ A02 Pliant S model files held in this repository (OrcaFlex SI units: m, te, kN;
 1025 x 147 - 99 000 = 51 675 kg.
 """
 
+import datetime
 import json
 import math
 import shutil
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -142,6 +144,39 @@ def test_spot_values_steep_s(catalogue):
     assert sorted((round(b["position_on_buoy_m"][0]), b["position_on_buoy_m"][1]) for b in arch["bridles"]) == [
         (-4, -3), (-4, 3), (4, -3), (4, 3)]
     assert arch["hydrodynamics"]["drag_area_m2"] == [26, 13, 62]
+
+
+@pytest.mark.parametrize("row_id", sorted(ROWS))
+def test_case_spec_arch_note_accounts_for_zero_slam_data(row_id):
+    arch = uc.base_case_spec(row_id, DIRECTORY)["structure"]["arch_buoy"]
+    hydro = arch["hydrodynamics"]
+    assert hydro["slam_area_m2"] == 0
+    assert hydro["slam_force_data_entry"] == 0
+    assert hydro["slam_force_data_exit"] == 0
+    assert "slam" not in arch["note"].lower()
+    for gap in ("breaking load", "anchor", "holding capacity", "wave-load"):
+        assert gap in arch["note"]
+
+
+@pytest.mark.parametrize("field", [
+    "seawater_density_kg_m3", "volume_m3", "mass_kg", "outer_diameter_m", "mass_per_length_kg_m",
+])
+def test_arch_buoy_calculation_requires_positive_reals(catalogue, field):
+    arch = catalogue["configurations"]["a02-umb-upper"]["arch_buoy"]
+    for bad in (0, -1, True, np.bool_(True), np.ma.masked, math.nan, math.inf, None,
+                np.timedelta64(1, "ns"), np.datetime64("2026-01-01", "ns"),
+                datetime.timedelta(days=1), datetime.datetime(2026, 1, 1),
+                1 + 0j, np.complex128(1 + 2j), "1", "bad"):
+        row = {**arch, "tether_line_type": dict(arch["tether_line_type"])}
+        density = np.int32(1025)
+        if field == "seawater_density_kg_m3":
+            density = bad
+        elif field in row:
+            row[field] = bad
+        else:
+            row["tether_line_type"][field] = bad
+        with pytest.raises((TypeError, ValueError), match=field):
+            uc._arch_buoy(row, density)
 
 
 def test_case_spec_carries_arch_moorings_with_hand_values():

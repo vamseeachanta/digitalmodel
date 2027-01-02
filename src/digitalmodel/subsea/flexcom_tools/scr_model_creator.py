@@ -19,10 +19,15 @@ NOT_EVALUATED.
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from difflib import unified_diff
 import math
+import re
 
+import xlrd
 from jinja2 import StrictUndefined
 from jinja2.sandbox import ImmutableSandboxedEnvironment
+
+from digitalmodel.common.validate import finite
 
 
 # Allocation bound for the preparation mesh, not an engineering convergence limit.
@@ -61,6 +66,56 @@ class SCRModelConfig:
     template_sets: Mapping[str, Mapping[str, str]]
     template_source: str
     parameters: Mapping[str, float | str]
+
+
+def read_scr_parameters(
+    sheet: xlrd.sheet.Sheet, cells: Mapping[str, str]
+) -> dict[str, float | str]:
+    """Read stored Input sheet values for SCRModelConfig.parameters.
+
+    Supply an xlrd sheet named Input and a nonempty mapping from parameter
+    identifiers to uppercase A1 addresses. Each cell must contain a finite
+    number or nonblank printable text. Values keep their supplied units.
+    For example, {"diameter_m": "B2"} supplies parameters.diameter_m in
+    the selected templates. The caller verifies the map and cached values.
+    This reads no formulas or macros and makes no claim of workbook parity.
+    """
+    if not isinstance(sheet, xlrd.sheet.Sheet) or sheet.name != "Input":
+        raise ValueError("sheet must be an xlrd sheet named Input")
+    if not isinstance(cells, Mapping) or not cells:
+        raise ValueError("cells must map parameter names to Input addresses")
+
+    columns = {xlrd.colname(i): i for i in range(sheet.ncols)}
+    parameters: dict[str, float | str] = {}
+    for name, address in cells.items():
+        if not isinstance(name, str) or not name.isidentifier():
+            raise ValueError("parameter name must be an identifier")
+        if not isinstance(address, str):
+            raise ValueError(f"{name} requires an Input cell address")
+        match = re.fullmatch(r"([A-Z]+)([1-9][0-9]*)", address)
+        if not match:
+            raise ValueError(f"{name} requires an uppercase A1 address")
+        label = f"Input!{address} ({name})"
+        try:
+            cell = sheet.cell(int(match[2]) - 1, columns[match[1]])
+        except (KeyError, IndexError, ValueError) as exc:
+            raise ValueError(f"{label} is missing") from exc
+        value = cell.value
+        if cell.ctype == xlrd.XL_CELL_NUMBER:
+            try:
+                parameters[name] = finite(label, value)
+            except TypeError as exc:
+                raise ValueError(f"{label} requires a finite number") from exc
+        elif (
+            cell.ctype == xlrd.XL_CELL_TEXT
+            and isinstance(value, str)
+            and value.strip()
+            and value.isprintable()
+        ):
+            parameters[name] = value
+        else:
+            raise ValueError(f"{label} requires a number or nonblank printable text")
+    return parameters
 
 
 def qualification_status() -> dict[str, str]:
@@ -281,3 +336,48 @@ def generate_flexcom_model(config: SCRModelConfig) -> dict[str, str]:
             raise ValueError(f"{extension} template produced empty output")
         rendered[extension] = content
     return rendered
+
+
+def diff_flexcom_files(
+    generated: Mapping[str, str], archive: Mapping[str, str]
+) -> dict[str, str]:
+    """Compare generated text against a caller-supplied reference bundle.
+
+    Each mapping must contain exactly mdl, inf and off as nonblank UTF-8
+    encodable strings without NUL. Read files with newline="" to preserve
+    line endings. Only changed files appear in the result. Unified diffs
+    quote each line so trailing spaces and missing terminators are visible.
+    An empty result means exact text agreement for this case alone and
+    leaves qualification_status() unchanged.
+    """
+    extensions = ("mdl", "inf", "off")
+    for side, bundle in (("generated", generated), ("archive", archive)):
+        if not isinstance(bundle, Mapping) or set(bundle) != set(extensions):
+            raise ValueError(f"{side} must contain exactly mdl, inf, off")
+        for extension in extensions:
+            text = bundle[extension]
+            if not isinstance(text, str) or not text.strip() or "\x00" in text:
+                raise ValueError(
+                    f"{side} {extension} must be nonblank text without NUL"
+                )
+            try:
+                text.encode("utf-8")
+            except UnicodeEncodeError as exc:
+                raise ValueError(
+                    f"{side} {extension} must be valid UTF-8 text"
+                ) from exc
+
+    changes = {}
+    for extension in extensions:
+        before, after = archive[extension], generated[extension]
+        if before != after:
+            changes[extension] = "\n".join(
+                unified_diff(
+                    [repr(line) for line in before.splitlines(keepends=True)],
+                    [repr(line) for line in after.splitlines(keepends=True)],
+                    fromfile=f"archive/{extension}",
+                    tofile=f"generated/{extension}",
+                    lineterm="",
+                )
+            )
+    return changes

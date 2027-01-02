@@ -75,3 +75,73 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def test_empty_output_dir_preserves_working_directory(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    readme = tmp_path / "README.md"
+    readme.write_text("existing")
+    monkeypatch.setattr("sys.argv", [str(SCRIPT), "--output-dir", ""])
+    with pytest.raises(SystemExit) as exc:
+        builder().main()
+    assert exc.value.code == 2
+    assert readme.read_text() == "existing"
+    assert list(tmp_path.iterdir()) == [readme]
+    with pytest.raises(ValueError, match="empty"):
+        builder().build("")
+
+
+@pytest.mark.parametrize("name", ARTIFACTS)
+def test_unrelated_output_refused_before_writing(tmp_path, name):
+    target = tmp_path / name
+    target.write_text("unrelated")
+    with pytest.raises(FileExistsError):
+        builder().build(tmp_path)
+    assert target.read_text() == "unrelated"
+    assert list(tmp_path.iterdir()) == [target]
+
+
+def test_rebuild_protects_modified_delivery(tmp_path):
+    report = builder()
+    report.build(tmp_path)
+    report.build(tmp_path)
+    readme = tmp_path / "README.md"
+    readme.write_text("local changes")
+    with pytest.raises(FileExistsError):
+        report.build(tmp_path)
+    assert readme.read_text() == "local changes"
+
+
+@pytest.mark.parametrize("edit", ["notes", "version", "convention", "source", "format"])
+def test_modified_manifest_preserves_all_five_files(tmp_path, edit):
+    report = builder()
+    report.build(tmp_path)
+    path = tmp_path / "manifest.json"
+    manifest = json.loads(path.read_bytes())
+    if edit == "notes":
+        manifest["review_notes"] = "Keep the pump duty on hold"
+    elif edit == "version":
+        manifest["schema_version"] = 2
+    elif edit == "convention":
+        manifest["digest_convention"] = "local convention"
+    elif edit == "source":
+        manifest["sources"][report.SOURCES[0]] = "0" * 64
+    text = json.dumps(manifest) if edit == "format" else report.json_text(manifest)
+    path.write_bytes(text.encode("utf-8"))
+
+    before = {name: (tmp_path / name).read_bytes() for name in ARTIFACTS}
+    report.README += "New revision\n"  # Detect a partial write before refusal.
+    with pytest.raises(FileExistsError):
+        report.build(tmp_path)
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
+def test_blank_pathlike_refused_before_creating_output(tmp_path, monkeypatch):
+    class BlankPath:
+        def __fspath__(self):
+            return "   "
+
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(ValueError, match="empty"):
+        builder().build(BlankPath())
+    assert list(tmp_path.iterdir()) == []

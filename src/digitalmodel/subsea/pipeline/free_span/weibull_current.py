@@ -88,9 +88,14 @@ def fit_weibull_current(
     if any(p != 0 and (not math.isfinite(p) or not 0 < p < 1) for p in probs):
         raise ValueError("Nonzero exceedance probabilities must be finite and in (0, 1).")
 
-    valid = [(s, p) for s, p in zip(speeds, probs) if p > 0]
+    if any(not math.isfinite(s) or s <= 0 for s in speeds):
+        raise ValueError("Current speeds must be finite and positive")
+    valid = sorted((s, p) for s, p in zip(speeds, probs) if p > 0)
     if len(valid) < 2:
         raise ValueError("At least 2 data points with P > 0 required for Weibull fit.")
+    for (s1, p1), (s2, p2) in zip(valid, valid[1:]):
+        if s1 == s2 or p2 > p1:
+            raise ValueError("Distinct speeds require nonincreasing exceedance probabilities")
     speeds = [v[0] for v in valid]
     probs = [v[1] for v in valid]
 
@@ -196,7 +201,7 @@ def extrapolate_current(
 
     # Validate target probabilities before any computation
     for p_target in targets:
-        if p_target <= 0 or p_target >= 1:
+        if not 0 < p_target < 1:
             raise ValueError(
                 f"Target probability {p_target} must be in (0, 1)."
             )

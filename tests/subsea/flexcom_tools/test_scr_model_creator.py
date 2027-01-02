@@ -7,8 +7,11 @@ All dimensions and forces below are synthetic inputs, not design defaults.
 from dataclasses import replace
 import math
 
+import numpy as np
 import pytest
+import xlrd
 
+from digitalmodel.subsea.flexcom_tools import scr_model_creator as scr
 from digitalmodel.subsea.flexcom_tools.scr_model_creator import (
     Offset,
     SCRModelConfig,
@@ -329,3 +332,181 @@ def test_single_line_parameter_text_is_preserved(config):
         template_sets={"storm": templates},
     )
     assert generate_flexcom_model(cfg)["inf"] == "explicit text"
+
+
+@pytest.mark.parametrize("mode", ["storm", "fatigue", "viv"])
+def test_diff_matches_synthetic_archive(config, mode):
+    """One element joins nodes 1 and 2. The two offsets have lengths 0 and 5."""
+    templates = {
+        "mdl": "{% for e in elements %}{{ e.start }}-{{ e.end }}\n{% endfor %}",
+        "inf": "{{ analysis_type }}\n",
+        "off": "{% for o in offsets %}{{ o.name }} {{ o.magnitude_m }}\n{% endfor %}",
+    }
+    cfg = replace(
+        config, analysis_type=mode, element_count=1, template_sets={mode: templates}
+    )
+    archive = {"mdl": "1-2\n", "inf": f"{mode}\n", "off": "mean 0.0\nfar 5.0\n"}
+    assert scr.diff_flexcom_files(generate_flexcom_model(cfg), archive) == {}
+    assert qualification_status()["archive_equivalence"] == "NOT_EVALUATED"
+
+
+def test_diff_reports_every_changed_file_and_line_ending():
+    archive = {"mdl": "old\nmid\nend\n", "inf": "same", "off": "offset\r\n"}
+    generated = {"mdl": "new\nmid\nend", "inf": "same", "off": "offset\n"}
+    changes = scr.diff_flexcom_files(generated, archive)
+    assert list(changes) == ["mdl", "off"]
+    assert changes["mdl"].splitlines() == [
+        "--- archive/mdl",
+        "+++ generated/mdl",
+        "@@ -1,3 +1,3 @@",
+        r"-'old\n'",
+        r"+'new\n'",
+        r" 'mid\n'",
+        r"-'end\n'",
+        "+'end'",
+    ]
+    assert r"-'offset\r\n'" in changes["off"]
+    assert r"+'offset\n'" in changes["off"]
+
+
+@pytest.mark.parametrize("side", ["generated", "archive"])
+def test_diff_rejects_incomplete_or_malformed_files(side):
+    complete = dict.fromkeys(("mdl", "inf", "off"), "text")
+    bundles = {"generated": complete, "archive": complete}
+    for invalid in (
+        None,
+        {},
+        {"mdl": "text", "off": "text"},
+        dict(complete, extra="x"),
+    ):
+        with pytest.raises(ValueError, match=side):
+            scr.diff_flexcom_files(**{**bundles, side: invalid})
+    for value in (
+        "",
+        " \r\n",
+        "bad\x00text",
+        "\ud800",
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        math.nan,
+        None,
+        np.int32(3),
+        np.timedelta64(1),
+        np.datetime64("NaT"),
+        1j,
+    ):
+        for key in complete:
+            with pytest.raises(ValueError, match=f"{side}.*{key}"):
+                scr.diff_flexcom_files(**{**bundles, side: {**complete, key: value}})
+
+
+@pytest.fixture
+def input_sheet():
+    """Build a synthetic in-memory sheet without a workbook writer or macros."""
+    book = xlrd.book.Book()
+    book.logfile = None
+    book.verbosity = 0
+    book.formatting_info = book.ragged_rows = False
+    book._sheet_visibility = [0]
+    sheet = xlrd.sheet.Sheet(book, 0, "Input", 0)
+    sheet.put_cell(0, 0, xlrd.XL_CELL_TEXT, "sample", 0)
+    sheet.put_cell(1, 1, xlrd.XL_CELL_NUMBER, 0.1 + 0.2, 0)
+    sheet.put_cell(2, 26, xlrd.XL_CELL_NUMBER, np.int32(-3), 0)
+    return sheet
+
+
+@pytest.mark.parametrize("mode", ["storm", "fatigue", "viv"])
+def test_input_cells_reach_each_generated_file(config, input_sheet, mode):
+    parameters = scr.read_scr_parameters(
+        input_sheet, {"label": "A1", "diameter_m": "B2", "shift_m": "AA3"}
+    )
+    assert parameters == {"label": "sample", "diameter_m": 0.1 + 0.2, "shift_m": -3.0}
+    templates = {
+        "mdl": "{{ parameters.diameter_m | round(1) }}",
+        "inf": "{{ analysis_type }} {{ parameters.label }}",
+        "off": "{{ parameters.shift_m }}",
+    }
+    cfg = replace(
+        config,
+        analysis_type=mode,
+        parameters=parameters,
+        template_sets={mode: templates},
+    )
+    assert generate_flexcom_model(cfg) == {
+        "mdl": "0.3",
+        "inf": f"{mode} sample",
+        "off": "-3.0",
+    }
+    assert qualification_status()["workbook_extraction"] == "NOT_EVALUATED"
+
+
+def test_input_requires_explicit_sheet_and_cell_map(input_sheet):
+    for bad in (
+        None,
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        math.nan,
+        1j,
+        np.timedelta64(1),
+        np.datetime64("NaT"),
+        np.int32(1),
+        "",
+    ):
+        with pytest.raises(ValueError, match="Input"):
+            scr.read_scr_parameters(bad, {"label": "A1"})
+        for mapping in (bad, {"label": bad}):
+            with pytest.raises(ValueError):
+                scr.read_scr_parameters(input_sheet, mapping)
+        if bad is not np.ma.masked:
+            with pytest.raises(ValueError, match="name"):
+                scr.read_scr_parameters(input_sheet, {bad: "A1"})
+    input_sheet.name = "Output"
+    with pytest.raises(ValueError, match="Input"):
+        scr.read_scr_parameters(input_sheet, {"label": "A1"})
+
+
+def test_input_rejects_malformed_missing_and_empty_cells(input_sheet):
+    for mapping in (
+        {},
+        {"bad name": "A1"},
+        {"x": "A1\n"},
+        {"x": "A0"},
+        {"x": "A01"},
+        {"x": "A1:B2"},
+        {"x": "A2"},
+        {"x": "A4"},
+        {"x": "AB1"},
+        {"ok": "A1", "x": "Z2"},
+    ):
+        with pytest.raises(ValueError):
+            scr.read_scr_parameters(input_sheet, mapping)
+
+
+def test_input_rejects_invalid_cell_types_and_values(input_sheet):
+    for kind, values in (
+        (
+            xlrd.XL_CELL_NUMBER,
+            [
+                math.nan,
+                math.inf,
+                None,
+                np.ma.masked,
+                1j,
+                True,
+                np.bool_(False),
+                np.datetime64("NaT"),
+                np.timedelta64(1),
+                "3",
+            ],
+        ),
+        (xlrd.XL_CELL_TEXT, ["", "  ", "a\nb", "a\x00b", "\ud800", None]),
+        (xlrd.XL_CELL_DATE, [1.0]),
+        (xlrd.XL_CELL_BOOLEAN, [1]),
+        (xlrd.XL_CELL_ERROR, [0]),
+    ):
+        for value in values:
+            input_sheet.put_cell(1, 1, kind, value, 0)
+            with pytest.raises(ValueError, match="B2"):
+                scr.read_scr_parameters(input_sheet, {"diameter_m": "B2"})

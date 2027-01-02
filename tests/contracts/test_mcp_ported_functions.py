@@ -170,6 +170,40 @@ def test_wind_assist_row_agrees_with_the_hand_check():
     assert result["worst_heel"]["heel_moment_nm"] == pytest.approx(6.0 * qa * 15.0, rel=1e-12)
 
 
+# portedFrom of aceengineer-website mcp-server/tools/cement-volumes.js
+# (website #887, merged 1 Jan 2027; aceengineer-website#834). The tool names the
+# class; its result comes from two methods, one row each.
+CEMENT_PORTED_FROM = "digitalmodel.well.drilling.cementing.PrimaryCementing"
+CEMENT_EXAMPLE = dict(
+    # aceengineer-website #834 tool example (made up): 9-5/8 in casing, 8.681 in
+    # bore, in a 12.25 in hole; shoe 10000 ft, collar 9920 ft, 20 % excess.
+    hole_diameter_in=12.25, casing_od_in=9.625, casing_id_in=8.681,
+    shoe_depth_ft=10000.0, float_collar_depth_ft=9920.0, annular_excess_fraction=0.2,
+)
+
+
+def test_every_cement_tool_method_has_a_row():
+    paths = [e["path"] for e in ENTRIES if e["tool"] == "cement_volumes"]
+    assert sorted(paths) == [f"{CEMENT_PORTED_FROM}.plan", f"{CEMENT_PORTED_FROM}.top_of_cement_ft"]
+
+
+def test_cement_rows_agree_with_the_hand_check():
+    # Capacity (pi / 4) d^2 x 12 / 9702 bbl/ft, d in inches (42 gal x 231 in^3 = 9702 in^3).
+    # Annulus (12.25 - 9.625)(12.25 + 9.625) = 57.421875 in^2 over 2000 ft with 20 % excess,
+    # plus the 80 ft shoe track of 8.681^2 = 75.359761 in^2:
+    # slurry = c (1.2 x 57.421875 x 2000 + 75.359761 x 80), c = 3 pi / 9702 = 9.71411e-4.
+    c = 3.0 * math.pi / 9702.0
+    rows = {e["path"].rsplit(".", 1)[1]: e for e in ENTRIES if e["tool"] == "cement_volumes"}
+    assert rows["plan"]["output"] == "total_slurry_bbl"
+    assert rows["plan"]["expected"] == pytest.approx(
+        c * (1.2 * 57.421875 * 2000.0 + 8.681**2 * 80.0), rel=1e-12)
+    assert rows["plan"]["expected"] == pytest.approx(139.731, abs=5e-4)
+    # 139.7 bbl placed: top = 10000 - (139.7 - track) / (1.2 x annular) ft.
+    track, annulus = c * 8.681**2 * 80.0, 1.2 * c * 57.421875
+    assert rows["top_of_cement_ft"]["expected"] == pytest.approx(
+        10000.0 - (139.7 - track) / annulus, rel=1e-12)
+
+
 def resolve(path: str):
     """Import ``path``; the tail may be ``Class.method``."""
     parts = path.split(".")
@@ -1156,6 +1190,85 @@ def _masp_screen(fn):
     )
 
 
+# portedFrom of aceengineer-website mcp-server/tools/wellbore-hydraulics.js
+# (website #904, merged 2 Jan 2027; aceengineer-website#831). The tool names the
+# class; its four results come from four methods, one row each.
+HYDRAULICS_PORTED_FROM = "digitalmodel.well.drilling.hydraulics.WellboreHydraulics"
+HYDRAULICS_EXAMPLE = dict(
+    # aceengineer-website #831 tool example (made up): 5 in pipe in an 8.5 in hole,
+    # 10 ppg, PV 20 cp, YP 15 lbf/100 ft2, vertical 10000 ft. The website parity
+    # adapter passes pipe_id = OD / 2, which enters none of these results.
+    pipe_od=5.0, pipe_id=2.5, hole_diameter=8.5, mud_weight=10.0, flow_rate=400.0,
+    tvd=10000.0, plastic_viscosity=20.0, yield_point=15.0, measured_depth=10000.0,
+)
+
+
+def test_every_hydraulics_tool_method_has_a_row():
+    paths = [e["path"] for e in ENTRIES if e["tool"] == "wellbore_hydraulics"]
+    assert sorted(paths) == sorted(
+        f"{HYDRAULICS_PORTED_FROM}.{m}"
+        for m in ("annular_velocity", "pressure_drop_annulus", "ecd", "cuttings_transport_ratio")
+    )
+
+
+def test_hydraulics_rows_agree_with_the_hand_check():
+    rows = {e["path"].rsplit(".", 1)[1]: e for e in ENTRIES if e["tool"] == "wellbore_hydraulics"}
+    # AV = 24.51 q / (Dh^2 - Dp^2) = 24.51 x 400 / (72.25 - 25) ft/min.
+    av = 24.51 * 400.0 / 47.25
+    assert rows["annular_velocity"]["expected"] == pytest.approx(av, rel=1e-12)
+    # dp = (PV AV / (59850 d^2) + YP / (200 d)) x MD, d = 8.5 - 5 = 3.5 in.
+    dp = (20.0 * av / (59850.0 * 3.5**2) + 15.0 / (200.0 * 3.5)) * 10000.0
+    assert rows["pressure_drop_annulus"]["expected"] == pytest.approx(dp, rel=1e-12)
+    assert rows["pressure_drop_annulus"]["expected"] == pytest.approx(270.888, abs=5e-4)
+    # ECD = MW + dp / (0.052 TVD).
+    assert rows["ecd"]["expected"] == pytest.approx(10.0 + dp / (0.052 * 10000.0), rel=1e-12)
+    assert rows["ecd"]["expected"] == pytest.approx(10.521, abs=5e-4)
+    # At 150 gpm, AV / 120 ft/min is below the cap of 1.
+    assert rows["cuttings_transport_ratio"]["expected"] == pytest.approx(
+        24.51 * 150.0 / 47.25 / 120.0, rel=1e-12)
+
+
+def cement_string():
+    from digitalmodel.well.drilling.cementing import PrimaryCementing
+
+    return PrimaryCementing(**CEMENT_EXAMPLE)
+
+
+def _plan(fn):
+    # aceengineer-website #834 tool example: cement top 8000 ft, 500 ft of spacer.
+    return fn(cement_string(), target_top_of_cement_ft=8000.0, spacer_length_ft=500.0)
+
+
+def _top_of_cement_ft(fn):
+    # The same string with 139.7 bbl of slurry placed (website parity case 2).
+    return fn(cement_string(), 139.7)
+
+
+def hydraulics_section(**changes):
+    from digitalmodel.well.drilling.hydraulics import WellboreHydraulics
+
+    return WellboreHydraulics(**{**HYDRAULICS_EXAMPLE, **changes})
+
+
+def _annular_velocity(fn):
+    return fn(hydraulics_section())
+
+
+def _pressure_drop_annulus(fn):
+    return fn(hydraulics_section())
+
+
+def _ecd(fn):
+    # The tool passes the section's own annular loss (website parity adapter).
+    section = hydraulics_section()
+    return fn(section, section.pressure_drop_annulus())
+
+
+def _cuttings_transport_ratio(fn):
+    # Website parity case 3, the slow pump: 150 gpm, so the ratio is below its cap of 1.
+    return fn(hydraulics_section(flow_rate=150.0))
+
+
 WIND_ASSIST_EXAMPLE = dict(
     # aceengineer-website #901 tool example (made-up table): two rotors of 250 m2 in a
     # 10 m/s apparent beam wind, side force 15 m above the heel reference.
@@ -1173,6 +1286,20 @@ WIND_ASSIST_EXAMPLE = dict(
 def _thrust_and_heel_screen(fn):
     # The row with the most thrust; the nested result is checked field by field below.
     return fn(**WIND_ASSIST_EXAMPLE)["best_thrust"]
+
+
+def _damaged_ship_roll(fn):
+    # Tool example of aceengineer-website damaged_ship_roll_screen (GM-only branch).
+    floodwater = resolve("digitalmodel.naval_architecture.damaged_ship_roll.Floodwater")
+    return fn(
+        displacement_t=12000.0, damping=0.1, wave_height_m=1.0, wave_period_s=16.0,
+        heading_deg=90.0, speed_m_s=0.0,
+        floodwater=floodwater(
+            length_m=20.0, breadth_m=10.0, depth_m=2.0, permeability=0.95,
+            density_kg_m3=1025.0, slosh_damping_ratio=0.1,
+        ),
+        effective_radius_m=9.5, damaged_gm_m=3.2, linear_limit_deg=8.0, limit_angle_deg=12.0,
+    )
 
 
 CALLS = {
@@ -1316,3 +1443,28 @@ def test_pad_example_at_the_chapter_13_minimum_fails_sliding():
     assert result["bearing"]["q_max_kpa"] == pytest.approx(33.715, rel=REL_TOL)
     assert result["sliding"]["ratio"] == pytest.approx(31.28 / 42.0, rel=REL_TOL)
     assert result["passes"] is False
+
+
+# portedFrom of aceengineer-website mcp-server/tools/damaged-ship-roll-screen.js
+# (website main after aceengineer-website#963, 1 Jan 2027).
+DAMAGED_ROLL_PORTED_FROM = [
+    "digitalmodel.naval_architecture.damaged_ship_roll.damaged_ship_roll",
+]
+
+
+@pytest.mark.contracts
+def test_every_damaged_roll_tool_ported_function_has_a_row():
+    paths = {e["path"] for e in ENTRIES if e["tool"] == "damaged_ship_roll_screen"}
+    assert sorted(set(DAMAGED_ROLL_PORTED_FROM) - paths) == []
+
+
+@pytest.mark.contracts
+def test_damaged_roll_example_natural_period_agrees_with_the_closed_form():
+    # Tool example: GM 3.2 m, roll radius 9.5 m, g = 9.81 m/s2 (issue #9478).
+    # T = 2 pi k / sqrt(g GM) = 2 pi x 9.5 / sqrt(31.392) = 10.6535 s.
+    fn = resolve(DAMAGED_ROLL_PORTED_FROM[0])
+    result = CALLS["damaged_ship_roll"](fn)
+    assert result.natural_period_s == pytest.approx(
+        2.0 * math.pi * 9.5 / math.sqrt(9.81 * 3.2), rel=REL_TOL
+    )
+    assert result.linear_valid is True

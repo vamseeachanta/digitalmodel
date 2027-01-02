@@ -16,6 +16,8 @@ from digitalmodel.well.drilling.casing_seats import (
     SCREENING_BASIS,
     CasingPressureProfile,
     InfluxAboveShoeRefused,
+    _differences,
+    _top_down_rows,
     compare_seat_methods,
     kick_tolerance,
     select_casing_seats,
@@ -424,23 +426,67 @@ def test_methods_differ_with_governing_criteria_hand_check():
     # Top-down, grid from 1,250 ft in 250 ft steps, bounds pore+0.5, FG-0.5:
     # section 1: FG limit at 1,250 ft = 11.0 + 0.75 - 0.5 = 11.25 ppg;
     #   pore + 0.5 = 9.5 + (D - 6,000)/1,000 <= 11.25 gives D <= 7,750 ft.
-    # section 2 from 8,000 ft: FG limit 15.6 - 0.5 = 15.1 ppg; D <= 11,600 ft,
-    #   last grid depth 11,500 ft, MW = 15.0 ppg.
-    # section 3: 11,750 ft to TD, MW = 15.5 ppg.
-    assert [r.seat_ft for r in result.top_down] == [7750.0, 11500.0, 12000.0]
-    assert [r.section_top_ft for r in result.top_down] == [1250.0, 8000.0, 11750.0]
+    # section 2 from 8,000 ft is also held at the 7,750 ft shoe:
+    #   FG limit 14.6 + 0.0005*1,750 - 0.5 = 14.975 ppg; D <= 11,475 ft,
+    #   last grid depth 11,250 ft, MW = 9.5 + 5.25 = 14.75 ppg.
+    # section 3: 11,500 ft to TD, MW = 15.5 ppg; the 11,250 ft shoe
+    #   limit is 14.6 + 0.0005*5,250 - 0.5 = 16.725 ppg.
+    assert [r.seat_ft for r in result.top_down] == [7750.0, 11250.0, 12000.0]
+    assert [r.section_top_ft for r in result.top_down] == [1250.0, 8000.0, 11500.0]
     assert [r.mud_weight_ppg for r in result.top_down] == pytest.approx(
-        [11.25, 15.0, 15.5])
+        [11.25, 14.75, 15.5])
     assert [r.criterion for r in result.top_down] == [
         "pore_side", "pore_side", "td"]
     assert "11.50 ppg" in result.top_down[0].reason
     assert "11.25 ppg at 1,250 ft" in result.top_down[0].reason
-    assert "15.10 ppg at 8,000 ft" in result.top_down[1].reason
+    assert "14.97 ppg at 7,750 ft" in result.top_down[1].reason
     assert len(result.differences) == 4
     assert result.differences[0].startswith("top-down seat 7,750 ft")
     assert "nearest bottom-up seat is 8,800 ft" in result.differences[0]
     assert any(d.startswith("bottom-up seat 3,000 ft") for d in result.differences)
     assert result.screening_basis == SCREENING_BASIS
+
+
+def test_shared_shoe_with_disjoint_open_windows_reports_both_depths():
+    p = profile(depths_ft=(5000, 5500, 6000), pore_ppg=(8, 8.5, 9.5),
+                fracture_ppg=(9.6, 9.7, 10.7))
+    sel = selection(p, td_ft=6000, trip_margin_ppg=0.3, kick_margin_ppg=0.3)
+    screen = DualGradientScreen(
+        water_depth_ft=5000, air_gap_ft=0,
+        window=DrillingWindow(depths_ft=p.depths_ft, pore_emw_ppg=p.pore_ppg,
+                              fracture_emw_ppg=p.fracture_ppg),
+    )
+    # Pore + 0.3 and fracture - 0.3 leave two open but disjoint bands.
+    assert screen.mud_weight_bounds("conventional", 5500) == pytest.approx((8.8, 9.4))
+    assert screen.mud_weight_bounds("conventional", 6000) == pytest.approx((9.8, 10.4))
+    result = compare_seat_methods(sel, screen, step_ft=np.int32(500))
+    seat, row = result.top_down
+    assert seat.seat_ft == 5500
+    # FG = 9.5 + 0.3 + 0.3 = 10.1 ppg, 0.4 of the way from 5500 to 6000 ft.
+    assert sel.seat_depths_ft == pytest.approx((5700,))
+    assert row.criterion == "interval_infeasible"
+    assert "9.80 ppg at 6,000 ft" in row.reason
+    assert "9.40 ppg at 5,500 ft" in row.reason
+    note, = result.differences
+    assert "top-down design is infeasible" in note
+    assert row.reason in note
+    assert "seat count" not in note
+
+
+def test_locally_closed_window_identifies_one_governing_depth():
+    # Bottom-up selection refuses a closed TD, so inspect the top-down row.
+    screen = DualGradientScreen(
+        water_depth_ft=5000, air_gap_ft=0,
+        window=DrillingWindow(depths_ft=[5000, 5500], pore_emw_ppg=[8, 9.5],
+                              fracture_emw_ppg=[9.6, 9.7]),
+    )
+    row, = _top_down_rows(screen, 500)
+    assert row.criterion == "window_closed"
+    assert "9.80 ppg at 5,500 ft" in row.reason
+    assert "9.40 ppg at 5,500 ft" in row.reason
+    note, = _differences((), (row,), 5500, 500)
+    assert "top-down design is infeasible" in note
+    assert row.reason in note
 
 
 def test_methods_agree_when_single_section_reaches_td():
@@ -486,6 +532,17 @@ def test_comparison_refuses_different_td_and_bad_step():
             compare_seat_methods(sel, screen, step_ft=step)
 
 
+def test_difference_summary_refuses_invalid_depth_or_step():
+    sel, screen = comparison_inputs()
+    report = compare_seat_methods(sel, screen, step_ft=np.int32(250))
+    for bad in (True, np.bool_(False), np.ma.masked, np.nan, None, 0, -1,
+                np.timedelta64(1, "D"), np.datetime64("2026-01-01"), 1j, "bad"):
+        with pytest.raises((TypeError, ValueError), match="TD"):
+            _differences(report.bottom_up, report.top_down, bad, 250)
+        with pytest.raises((TypeError, ValueError), match="grid step"):
+            _differences(report.bottom_up, report.top_down, sel.td_ft, bad)
+
+
 def test_committed_synthetic_example_reports_both_methods():
     import runpy
     from pathlib import Path
@@ -494,7 +551,7 @@ def test_committed_synthetic_example_reports_both_methods():
     example = runpy.run_path(str(root / "examples/well/casing_seats.py"))
     out = example["worked_example"]()
     assert [r["seat_ft"] for r in out["bottom_up"]] == [1000.0, 3000.0, 8800.0]
-    assert [r["seat_ft"] for r in out["top_down"]] == [7750.0, 11500.0, 12000.0]
+    assert [r["seat_ft"] for r in out["top_down"]] == [7750.0, 11250.0, 12000.0]
     # 3,000 to 8,800 ft, KI 0: H = 3,000 x 0.5 / 10.3 = 145.6 ft;
     # capacity (12.25^2 - 5^2) / 1029.4 = 0.12149 bbl/ft, volume 17.7 bbl.
     rows = {(r["shoe_ft"], r["design_kick_intensity_ppg"]): r
