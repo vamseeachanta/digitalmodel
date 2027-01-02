@@ -1833,3 +1833,64 @@ def test_spudcan_hu_crushing_strength_sensitivity_stated_for_f54():
     high = sc.hu_peak_resistance_kpa(sc.SandOverClay(
         **{**base, "relative_density": 0.35, "log_crushing_strength_kpa": 11.0}))
     assert high / low - 1.0 == pytest.approx(0.0136, abs=5e-4)
+
+
+def assert_spudcan_layered_oracle(data):
+    # Revision AJ: stiff clay (su 60 kPa, 0-3 m, gamma' 8) over soft clay (su 20 kPa,
+    # 3-20 m, gamma' 7), D 10 m, flat base. Soft clay general shear 6.34 x 20 = 126.8 kPa
+    # is the support under the crust; crust general shear 6.34 x 60 = 380.4 kPa.
+    # Weak-layer Eq. 6 punching: qnet = 126.8 + 3 x 60 x (3 - z) / 10, below 380.4.
+    # Gross pressure in the crust: 126.8 + 18 (3 - z) + 8 z = 180.8 - 10 z kPa.
+    # Below 3 m: 126.8 + 24 + 7 (z - 3) = 150.8 + 7 (z - 3) kPa.
+    lay = data["spudcan_layered"]
+    area = math.pi * 10.0**2 / 4.0
+    pts = {round(p["depth_m"], 9): p for p in lay["points"]}
+    for z in (0.0, 1.0, 2.0):
+        assert pts[z]["pressure_kpa"] == pytest.approx(180.8 - 10.0 * z, rel=1e-12)
+        assert pts[z]["branch"] == "clay_punching"
+    for z in (3.0, 5.0, 10.0):
+        assert pts[z]["pressure_kpa"] == pytest.approx(150.8 + 7.0 * (z - 3.0), rel=1e-12)
+        assert pts[z]["branch"] == "clay_general_shear"
+    for p in lay["points"]:
+        assert p["load_kn"] == pytest.approx(p["pressure_kpa"] * area, rel=1e-12)
+    # Peak at the mudline, trough at the interface, recovery 3 + 30 / 7 m.
+    event = lay["events"][0]
+    assert event["peak"]["load_kn"] == pytest.approx(180.8 * area, rel=1e-12)
+    assert event["trough"]["depth_m"] == pytest.approx(3.0)
+    assert event["drop_kn"] == pytest.approx(30.0 * area, rel=1e-12)
+    assert event["drop_percent"] == pytest.approx(100.0 * 30.0 / 180.8, rel=1e-12)
+    assert event["recovery_depth_m"] == pytest.approx(3.0 + 30.0 / 7.0, rel=1e-9)
+    # Preload 15 000 kN exceeds the 14 200.0 kN peak: flagged, rests at 3 + (q - 150.8) / 7.
+    heavy = lay["preloads"]["15000"]
+    assert heavy["punch_through_flag"] is True
+    assert heavy["preload_support_depth_m"] == pytest.approx(
+        3.0 + (15000.0 / area - 150.8) / 7.0, rel=1e-9)
+    # Preload 12 000 kN is below the mudline capacity: supported at the first depth.
+    light = lay["preloads"]["12000"]
+    assert light["punch_through_flag"] is False
+    assert light["preload_support_depth_m"] == pytest.approx(0.0)
+
+
+def test_committed_spudcan_layered_match_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_spudcan_layered_oracle(data)
+
+
+def test_api_replay_spudcan_layered_match_hand_values():
+    assert_spudcan_layered_oracle(builder().calculate())
+
+
+def test_report_page_has_revision_aj_spudcan_layered_section():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("Spudcan layered envelope (revision AJ)", "Table 4bd.", "<td>AJ</td>"):
+        assert marker in page
+
+
+def test_surface_general_shear_fails_spudcan_layered_oracle():
+    # Crust general shear (6.34 x 60 + 8 z) in place of Eq. 6 punching must fail.
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    for p in data["spudcan_layered"]["points"]:
+        if p["depth_m"] < 3.0:
+            p["pressure_kpa"] = 380.4 + 8.0 * p["depth_m"]
+    with pytest.raises(AssertionError):
+        assert_spudcan_layered_oracle(data)
