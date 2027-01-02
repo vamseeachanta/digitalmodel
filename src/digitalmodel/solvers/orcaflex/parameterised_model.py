@@ -61,7 +61,7 @@ from typing import Any
 import numpy as np
 import yaml
 
-from digitalmodel.common.validate import finite, non_negative
+from digitalmodel.common.validate import finite, non_negative, positive
 from digitalmodel.common.yaml_dump import NoAliasMixin
 
 SPEC_SCHEMA = "digitalmodel.orcaflex.parameterised-model/0.1"
@@ -251,6 +251,21 @@ class ObjectScope:
     tables: tuple[TableScope, ...] = ()
     children: dict[str, tuple[str, "ObjectScope"]] = field(default_factory=dict)
     non_negative_scalars: bool = False
+    # Keys holding a finite real above zero; those also in ``unlimited`` may be ``~``.
+    positive_keys: frozenset[str] = frozenset()
+    unlimited: frozenset[str] = frozenset()
+
+    def checked(self, key: str) -> bool:
+        return self.non_negative_scalars or key in self.positive_keys
+
+    def check(self, key: str, value: Any, name: str) -> Any:
+        """Return ``value`` as stored in the spec, or raise ``TypeError``/``ValueError``."""
+        if not self.checked(key) or (value is None and key in self.unlimited):
+            return value
+        if isinstance(value, str) and _EXPONENT.fullmatch(value):
+            value = float(value)
+        number = (non_negative if self.non_negative_scalars else positive)(name, value)
+        return int(value) if isinstance(value, Integral) else number
 
 
 def _table(spec_key: str, identifying: set[str], columns: dict[str, str]) -> TableScope:
@@ -289,7 +304,17 @@ WAVE_TRAIN_SCOPE = ObjectScope(
         "WaveNumberOfComponents": "number_of_components",
         "WaveNumberOfSpectralDirections": "number_of_spectral_directions",
         "WaveStreamFunctionOrder": "stream_function_order",
-    }
+        "WaveSpectrumMinRelFrequency": "spectrum_min_rel_frequency",
+        "WaveSpectrumMaxRelFrequency": "spectrum_max_rel_frequency",
+        "WaveSpectrumMaxComponentFrequencyRange": "spectrum_max_component_frequency_range",
+    },
+    # Orcina, Data for random waves: relative frequencies scale the peak
+    # frequency; a component frequency range of ~ means "not limited".
+    positive_keys=frozenset({
+        "WaveSpectrumMinRelFrequency", "WaveSpectrumMaxRelFrequency",
+        "WaveSpectrumMaxComponentFrequencyRange",
+    }),
+    unlimited=frozenset({"WaveSpectrumMaxComponentFrequencyRange"}),
 )
 
 CURRENT_SCOPE = ObjectScope(scalars=_CURRENT_SCALARS, tables=(_CURRENT_PROFILE,))
@@ -657,14 +682,10 @@ def _extract_object(
         if key == "Name":
             continue
         if key in scope.scalars:
-            if scope.non_negative_scalars:
-                if isinstance(value, str) and _EXPONENT.fullmatch(value):
-                    value = float(value)
-                try:
-                    number = non_negative(key, value)
-                except (TypeError, ValueError) as exc:
-                    raise ModelTextError(f"{where}: {exc}") from exc
-                value = int(value) if isinstance(value, Integral) else number
+            try:
+                value = scope.check(key, value, key)
+            except (TypeError, ValueError) as exc:
+                raise ModelTextError(f"{where}: {exc}") from exc
             _set_once(params, scope.scalars[key], copy.deepcopy(value), where)
             cov.keys += 1
             cov.keys_in_spec += 1
@@ -845,16 +866,12 @@ def fingerprint(data: dict[str, Any]) -> str:
 
 
 def _apply_object(obj: dict[str, Any], params: dict[str, Any], scope: ObjectScope, where: str) -> None:
-    """Apply a parameter mapping. Morison diameters must be finite nonnegative reals."""
-    if scope.non_negative_scalars:
-        for key in scope.scalars.keys() & obj.keys():
-            base = obj[key]
-            if isinstance(base, str) and _EXPONENT.fullmatch(base):
-                base = float(base)
-            try:
-                non_negative(key, base)
-            except (TypeError, ValueError) as exc:
-                raise SpecApplicationError(f"{where}: {exc}") from exc
+    """Apply a parameter mapping; checked keys (``ObjectScope.check``) are validated in base and spec."""
+    for key in scope.scalars.keys() & obj.keys():
+        try:
+            scope.check(key, obj[key], key)
+        except (TypeError, ValueError) as exc:
+            raise SpecApplicationError(f"{where}: {exc}") from exc
     reverse_scalars = {spec_key: key for key, spec_key in scope.scalars.items()}
     tables = {table.spec_key: table for table in scope.tables}
     children = {spec_key: (key, child) for key, (spec_key, child) in scope.children.items()}
@@ -876,13 +893,12 @@ def _apply_object(obj: dict[str, Any], params: dict[str, Any], scope: ObjectScop
                     "is outside this slice because OrcaFlex applies keys in order"
                 )
             key = candidates[0]
-            if scope.non_negative_scalars:
+            if scope.checked(key):
                 try:
-                    number = non_negative(spec_key, value)
+                    value = scope.check(key, value, spec_key)
                 except (TypeError, ValueError) as exc:
                     raise SpecApplicationError(f"{where}: {exc}") from exc
-                value = int(value) if isinstance(value, Integral) else number
-                if isinstance(obj[key], str) and float(obj[key]) == value:
+                if isinstance(obj[key], str) and value is not None and float(obj[key]) == value:
                     continue
             obj[key] = copy.deepcopy(value)
 

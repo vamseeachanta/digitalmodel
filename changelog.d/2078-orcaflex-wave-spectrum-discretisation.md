@@ -1,0 +1,1 @@
+- OrcaFlex YAML specs can edit a wave train's spectrum discretisation: minimum and maximum relative frequency and maximum component frequency range (#2078).
