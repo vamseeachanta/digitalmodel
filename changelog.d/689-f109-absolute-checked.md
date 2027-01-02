@@ -1,0 +1,1 @@
+- `subsea.on_bottom_stability.checked_f109` runs a YAML F109 absolute-stability spec with an assumption ledger (gravity, left-out passive resistance) and recomputed output checks before the result is returned (part of #689).
