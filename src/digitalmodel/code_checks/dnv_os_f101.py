@@ -548,3 +548,98 @@ def propagation_check(
         d_over_t=diameter / t,
         d_over_t_in_range=propagation_d_over_t_in_range(diameter, t),
     )
+
+
+@dataclass(frozen=True)
+class PropagationRequiredWall:
+    """Wall at which the propagation check of Eq. 5.16 reaches utilisation 1."""
+
+    t2_required: float  # wall without corrosion allowance, t2 [length]
+    nominal_wall_required: float  # t2 + corrosion allowance [length]
+    net_external_pressure: float  # pe - pmin [pressure]
+    # D/t2 and whether it lies in 15 < D/t2 < 45 (DNV-OS-F101 2013 Sec. 5
+    # D500). False: Eq. 5.16 is extrapolated at this wall (#6356).
+    d_over_t: float
+    d_over_t_in_range: bool
+
+
+def propagation_required_wall(
+    net_external_pressure: float,
+    diameter: float,
+    f_y: float,
+    alpha_fab: float = 1.0,
+    gamma_m: float = 1.15,
+    gamma_sc: float = 1.14,
+    corrosion_allowance: float = 0.0,
+) -> PropagationRequiredWall:
+    """Smallest wall that stops a propagating buckle (aceengineer-website#1005).
+
+    Inverts :func:`propagation_check` at utilisation 1:
+    ``t2 = D ((pe - pmin) gamma_m gamma_SC / (35 fy alpha_fab))^(1 / 2.5)``
+    (DNV-OS-F101 2013 Sec. 5 D501, Eq. 5.16 on t2). The nominal wall adds the
+    corrosion allowance, since t2 = t - t_corr. No fabrication tolerance enters
+    Eq. 5.16, and no rounding to a listed wall is done here.
+
+    Parameters
+    ----------
+    net_external_pressure : float
+        Net external overpressure pe - pmin [pressure], finite and positive.
+    diameter, f_y : float
+        Outer diameter [length] and yield strength [stress].
+    alpha_fab : float, optional
+        Fabrication factor. Default 1.0.
+    gamma_m, gamma_sc : float, optional
+        Material and safety-class resistance factors. Defaults 1.15 / 1.14.
+    corrosion_allowance : float, optional
+        t_corr [length], finite and not negative. Default 0.
+
+    Returns
+    -------
+    PropagationRequiredWall
+        t2, the nominal wall, D/t2 and ``d_over_t_in_range``.
+
+    Raises
+    ------
+    ValueError
+        If the net pressure is not finite and positive (no propagation demand,
+        so no wall to solve for), an input is out of its domain, or the wall
+        would reach half the diameter.
+
+    Warns
+    -----
+    PropagationValidityWarning
+        If the required D/t2 is outside 15 < D/t2 < 45; the wall is returned
+        with ``d_over_t_in_range`` False.
+
+    Examples
+    --------
+    D 500 mm, fy 400 MPa, seamless, 10 MPa net, medium safety class:
+
+    >>> round(propagation_required_wall(10.0, 500.0, 400.0).t2_required, 3)
+    30.73
+    """
+    if not math.isfinite(net_external_pressure) or net_external_pressure <= 0.0:
+        raise ValueError("net_external_pressure must be finite and positive")
+    for name, value in {
+        "diameter": diameter, "f_y": f_y, "alpha_fab": alpha_fab,
+        "gamma_m": gamma_m, "gamma_sc": gamma_sc,
+    }.items():
+        if not math.isfinite(value) or value <= 0.0:
+            raise ValueError(f"{name} must be finite and positive")
+    if not math.isfinite(corrosion_allowance) or corrosion_allowance < 0.0:
+        raise ValueError("corrosion_allowance must be finite and not negative")
+    ratio = net_external_pressure * gamma_m * gamma_sc / (35.0 * f_y * alpha_fab)
+    t2 = diameter * ratio ** (1.0 / 2.5)
+    if diameter <= 2.0 * t2:
+        raise ValueError(
+            "diameter must exceed twice the wall thickness: the required t2 "
+            f"{t2:.6g} is at least half of D {diameter:.6g}"
+        )
+    in_range = warn_propagation_d_over_t(diameter, t2)
+    return PropagationRequiredWall(
+        t2_required=t2,
+        nominal_wall_required=t2 + corrosion_allowance,
+        net_external_pressure=net_external_pressure,
+        d_over_t=diameter / t2,
+        d_over_t_in_range=in_range,
+    )
