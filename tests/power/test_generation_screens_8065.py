@@ -190,7 +190,9 @@ def test_settling_time_covers_the_2_percent_band():
     ts = out["settling_time_s"]
     x_ss = out["steady_state_deviation_hz"] / 60.0
     assert _exact_deviation(h, droop / 100, 0.0, tg, p, 66.0) != pytest.approx(x_ss, rel=0.02)
-    for t in (ts, ts + 5.0, ts + 25.0, 2 * ts):
+    # rel 0.0201 at ts itself: the settling time is the exact band edge.
+    assert _exact_deviation(h, droop / 100, 0.0, tg, p, ts) == pytest.approx(x_ss, rel=0.0201)
+    for t in (ts + 1e-6, ts + 5.0, ts + 25.0, 2 * ts):
         assert _exact_deviation(h, droop / 100, 0.0, tg, p, t) == pytest.approx(x_ss, rel=0.02)
 
 
@@ -198,7 +200,9 @@ def test_settling_time_is_not_far_beyond_the_last_crossing():
     h, droop, tg, p = 2.0, 5.0, 8.0, 0.1
     out = microgrid_load_step_screen(h, droop, 100.0, 10.0, 20.0, governor_time_constant_s=tg)
     x_ss = out["steady_state_deviation_hz"] / 60.0
-    before = out["settling_time_s"] - 2.5
+    # The settling time is the exact last exit (90.466 s), so the response is
+    # outside the band just before it.
+    before = out["settling_time_s"] - 1e-3
     assert _exact_deviation(h, droop / 100, 0.0, tg, p, before) != pytest.approx(x_ss, rel=0.02)
 
 
@@ -210,7 +214,9 @@ def test_settling_time_band_holds_over_cases(tg, d):
     )
     ts, x_ss = out["settling_time_s"], out["steady_state_deviation_hz"] / 60.0
     if out["damping_ratio"] < 1.0:
-        for t in (ts, ts + 3.0, ts + 30.0):
+        # rel 0.0201 at ts itself: the settling time is the exact band edge.
+        assert _exact_deviation(h, droop / 100, d, tg, p, ts) == pytest.approx(x_ss, rel=0.0201)
+        for t in (ts + 1e-6, ts + 3.0, ts + 30.0):
             assert _exact_deviation(h, droop / 100, d, tg, p, t) == pytest.approx(x_ss, rel=0.02)
     # Only the monotonic case in this sweep reaches its minimum at steady state.
     if out["time_to_nadir_s"] is None:
@@ -270,7 +276,7 @@ def test_rocof_shed_survives_a_reserve_shortfall():
     assert out["rocof_within_limit"] is False
     # 10 MW * (1 - 0.1 / 0.6): the RoCoF needs the step cut to 1/6 of its size.
     assert out["load_shed_required_mw"] == pytest.approx(10.0 * (1.0 - 0.1 / 0.6))
-    assert out["load_shed_required_mw"] > 9.0 - 9.0  # above the 1 MW reserve shortfall
+    assert out["load_shed_required_mw"] > 1.0  # above the 1 MW reserve shortfall
 
 
 # --- N+k at zero margin with decimal ratings (review of aceengineer-website#611) ---
@@ -463,8 +469,7 @@ def test_critical_envelope_takes_the_absolute_value_after_summing():
     t = out["settling_time_s"]
     assert t == pytest.approx(1.347938, abs=1e-6)
     assert abs(1 - 4 * t) * math.exp(-4 * t) == pytest.approx(0.02)
-    assert "|c1 + c2 t|" in generation_screens.__doc__
-    assert "|c1| exp(r1 t) + |c2| exp(r2 t)" in generation_screens.__doc__
+    assert "found on the exact transient, not on a bound of it" in generation_screens.__doc__
 
 
 def test_overdamped_step_can_have_an_interior_nadir():
@@ -478,3 +483,163 @@ def test_overdamped_step_can_have_an_interior_nadir():
     assert out["frequency_nadir_hz"] == pytest.approx(nadir, abs=1e-6)
     assert nadir < 60 * (1 - 0.1 / 23)
     assert "interior nadir" in generation_screens.__doc__
+
+
+# --- After-merge read of PR #8087 (nadir shed beyond the reserve, exact settling) ---
+
+
+def _brute_last_exit(h, r, d, tg, t_end, n=200_000, band=0.02):
+    """Last band exit of the exact x(t), by exact discrete propagation (matrix exponential).
+
+    State z = (x, m) for 2H x' = -D x + m - p, Tg m' = -m - x / R, unit step p = 1,
+    sampled at n + 1 points on [0, t_end]; returns (last time outside, step).
+    """
+    from scipy.linalg import expm
+
+    a = np.array([[-d / (2 * h), 1 / (2 * h)], [-1 / (r * tg), -1 / tg]])
+    x_ss = -1.0 / (d + 1 / r)
+    z_ss = np.array([x_ss, -x_ss / r])
+    dt = t_end / n
+    phi = expm(a * dt)
+    e = -z_ss
+    last = 0.0
+    for k in range(1, n + 1):
+        e = phi @ e
+        if abs(e[0]) > band * abs(x_ss):
+            last = k * dt
+    return last, dt
+
+
+def test_nadir_shed_kept_when_the_step_exceeds_the_reserve():
+    # Nadir of the full 10 MW step: -1.96466 Hz; limit 59.5 Hz allows -0.5 Hz, so the
+    # step shall fall to 10 x 0.5 / 1.96466 = 2.545 MW: shed 10 x (1 - 0.5 / 1.96466).
+    out = microgrid_load_step_screen(2, 5, 100, 10, 5, governor_time_constant_s=8, nadir_limit_hz=59.5)
+    assert out["frequency_nadir_deviation_hz"] == pytest.approx(-1.96466, abs=1e-5)
+    assert out["load_shed_required_mw"] == pytest.approx(7.455025, abs=1e-6)
+    assert out["nadir_within_limit"] is None
+    # The post-shed step (2.545 MW, within the 5 MW reserve) has its nadir at the limit.
+    post = microgrid_load_step_screen(
+        2, 5, 100, 10 - out["load_shed_required_mw"], 5,
+        governor_time_constant_s=8, nadir_limit_hz=59.5,
+    )
+    assert post["frequency_nadir_hz"] == pytest.approx(59.5, abs=1e-9)
+    assert post["load_shed_required_mw"] == pytest.approx(0.0, abs=1e-9)
+
+
+@pytest.mark.parametrize("reserve", [10.0 - 1e-12, 10.0, 10.0 + 1e-12, math.nextafter(10.0, 0.0)])
+def test_nadir_shed_has_no_jump_at_the_reserve_threshold(reserve):
+    out = microgrid_load_step_screen(
+        2, 5, 100, 10, reserve, governor_time_constant_s=8, nadir_limit_hz=59.5
+    )
+    assert out["load_shed_required_mw"] == pytest.approx(7.455025, abs=1e-6)
+
+
+def test_reserve_shed_governs_when_the_nadir_shed_is_smaller():
+    # Reserve 1 MW: shortfall 9 MW exceeds the 7.455 MW nadir shed.
+    out = microgrid_load_step_screen(2, 5, 100, 10, 1, governor_time_constant_s=8, nadir_limit_hz=59.5)
+    assert out["load_shed_required_mw"] == pytest.approx(9.0)
+
+
+@pytest.mark.parametrize(
+    "h, droop, d, tg",
+    [
+        (5.0, 5.0, 0.0, 0.1249),  # zeta 1.0004
+        (5.0, 5.0, 0.0, 0.1250),  # zeta 1 (critical branch)
+        (5.0, 5.0, 0.0, 0.1251),  # zeta 0.9996
+        (5.0, 5.0, 0.0, 0.1240),  # zeta 1.004
+        (5.0, 5.0, 0.0, 0.12488),  # zeta 1.00096
+        (5.0, 5.0, 0.0, 0.12512),  # zeta 0.99904
+        (5.0, 5.0, 60.0 + 1e-6, 0.5),  # zeta 1 + 6e-9
+        (5.0, 5.0, 60.0 - 1e-6, 0.5),  # zeta 1 - 6e-9
+        (3.0, 4.0, 0.0, 40.0),  # zeta 0.0387
+        (3.0, 4.0, 2.0, 0.05),  # zeta 1.072
+        (5.0, 5.0, 2.0, 0.05),  # zeta 1.52
+        (2.0, 5.0, 0.0, 8.0),  # zeta 0.25
+    ],
+)
+def test_settling_time_is_the_exact_last_band_exit(h, droop, d, tg):
+    out = microgrid_load_step_screen(
+        h, droop, 100.0, 10.0, 20.0, governor_time_constant_s=tg, load_damping_pu=d
+    )
+    ts = out["settling_time_s"]
+    # 2.1 ts: no sample falls exactly on ts, where rounding decides the side.
+    last, dt = _brute_last_exit(h, droop / 100, d, tg, t_end=2.1 * ts)
+    assert last <= ts <= last + dt + 1e-9 * ts
+
+
+def test_near_critical_response_is_outside_the_band_just_before_ts():
+    # Tg 0.1251 s, H 5 s, 5 % droop: zeta 0.9996; the true exit is 1.29720 s.
+    h, r, tg, p = 5.0, 0.05, 0.1251, 0.1
+    out = microgrid_load_step_screen(h, 5.0, 100.0, 10.0, 20.0, governor_time_constant_s=tg)
+    ts = out["settling_time_s"]
+    assert ts == pytest.approx(1.29720, abs=1e-5)
+    x_ss = out["steady_state_deviation_hz"] / 60.0
+    assert _exact_deviation(h, r, 0.0, tg, p, ts - 1e-3) != pytest.approx(x_ss, rel=0.02)
+    assert _exact_deviation(h, r, 0.0, tg, p, ts + 1e-3) == pytest.approx(x_ss, rel=0.02)
+
+
+def test_settling_time_does_not_depend_on_the_step_size():
+    base = microgrid_load_step_screen(2, 5, 100, 10, 20, governor_time_constant_s=8)
+    tiny = microgrid_load_step_screen(2, 5, 100, 1e-300, 20, governor_time_constant_s=8)
+    assert base["settling_time_s"] == pytest.approx(90.46553, abs=1e-5)
+    assert tiny["settling_time_s"] == base["settling_time_s"]
+
+
+_LOAD_STEP_ARGS = dict(
+    inertia_constant_h_s=5.0, droop_pct=5.0, system_mva=100.0, step_load_mw=10.0,
+    spinning_reserve_mw=20.0, governor_time_constant_s=0.5, load_damping_pu=0.0,
+    nominal_frequency_hz=60.0, nadir_limit_hz=59.0, rocof_limit_hz_per_s=1.0,
+)
+
+
+@pytest.mark.parametrize("name", list(_LOAD_STEP_ARGS))
+@pytest.mark.parametrize(
+    "bad",
+    [
+        True,
+        np.bool_(False),
+        np.timedelta64(5, "s"),
+        np.datetime64("2026-01-01"),
+        np.ma.masked,
+        np.ma.array(5.0, mask=True),
+        1 + 0j,
+        "5",
+        "five",
+        __import__("datetime").timedelta(seconds=5),
+        __import__("datetime").datetime(2026, 1, 1),
+    ],
+    ids=lambda v: type(v).__name__,
+)
+def test_load_step_refuses_non_real_inputs(name, bad):
+    with pytest.raises(TypeError):
+        microgrid_load_step_screen(**{**_LOAD_STEP_ARGS, name: bad})
+
+
+@pytest.mark.parametrize("name", list(_LOAD_STEP_ARGS))
+@pytest.mark.parametrize("bad", [float("nan"), np.float64("nan"), float("inf"), -float("inf")])
+def test_load_step_refuses_non_finite_inputs(name, bad):
+    with pytest.raises(ValueError, match="finite"):
+        microgrid_load_step_screen(**{**_LOAD_STEP_ARGS, name: bad})
+
+
+@pytest.mark.parametrize(
+    "name", ["inertia_constant_h_s", "droop_pct", "system_mva", "step_load_mw", "spinning_reserve_mw"]
+)
+def test_load_step_refuses_none_for_required_inputs(name):
+    with pytest.raises(TypeError):
+        microgrid_load_step_screen(**{**_LOAD_STEP_ARGS, name: None})
+
+
+@pytest.mark.parametrize("limit", [0.0, -1.0, 60.0, 61.0])
+def test_nadir_limit_outside_zero_to_nominal_is_refused(limit):
+    with pytest.raises(ValueError):
+        microgrid_load_step_screen(**{**_LOAD_STEP_ARGS, "nadir_limit_hz": limit})
+
+
+def test_load_step_accepts_numpy_integers_and_floats():
+    ints = {k: np.int64(round(v)) if float(v).is_integer() else np.float32(v) for k, v in _LOAD_STEP_ARGS.items()}
+    ints["governor_time_constant_s"] = np.float64(0.5)
+    out = microgrid_load_step_screen(**ints)
+    ref = microgrid_load_step_screen(**_LOAD_STEP_ARGS)
+    assert out["frequency_nadir_deviation_hz"] == ref["frequency_nadir_deviation_hz"]
+    assert out["settling_time_s"] == ref["settling_time_s"]
