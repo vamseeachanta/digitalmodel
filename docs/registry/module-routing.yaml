@@ -967,6 +967,12 @@ modules:
     owner_wiki: docs/domains/README.md
     key_tests: [tests/riser_fatigue/]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#riser_fatigue
+  - module: riser_frame
+    entry_point: src/digitalmodel/riser_frame/
+    maturity: development
+    owner_wiki: docs/domains/risers/riser-frame-matrix.md
+    key_tests: [tests/riser_frame/]
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#riser_frame
   - module: spectral_fatigue
     entry_point: src/digitalmodel/spectral_fatigue/
     submodules:

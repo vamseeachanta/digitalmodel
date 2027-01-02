@@ -1,0 +1,23 @@
+# Row citation contract: every site names its metocean rows by id, and each id's
+# citation lives in that database's own sources.yml (data/wave_scatter/sources.yml,
+# data/regional_metocean/sources.yml). This file adds only the two standards whose
+# names and factor identifiers the load cases carry. No standard text and no factor
+# value is held here; values come from a citation getter or from the user.
+# The 0.9 Hs non-exceedance (operating) and the 100- and 1000-year return periods
+# (extreme, survival) are selection choices of this catalogue, not standard values.
+schema_version: 1
+citations:
+  API-RP-2RD:
+    title: "API RP 2RD, Design of Risers for Floating Production Systems (FPSs) and Tension-Leg Platforms (TLPs)"
+    publisher: "American Petroleum Institute"
+    revision: "1st edition, June 1998, reaffirmed May 2006 (as cited by src/digitalmodel/riser/api_2rd_pipe_checks.py); superseded by API STD 2RD (2013), which uses limit-state design factors and no C_f"
+    status: "secondary source confirmed: BSEE TA&R 572 report 86330-20-R-RP-005 rev 1 (2007), PDF p.31, Table 8.1, states per API RP 2RD that von Mises stress is limited to C_f sigma_a with sigma_a = 2/3 sigma_y and gives C_f for Operating, Extreme, Temporary, Test and Survival (no Accidental); the paid standard text was not read"
+    secondary_url: "https://www.bsee.gov/sites/bsee.gov/files/research-reports/572aa.pdf"
+    use: "names and factor identifiers only; the accidental mapping is assumed (Table 8.1 has no accidental category)"
+  DNV-ST-F201:
+    title: "DNV-ST-F201 Riser systems"
+    publisher: "DNV"
+    url: "https://www.dnv.com/energy/standards-guidelines/dnv-st-f201-riser-systems/"
+    revision: "Edition 2020-01, amended 2021-10 (publisher page read 30 Dec 2026)"
+    status: "confirmed"
+    use: "names and factor identifiers only"
