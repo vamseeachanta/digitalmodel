@@ -32,8 +32,9 @@ review block for the checking engineer.
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 from digitalmodel.structural.rainflow_cycles import count_cycles
 
@@ -82,20 +83,21 @@ def _damage_of(history: list[float], m: float, a: float, correction: str,
     )
 
 
-def _finite(name: str, value, *, positive: bool = False, nonneg: bool = False) -> float:
-    if isinstance(value, bool):
-        raise ValueError(f"{name} must be a number")
-    try:
-        v = float(value)
-    except (TypeError, ValueError):
-        raise ValueError(f"{name} must be a number") from None
-    if not math.isfinite(v):
-        raise ValueError(f"{name} must be finite")
-    if positive and v <= 0.0:
-        raise ValueError(f"{name} must be > 0")
-    if nonneg and v < 0.0:
-        raise ValueError(f"{name} must be >= 0")
-    return v
+def _history_values(stress_history) -> list[float]:
+    """Stress samples as a list of floats, checked by validate.finite_values.
+
+    A one-shot iterator (a generator) is read into a list first; a sequence,
+    array or Series is passed as it is, so the checks see its dtype and mask.
+    """
+    values = stress_history
+    if isinstance(values, Iterator):
+        values = list(values)
+    history = validate.finite_values("stress_history", values)
+    if history.ndim != 1:
+        raise ValueError("stress_history must be a one-dimensional sequence of samples")
+    if history.size == 0:
+        raise ValueError("stress_history must not be empty")
+    return history.tolist()
 
 
 def _marin_product(factors: Mapping[str, float] | None) -> tuple[float, dict]:
@@ -110,9 +112,9 @@ def _marin_product(factors: Mapping[str, float] | None) -> tuple[float, dict]:
             raise ValueError(
                 f"surface_and_size_factors: unknown factor {key!r}; use {', '.join(_MARIN_KEYS)}"
             )
-        v = _finite(f"surface_and_size_factors[{key!r}]", raw, positive=True)
-        if v > 1.0:
-            raise ValueError(f"surface_and_size_factors[{key!r}] must be in (0, 1]")
+        v = validate.in_range(
+            f"surface_and_size_factors[{key!r}]", raw, 0.0, 1.0, low_inclusive=False
+        )
         used[key] = v
         product *= v
     return product, used
@@ -160,26 +162,39 @@ def fatigue_margin_screen(
         q in [0, 1]; 1 (the default) takes Kf = Kt.
     fatigue_strength_fraction:
         f, the fraction of Sut reached at 1e3 cycles. Shigley states 0.9 for
-        Sut below about 490 MPa (70 kpsi) and gives Fig. 6-18 above that; the
-        caller should set f from that figure for stronger steels.
+        Sut below 70 kpsi (483 MPa); above that, f is read from Shigley's
+        f-versus-Sut figure, Ch. 6 (figure number not cited: it depends on the
+        edition and was not checked against the 10th ed. text). The caller
+        should set f from that figure for stronger steels.
+
+    Accepted input domain (checked with :mod:`digitalmodel.common.validate`):
+    each numeric input is a Python or NumPy real scalar (NumPy integers
+    included). Booleans, NumPy booleans, masked values, None (except for
+    ``yield_strength_mpa``), timedelta, datetime, complex values and text are
+    refused with TypeError; NaN and infinities with ValueError.
+    stress_amplitude_mpa, ultimate_strength_mpa, endurance_limit_mpa, cycles
+    and yield_strength_mpa (or None) are positive; mean_stress_mpa is finite;
+    kt is finite and >= 1; notch_sensitivity is in [0, 1];
+    fatigue_strength_fraction and each Marin factor are in (0, 1].
+    surface_and_size_factors is None or a mapping with keys from ka, kb, kc,
+    kd, ke and kf; an absent key is taken as 1.
     """
-    sa_nom = _finite("stress_amplitude_mpa", stress_amplitude_mpa, nonneg=True)
-    sm_nom = _finite("mean_stress_mpa", mean_stress_mpa)
-    sut = _finite("ultimate_strength_mpa", ultimate_strength_mpa, positive=True)
-    se_prime = _finite("endurance_limit_mpa", endurance_limit_mpa, positive=True)
-    kt_v = _finite("kt", kt)
+    sa_nom = validate.positive("stress_amplitude_mpa", stress_amplitude_mpa)
+    sm_nom = validate.finite("mean_stress_mpa", mean_stress_mpa)
+    sut = validate.positive("ultimate_strength_mpa", ultimate_strength_mpa)
+    se_prime = validate.positive("endurance_limit_mpa", endurance_limit_mpa)
+    kt_v = validate.finite("kt", kt)
     if kt_v < 1.0:
         raise ValueError("kt must be >= 1")
-    q = _finite("notch_sensitivity", notch_sensitivity)
-    if not 0.0 <= q <= 1.0:
-        raise ValueError("notch_sensitivity must be in [0, 1]")
-    n_req = _finite("cycles", cycles, positive=True)
-    f = _finite("fatigue_strength_fraction", fatigue_strength_fraction, positive=True)
-    if f > 1.0:
-        raise ValueError("fatigue_strength_fraction must be in (0, 1]")
+    q = validate.in_range("notch_sensitivity", notch_sensitivity, 0.0, 1.0)
+    n_req = validate.positive("cycles", cycles)
+    f = validate.in_range(
+        "fatigue_strength_fraction", fatigue_strength_fraction, 0.0, 1.0,
+        low_inclusive=False,
+    )
     sy = None
     if yield_strength_mpa is not None:
-        sy = _finite("yield_strength_mpa", yield_strength_mpa, positive=True)
+        sy = validate.positive("yield_strength_mpa", yield_strength_mpa)
         if sy > sut:
             raise ValueError("yield_strength_mpa must not exceed ultimate_strength_mpa")
     marin, marin_used = _marin_product(surface_and_size_factors)
@@ -239,15 +254,20 @@ def fatigue_margin_screen(
         n_yield = None
         n_peak = None
     else:
-        n_yield = sy / (sa + abs(sm))
+        sigma_max = sa + abs(sm)
+        n_yield = sy / sigma_max
         n_peak = sy / peak_elastic
-        if n_yield < 1.0:
+        # Yield is reached at equality (sigma = Sy, n = 1). The stresses are compared
+        # directly: a quotient that rounds to 1.0 would hide a peak just above Sy.
+        if sigma_max >= sy:
+            verb = "reaches" if sigma_max == sy else "exceeds"
             warnings.append(
-                "first-cycle yield (Langer, on the Kf fatigue stresses): sigma_max exceeds Sy"
+                f"first-cycle yield (Langer, on the Kf fatigue stresses): sigma_max {verb} Sy"
             )
-        if n_peak < 1.0:
+        if peak_elastic >= sy:
+            verb = "reaches" if peak_elastic == sy else "exceeds"
             warnings.append(
-                f"elastic peak stress {peak_elastic:g} MPa (Kt x nominal) exceeds Sy "
+                f"elastic peak stress {peak_elastic:g} MPa (Kt x nominal) {verb} Sy "
                 f"{sy:g} MPa: local yielding, so the elastic stress concentration "
                 "no longer describes the notch"
             )
@@ -353,26 +373,38 @@ def rainflow_miner_damage(
         Sut [MPa]. When supplied, the tensile peak must be below Sut even
         without a mean-stress correction.
 
+    Accepted input domain (checked with :mod:`digitalmodel.common.validate`):
+    sn_slope_m, sn_intercept and ultimate_strength_mpa (or None) are positive
+    finite Python or NumPy real scalars (``validate.positive``);
+    stress_history is a non-empty one-dimensional sequence, array, Series or
+    iterator of finite real samples (``validate.finite_values``); negative
+    samples are allowed. Booleans, NumPy booleans, masked entries, NaN,
+    infinities, None, timedelta, datetime and complex values and text are
+    refused for every input (TypeError for a wrongly typed scalar, ValueError
+    otherwise). mean_stress_correction is the text "goodman", "gerber" or
+    "none".
+
     Returns the cycles (range, mean, count 0.5 or 1.0), the cycle matrix
     (counts aggregated by range and mean), the damage of one pass of the
-    history and equivalent blocks to unit damage (D = 1). Only whole-pass
+    history and equivalent blocks to unit damage (D = 1). ``block_closed`` is
+    True or False only when the repeated passes were counted (at most
+    1,000,000 samples) and the damage per pass became constant; otherwise it is
+    None and block closure is listed as not established. Only whole-pass
     endpoints are evaluated. Fractional equivalent blocks do not locate
     failure within the last pass, so repeats_to_failure is then None.
     """
-    m = _finite("sn_slope_m", sn_slope_m, positive=True)
-    a = _finite("sn_intercept", sn_intercept, positive=True)
-    if mean_stress_correction not in _CORRECTIONS:
+    m = validate.positive("sn_slope_m", sn_slope_m)
+    a = validate.positive("sn_intercept", sn_intercept)
+    if not isinstance(mean_stress_correction, str) or mean_stress_correction not in _CORRECTIONS:
         raise ValueError(f"mean_stress_correction must be one of {', '.join(_CORRECTIONS)}")
     sut = None
     if mean_stress_correction != "none" and ultimate_strength_mpa is None:
         raise ValueError(
             f"mean_stress_correction={mean_stress_correction!r} needs ultimate_strength_mpa"
         )
-    history = [_finite("stress_history", value) for value in stress_history]
-    if not history:
-        raise ValueError("stress_history must not be empty")
+    history = _history_values(stress_history)
     if ultimate_strength_mpa is not None:
-        strength = _finite("ultimate_strength_mpa", ultimate_strength_mpa, positive=True)
+        strength = validate.positive("ultimate_strength_mpa", ultimate_strength_mpa)
         if max(history) >= strength:
             raise ValueError("tensile peak reaches Sut: fatigue damage is not established")
         if mean_stress_correction != "none":
@@ -410,9 +442,12 @@ def rainflow_miner_damage(
     # history that repeats linearly. The steady-state damage of a repeated block is
     # the marginal damage of one more pass, D(n+1) - D(n), constant once the residue
     # pattern repeats; counting three passes establishes it.
+    # block_closed is True or False only when the repeated passes were counted and
+    # the damage per pass was measured; it is None when closure was not tested
+    # (no cycles, the sample cap, or a marginal damage that is not yet constant).
     residual_half_cycles = sum(1 for c in cycles if c["count"] == 0.5)
     per_block = None
-    block_closed = False
+    block_closed = None
     if cycles:
         if len(history) * 3 <= _REPEAT_SAMPLE_LIMIT:
             d2 = _damage_of(history * 2, m, a, mean_stress_correction, sut)
@@ -422,11 +457,13 @@ def rainflow_miner_damage(
                 per_block = marginal
                 block_closed = math.isclose(per_block, damage, rel_tol=1e-9)
                 if not block_closed:
+                    # Only the one-pass residue and the damage change are measured;
+                    # which half cycles pair across the join is not, so it is not stated.
                     warnings.append(
-                        f"the block does not close on itself ({residual_half_cycles} "
-                        "residual half cycle(s) pair across passes): the damage of one "
-                        f"pass, {damage:g}, is not the damage of each pass in a repeated "
-                        f"block, {per_block:g}"
+                        "the block does not close on itself: one pass leaves "
+                        f"{residual_half_cycles} residual half cycle(s), and the "
+                        f"damage of one pass, {damage:g}, differs from the observed "
+                        f"damage added by each further pass, {per_block:g}"
                     )
             else:
                 warnings.append(
@@ -437,10 +474,16 @@ def rainflow_miner_damage(
         else:
             warnings.append(
                 f"history longer than {_REPEAT_SAMPLE_LIMIT // 3} samples: the repeated "
-                "block is not counted, so no repeat count is reported"
+                "block is not counted, so block closure is not tested and no repeat "
+                "count is reported"
             )
 
     not_established: list[str] = []
+    if cycles and block_closed is None:
+        not_established.append(
+            "block closure: the repeated block was not counted to a constant "
+            "damage per pass"
+        )
     repeats = equivalent = None
     if damage >= 1.0 or math.isclose(damage, 1.0, rel_tol=1e-15):
         warnings.append(

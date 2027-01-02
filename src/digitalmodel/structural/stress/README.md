@@ -174,8 +174,20 @@ Main class for nonlinear stress analysis with plasticity.
 
 **Methods:**
 - `solve_incremental_plasticity(total_strain, num_increments)` - Solve nonlinear problem
-- `calculate_plastic_work(solution)` - Calculate plastic work
+- `calculate_plastic_work(solution)` - Calculate plastic work per unit volume (J/m³)
 - `predict_failure(solution, failure_strain)` - Predict failure
+
+When saving only selected steps, retain `equivalent_plastic_strain_history`
+at those steps. Without it, supply every associated von Mises or Tresca
+backward-Euler update from zero plastic strain. The calculation checks paired
+stress and plastic strain histories but does not check step numbers for gaps.
+
+Consider a perfectly plastic coupon with axial stresses of +250, −250 and
++250 MPa and signed plastic strains of 0.001, 0 and 0.002. The reversal adds
+work because both stress and plastic flow change sign. The full history gives
+250 MPa × (0.001 + 0.001 + 0.002) = 1,000,000 J/m³. Keeping only steps 0 and 2
+without equivalent strain silently gives 500,000 J/m³. Keeping the accumulated
+equivalent strains of 0.001 and 0.004 at those steps preserves the full work.
 
 ### Material Models
 

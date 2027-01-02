@@ -1,6 +1,7 @@
 """Single span on seabed natural frequency with Leff, DNV-RP-F105 (2006) (#7298).
 
-F105 (February 2006) Sec. 6.7.2 with the Table 6-1 row "single span on seabed":
+F105 (February 2006) Sec. 6.7.2 (p. 32) with Table 6-1 (p. 33), column "single span
+on seabed" (https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2006-02/RP-F105.pdf):
     f1 = C1 sqrt(1 + CSF) sqrt(EI / (me Leff^4)) sqrt(1 + Seff / Pcr + C3 (delta/D)^2)
     Pcr = (1 + CSF) C2 pi^2 EI / Leff^2,  C1 = 3.56, C2 = 4.0
 with Leff from Sec. 6.7.9 (test_free_span_effective_span_7298.py).
@@ -58,6 +59,21 @@ def test_hand_frequencies_with_leff():
     assert out["fn_IL_hz"] == out["in_line"]["fn_hz"]
     assert out["status"] == "incomplete"
     assert "Table 6-1" in out["source"] and "Sec. 6.7.9" in out["source"]
+    assert "Table 6-1 (p. 33), February 2006 edition" in out["source"]
+
+
+def test_coefficients_are_the_printed_table_6_1_seabed_column():
+    # Table 6-1, p. 33, single span on seabed: C1 3.56, C2 4.0 (C3 0.4: see the stress test file).
+    from digitalmodel.subsea.pipeline.free_span import span_cases
+    assert (span_cases.SEABED_SPAN_C1, span_cases.SEABED_SPAN_C2) == (3.56, 4.0)
+    assert "Pcr = (1 + CSF) C2 pi^2 EI / Leff^2" in span_cases.SEABED_SPAN_SOURCE
+
+
+@pytest.mark.parametrize("force", [math.nan, math.inf, -math.inf, None])
+def test_original_axial_force_must_be_finite(force):
+    case = _case(load_case={"effective_axial_force_n": force})
+    with pytest.raises(ValueError, match="effective_axial_force_n"):
+        seabed_span_frequency_for_case(case)
 
 
 def test_compression_lowers_frequency_by_axial_factor():
@@ -106,11 +122,6 @@ def test_buckled_span_is_refused():
     s_eff = -1.0 * base["in_line"]["critical_buckling_load_n"]
     with pytest.raises(ValueError, match="Pcr"):
         seabed_span_frequency_for_case(_case(load_case={"effective_axial_force_n": s_eff}))
-
-
-def test_sag_is_refused_while_c3_is_not_held():
-    with pytest.raises(ValueError, match="C3"):
-        seabed_span_frequency_for_case(_case(geometry={"sag_m": 0.05}))
 
 
 def test_case_without_recorded_stiffness_is_refused():

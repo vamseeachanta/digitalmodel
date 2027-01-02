@@ -11,8 +11,9 @@ the specification and its generated bundle was read back; it does not establish 
 The roots are those named in the issue: `library/model_library`,
 `library/templates`, `library/tier2_fast`, `installation`, `jumper`,
 `subsea/jumper/installation`, `pipeline/installation`, `reference`, `regional`,
-`mooring/reference`, `passing_ship` and `training`, relative to
-`docs/domains/orcaflex`. Enumeration is sorted and deduplicated by relative path.
+`mooring/reference` and `passing_ship`, relative to
+`docs/domains/orcaflex`. The issue's `training` root is not listed: the
+cleanup in #4658 moved its specifications to private storage. Enumeration is sorted and deduplicated by relative path.
 Campaign specifications elsewhere are outside this inventory. Counts are
 calculated from the current checkout, rather than copied from a historical audit.
 Every named root must exist as a directory; a missing root stops inventory.
@@ -66,6 +67,27 @@ as `NOT_EVALUATED`, with the label in the error text. Changed source digests
 stop the batch. Dependency/import failures also stop the batch rather than being
 misrepresented as individual model failures. Failed output is diagnostic only;
 only cases with generation PASS may be supplied to a later native batch.
+
+## Prepare launcher inputs
+
+Before the separately authorized run, check a saved generation manifest against
+the source and generated files and export the eligible cases.
+
+```bash
+PYTHONPATH=src uv run python scripts/attestation_manifest.py \
+  --solver-version "${ATTESTATION_SOLVER_VERSION:?}" \
+  --input-manifest "$TMPDIR/attestation-manifest.json" \
+  --generated-root "$TMPDIR/attestation-generated" \
+  --manifest "$TMPDIR/attestation-checked.json" \
+  --launcher-inputs "$TMPDIR/launcher-inputs.json"
+```
+
+The checked manifest retains all cases. The launcher JSON contains the requested
+`solver_version` and a `cases` list in manifest order. Each generation PASS
+contributes its `case_id`, relative `master`, `source_sha256` and complete `files`
+digest map. The export excludes previous native outcomes. An unknown generation
+status or an empty batch stops export. Keep all outputs outside the generated
+root and supply `--results` only in a separate reconciliation step.
 
 ## Stored native-result contract
 

@@ -155,9 +155,10 @@ class TestValidateAgainstCases:
         result = validate_against_cases(gom_projects, cases)
         assert result["details"][0]["match"] is True
 
-    def test_empty_cases_returns_zero_accuracy(self, gom_projects):
+    def test_empty_cases_returns_no_accuracy(self, gom_projects):
+        # No case, no accuracy (not established); 0.0 read as all wrong (#7104).
         result = validate_against_cases(gom_projects, [])
-        assert result["accuracy"] == 0.0
+        assert result["accuracy"] is None
         assert result["total"] == 0
         assert result["correct"] == 0
 

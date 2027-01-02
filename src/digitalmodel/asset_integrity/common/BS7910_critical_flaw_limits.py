@@ -54,6 +54,14 @@ class _WallReached(FlawApplicabilityError):
     """The part-wall solution ends here, even if earlier depths fit."""
 
 
+def _flaw_length(c):
+    """Keep invalid lengths local to the current sweep entry."""
+    try:
+        return positive('c', c)
+    except (TypeError, ValueError) as exc:
+        raise FlawApplicabilityError(str(exc)) from exc
+
+
 def _not_assessed(stage, flaw, flaw_length, error):
     """Record of a swept flaw length that is not assessed; no allowable flaw."""
     return {'stage': stage, 'flaw_location': flaw.location,
@@ -208,6 +216,40 @@ def _last_passing_fad_row(fad_df, depth_column):
     return last_passing, None
 
 
+def _service_lives(settings):
+    """Validate every requested life before taking the maximum."""
+    try:
+        lives = [positive('service life', value)
+                 for value in settings['service_life']['values']]
+    except TypeError as exc:
+        raise ValueError(f"Invalid service life values: {exc}") from exc
+    if not lives:
+        raise ValueError("At least one service life is required")
+    return lives
+
+
+def _count_column(histograms, index):
+    """The stress-range axis cannot supply half-cycle counts."""
+    if (isinstance(index, (int, np.integer)) and
+            not isinstance(index, (bool, np.timedelta64)) and
+            -len(histograms.columns) <= int(index) < len(histograms.columns)):
+        column = histograms.columns[index]
+        if column != 'bins':
+            return column
+    raise ValueError(f"component_index must select a cycle count column, got {index!r}")
+
+
+def _histogram_components(cfg, histograms):
+    indices = cfg.loading['histograms']['from_xlsx'][0]['component_index']
+    try:
+        components = [(index, _count_column(histograms, index)) for index in indices]
+    except TypeError as exc:
+        raise ValueError("component_index must be a sequence of column indices") from exc
+    if not components:
+        raise ValueError("component_index must contain at least one column index")
+    return components
+
+
 def _validate_histogram_demand(histograms, component_index, f_o_s, duration,
                                duration_label):
     """Reject fatigue demand that would silently become zero (#3279 A77).
@@ -223,7 +265,7 @@ def _validate_histogram_demand(histograms, component_index, f_o_s, duration,
     # (#8721 after-merge read: np.timedelta64 passed numbers.Real).
     positive('Fatigue factor of safety', f_o_s)
     positive('Fatigue {}'.format(duration_label), duration)
-    column = histograms.columns[component_index]
+    column = _count_column(histograms, component_index)
     counts = non_negative_values(
         'Histogram cycle counts for {}'.format(column),
         histograms[column].to_numpy())
@@ -355,7 +397,7 @@ class BS7910_2013():
         a_nsteps = int(a_nsteps)
         a_start = positive('a_start', a_start)
         a_step = positive('a_step', a_step)
-        c = positive('c', c)
+        c = _flaw_length(c)
         self.flaw.dimensions['c'] = c
         for flaw_theta in self.cfg.default['settings']['theta_array']:
             self.flaw.theta = flaw_theta
@@ -592,6 +634,9 @@ class BS7910_2013():
     def get_stress_intensity_factor_solution_Annex_M_4_1(self):
 
         self.assign_key_flaw_dimensions_for_calculations()
+        # Only the in-wall half of the ellipse has a real sin(theta)**q.
+        if not 0 <= self.theta <= math.pi:
+            raise FlawApplicabilityError("Surface flaw theta must be in [0, 180] degrees")
         self.perform_flaw_dimension_acceptance_check()
 
         self.get_f_theta_value(self.theta)
@@ -1100,15 +1145,16 @@ class BS7910_2013():
             rho = 0
             V = 1
         else:
-            validation_ratio = self.Y_sigma_secondary / (self.Y_sigma_primary /
-                                                         self.L_r)
+            # Keep the zero-load limit defined when primary stresses cancel.
+            validation_ratio = (self.Y_sigma_secondary * non_negative('L_r', self.L_r)
+                                / self.Y_sigma_primary)
             if validation_ratio < 5.2:
                 rho_1 = 0.1 * (validation_ratio**0.714) - 0.007 * (
                     validation_ratio**2) + 0.00003 * (validation_ratio**5)
             else:
                 rho_1 = 0.25
 
-            if rho_1 < 0.25 and rho_1 > 0:
+            if 0 < rho_1 <= 0.25:
                 if self.L_r <= 0.8:
                     rho = rho_1
                 elif self.L_r < 1.05:
@@ -1201,11 +1247,8 @@ class BS7910_2013():
             columns=self.cfg.default['settings']
             ['flaw_growth_properties_columns'])
         f_o_s = self.cfg.default['settings']['factor_of_safety']
-        service_life = max(
-            self.cfg.default['settings']['service_life']['values'])
-        for component_index in self.cfg.loading['histograms']['from_xlsx'][0][
-                'component_index']:
-            component_name = histograms.columns[component_index]
+        service_life = max(_service_lives(self.cfg.default['settings']))
+        for component_index, component_name in _histogram_components(self.cfg, histograms):
             print("Performing approximate initial flaw analysis for {0} ...".
                   format(component_name))
 
@@ -1265,9 +1308,7 @@ class BS7910_2013():
         self.flaw_growth_df = pd.DataFrame(columns=self.cfg.default['settings']
                                            ['flaw_growth_properties_columns'])
         f_o_s = self.cfg.default['settings']['factor_of_safety']
-        for component_index in self.cfg.loading['histograms']['from_xlsx'][0][
-                'component_index']:
-            component_name = histograms.columns[component_index]
+        for component_index, component_name in _histogram_components(self.cfg, histograms):
             print("Performing time marching initial flaw analysis for {0} ...".
                   format(component_name))
 
@@ -1324,7 +1365,7 @@ class BS7910_2013():
         # Both solvers take (bending_factor, component_index, f_o_s,
         # histograms, ...); the component names a not-assessed record.
         non_negative('bending_factor', args[0])
-        component = args[3].columns[args[1]]
+        component = _count_column(args[3], args[1])
         for c in self.cfg.default['settings']['c_array']:
             self._reset_solution_basis()
             self.demand_basis = None
@@ -1386,13 +1427,7 @@ class BS7910_2013():
             histograms, component_index, f_o_s,
             self.cfg.default['settings']['service_life']['solution_step'],
             'service_life.solution_step')
-        # A zero end life gave life_nsteps = 0 and a single zero-growth row
-        # (#3279 A77); the end life must be positive, as on the approximate
-        # path.
-        _validate_histogram_demand(
-            histograms, component_index, f_o_s,
-            max(self.cfg.default['settings']['service_life']['values']),
-            'service life (service_life.values end life)')
+        solution_end_life = max(_service_lives(self.cfg.default['settings']))
         for c in c_values:
             self.flaw.dimensions['c'] = c
             df_temp = self.approximate_flaw_growth_df[
@@ -1405,13 +1440,18 @@ class BS7910_2013():
             self.flaw.dimensions['a'] = _growth_seed_depth(
                 df_temp.initial_flaw_depth, c)
             service_life = 0
-            solution_end_life = max(
-                self.cfg.default['settings']['service_life']['values'])
             solution_step = self.cfg.default['settings']['service_life'][
                 'solution_step']
             life_nsteps = int((solution_end_life * 4) / solution_step)
             self.get_flaw_fad_properties()
             self.get_K_r_allowable()
+            # The detailed solution may differ from the approximate seed basis.
+            if not (math.isfinite(self.K_r) and math.isfinite(self.K_r_allowable)):
+                raise FlawApplicabilityError("Detailed seed has a non-finite FAD comparison")
+            if _fad_row_fails(self.K_r, self.K_r_allowable):
+                raise FlawApplicabilityError(
+                    f"Detailed seed fails the FAD at year zero: "
+                    f"K_r={self.K_r}, K_r_allowable={self.K_r_allowable}")
             self.flaw_growth_for_single_flaw_location_df.loc[len(
                 self.flaw_growth_for_single_flaw_location_df)] = [
                     histograms.columns[component_index], service_life,
@@ -1476,18 +1516,17 @@ class BS7910_2013():
         starts with ``range(range[0], range[1], step)``, so its true upper edge
         is at most that value and the inferred top midpoint is never lower.
 
-        Bin starts must be finite and strictly increasing. ``warn=True`` logs
+        Bin starts must be finite, nonnegative and strictly increasing. ``warn=True`` logs
         the inferred edge once per instance; the per-location solvers, which
         also run in Pool workers, call this silently (#4349).
         """
         try:
-            starts = [float(start) for start in histograms['bins']]
-        except (TypeError, ValueError) as exc:
+            starts = non_negative_values(
+                'Histogram bin starts', histograms['bins'].to_numpy()).tolist()
+        except TypeError as exc:
             raise ValueError("Histogram bin starts must be numbers") from exc
         if not starts:
             raise ValueError("Histogram has no bins")
-        if not all(math.isfinite(start) for start in starts):
-            raise ValueError(f"Histogram bin starts must be finite, got {starts}")
         steps = np.diff(starts)
         if (steps <= 0).any():
             raise ValueError(
@@ -1549,16 +1588,9 @@ class BS7910_2013():
 
     def get_initial_allowable_flaw_for_life(self, histograms):
         self.initial_allowable_flaw_df = self.flaw_growth_df.iloc[:0].copy()
-        lives = [positive('service life', value) for value in
-                 self.cfg.default['settings']['service_life']['values']]
+        lives = _service_lives(self.cfg.default['settings'])
 
-        for cfg_component_index in range(
-                0,
-                len(self.cfg.loading['histograms']['from_xlsx'][0]
-                    ['component_index'])):
-            component_index = self.cfg.loading['histograms']['from_xlsx'][0][
-                'component_index'][cfg_component_index]
-            component_name = histograms.columns[component_index]
+        for _, component_name in _histogram_components(self.cfg, histograms):
             for location_item in self.cfg.default['settings']['location_array']:
                 for orientation_item in self.cfg.default['settings'][
                         'orientation_array']:
@@ -1612,7 +1644,7 @@ class BS7910_2013():
         # nonnegative. The depth sweep of each c stops at its first FAD
         # failure (#8721 after-merge read).
         non_negative('bending_factor', bending_factor)
-        c_values = [positive('c', c) for c in c_values]
+        c_values = [_flaw_length(c) for c in c_values]
         a_nsteps, a_start, a_step = _depth_grid(self.cfg.default['settings'])
         midpoints = self._histogram_bin_midpoints(histograms)
         self.demand_basis = _validate_histogram_demand(

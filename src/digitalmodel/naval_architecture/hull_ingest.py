@@ -51,10 +51,19 @@ import copy
 import hashlib
 import json
 import math
-from dataclasses import dataclass, field
+import os
+import shutil
+from contextlib import contextmanager
+from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+from tempfile import TemporaryDirectory, mkdtemp
+from typing import (
+    Dict, Iterable, Iterator, List, Mapping, Optional, Sequence, Tuple,
+)
 
+import numpy as np
+
+from digitalmodel.common import validate
 from digitalmodel.naval_architecture.kcs_geometry import (
     check_surface,
     enclosed_volume,
@@ -906,12 +915,27 @@ def _meshes_and_face_count(geometry, rhino3dm) -> Tuple[List[object], int]:
 
 
 def _triangles_of_mesh(mesh) -> List[Tri]:
-    verts = [(v.X, v.Y, v.Z) for v in mesh.Vertices]
+    """Read finite Rhino Point3f vertices and four integral indices per face.
+
+    The binding widens Point3f to Python floats. Retain the mesh's storage
+    precision for the volume check. Kernel tessellations bypass this reader.
+    Indices are zero-based and must refer to an existing vertex. A triangle
+    repeats the third index in the fourth position.
+    """
+    xyz = validate.finite_values(
+        "mesh coordinates", [(v.X, v.Y, v.Z) for v in mesh.Vertices]
+    )
+    if xyz.size and (xyz.shape[1:] != (3,) or np.abs(xyz).max() > np.finfo(np.float32).max):
+        raise ValueError("mesh coordinates must be finite float32 triples")
+    verts = list(map(tuple, xyz.astype(np.float32)))
+    faces = validate.non_negative_values("mesh face indices", list(mesh.Faces))
+    if faces.size and (
+        faces.shape[1:] != (4,) or (faces >= len(verts)).any()
+        or (faces != np.floor(faces)).any()
+    ):
+        raise ValueError("mesh face indices must be four integers in the vertex list")
     tris: List[Tri] = []
-    faces = mesh.Faces
-    for i in range(len(faces)):
-        face = faces[i]
-        a, b, c, d = face[0], face[1], face[2], face[3]
+    for a, b, c, d in faces.astype(int):
         tris.append((verts[a], verts[b], verts[c]))
         if d != c:                       # a quad; Rhino repeats c for triangles
             tris.append((verts[a], verts[c], verts[d]))
@@ -1142,6 +1166,121 @@ def _tessellate_breps_of(
 #  The stage
 # --------------------------------------------------------------------------- #
 
+#: Lock file that serialises publication and rollback in one output directory.
+PUBLISH_LOCK = ".hull-publish.lock"
+
+
+@contextmanager
+def _publish_lock(out: Path) -> Iterator[None]:
+    """Hold an exclusive lock on ``out`` across threads and processes.
+
+    ``out`` is an existing directory path. The lock is an operating-system
+    lock on byte 0 of :data:`PUBLISH_LOCK`, taken by a fresh handle, so two
+    publishers in one process exclude each other as two processes do. The
+    lock file is not followed when it is a symbolic link. The file stays in
+    place: removing it would let a waiting publisher lock a stale inode.
+    """
+    path = out / PUBLISH_LOCK
+    if path.is_symlink():
+        raise ValueError(f"refusing to lock through symbolic link {path.name}")
+    flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
+    handle = os.open(path, flags, 0o666)
+    try:
+        if os.name == "nt":
+            import msvcrt  # noqa: PLC0415
+
+            while True:
+                try:
+                    msvcrt.locking(handle, msvcrt.LK_LOCK, 1)
+                    break
+                except OSError:  # LK_LOCK gives up after ten seconds.
+                    continue
+            try:
+                yield
+            finally:
+                os.lseek(handle, 0, os.SEEK_SET)
+                msvcrt.locking(handle, msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl  # noqa: PLC0415
+
+            fcntl.flock(handle, fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(handle, fcntl.LOCK_UN)
+    finally:
+        os.close(handle)
+
+
+def _publish_export(stage: Path, out: Path, manifest: Path) -> None:
+    """Publish STLs from a staging directory in ``out``, then its JSON manifest.
+
+    All arguments are paths. Existing targets must be writable regular files.
+    Keep recovery copies outside the automatically cleaned staging directory
+    until every replacement or every rollback operation has succeeded.
+    Publication, rollback and the backups they use run under
+    :func:`_publish_lock`, so a failing publisher never removes or overwrites
+    files that another publisher wrote to the same directory.
+    """
+    with _publish_lock(out):
+        _publish_locked(stage, out, manifest)
+
+
+def _publish_locked(stage: Path, out: Path, manifest: Path) -> None:
+    """Body of :func:`_publish_export`; the caller holds the directory lock."""
+    files = [*sorted(stage.glob("*.stl")), manifest]
+    previous = Path(mkdtemp(prefix=".hull-backup-", dir=out))
+    backups = {}
+    published = []
+    failures = []
+    try:
+        for source in files:
+            target = out / source.name
+            if target.is_symlink():
+                raise ValueError(f"refusing to replace symbolic link {target.name}")
+            if not target.exists():
+                continue
+            # A rename can overwrite even a read-only file.
+            if (
+                not target.is_file()
+                or not (target.stat().st_mode & 0o222)
+                or not os.access(target, os.W_OK)
+            ):
+                raise PermissionError(f"cannot replace {target.name}")
+            backups[target] = previous / target.name
+            shutil.copy2(target, backups[target])
+            shutil.copymode(target, source)
+
+        for source in files:
+            target = out / source.name
+            source.replace(target)
+            published.append(target)
+    except BaseException as exc:
+        for target in reversed(published):
+            backup = backups.get(target)
+            try:
+                if backup is not None:
+                    backup.replace(target)
+                else:
+                    target.unlink()
+            except OSError as error:
+                recovery = (
+                    f"original kept at {backup}"
+                    if backup is not None else "new file could not be removed"
+                )
+                failures.append(f"{target} ({recovery}, {error})")
+        if failures:
+            raise OSError(
+                f"Hull publication failed ({exc}), rollback incomplete for "
+                + ", ".join(failures)
+                + f". Recovery directory is {previous}"
+            ) from exc
+        raise
+    finally:
+        if not failures:
+            shutil.rmtree(previous)
+
+
 def ingest_triangles(
     triangles: Sequence[Tri],
     out_dir: Path | str,
@@ -1170,6 +1309,12 @@ def ingest_triangles(
     The CAD-free half of the stage, so the whole pipeline downstream of the
     reader is testable without ``rhino3dm`` and without a client file.
 
+    Supply finite real XYZ triangles, a directory and simple region names.
+    When given, draft is a finite non-negative waterline above the keel, weld
+    tolerance is nonnegative and subdivision depth is a nonnegative integer.
+    The force and capping switches require booleans. Output names, resolved
+    paths and existing file identities must be distinct at preflight.
+
     Order matters and is deliberate: scale to metres, weld, rotate onto ship
     axes, drop degenerates, CAP if asked, gate on closure, orient, translate
     onto the origin, then measure. Measuring before the gate would put numbers
@@ -1197,10 +1342,54 @@ def ingest_triangles(
     snappyHexMesh forms the union itself from per-surface inside/outside tests.
     See ``hull_regions``. Capping applies to the HULL only; an already-closed
     appendage has no boundary loop to cap.
+
+    Hull and appendages take nonempty (N, 3, 3) finite real coordinates.
+    Supplied draft and weld tolerance are finite and non-negative in metres.
+    Forward is a signed x or y axis. Force and capping options are booleans.
+    Subdivision depth is a non-negative integer. Omitted options use the
+    defaults above. Hull and appendage names must be nonblank single file
+    stems without colons. Names are checked before staging. Publication writes
+    the staged STLs first and the manifest last, under an exclusive lock on
+    ``out_dir/.hull-publish.lock`` shared by threads and processes, so a failed
+    publication rolls back only its own files. If rollback is incomplete,
+    the error identifies the affected files and their retained backups.
     """
-    tris: List[Tri] = [tuple(tri) for tri in triangles]  # type: ignore[misc]
-    if not tris:
+    if appendages is not None and not isinstance(appendages, Mapping):
+        raise ValueError("appendages must map nonempty names to triangles")
+    # A Windows named stream would be invisible to the staged STL glob.
+    for name in (stl_name, *(appendages or ())):
+        if (
+            not isinstance(name, str)
+            or not name.strip()
+            or ":" in name
+            or Path(name).name != name
+        ):
+            raise ValueError(
+                "hull or appendage name must be a single file stem without "
+                f"a colon, got {name!r}"
+            )
+    if forward is not None:
+        _forward_vector(forward)
+    for flag in (force, force_units, cap_open_boundaries, cap_below_waterline):
+        if not isinstance(flag, bool):
+            raise TypeError("force and capping options must be booleans")
+    if not hasattr(triangles, "shape"):
+        triangles = list(triangles)
+    if len(triangles) == 0:
         raise HullIngestError("no triangles to ingest")
+    coords = validate.finite_values("hull coordinates", triangles)
+    if coords.ndim != 3 or coords.shape[1:] != (3, 3):
+        raise ValueError("expected hull triangles of three (x, y, z) vertices")
+    tris: List[Tri] = [tuple(map(tuple, face)) for face in coords.tolist()]
+    if draft_m is not None:
+        draft_m = validate.non_negative("draft_m", draft_m)
+    if weld_tolerance is not None:
+        weld_tolerance = validate.non_negative("weld_tolerance", weld_tolerance)
+    if subdivision_depth is not None:
+        levels = validate.non_negative("subdivision_depth", subdivision_depth)
+        if not levels.is_integer():
+            raise ValueError("subdivision_depth must be an integer")
+        subdivision_depth = int(levels)
 
     note_list: List[str] = list(notes or [])
 
@@ -1210,7 +1399,7 @@ def ingest_triangles(
         digest = _sha256_of_file(source_path)
     else:
         resolved_name = source_name or "<in-memory>"
-        digest = _sha256_of_triangles(tris)
+        digest = _sha256_of_triangles(triangles)
         note_list.append(
             "source_sha256 is the digest of the ingested triangles, not of a "
             "source file: no source file was supplied"
@@ -1236,6 +1425,8 @@ def ingest_triangles(
 
     # --- orientation ------------------------------------------------------- #
     if forward is not None:
+        if not isinstance(forward, str) or len(forward) != 2:
+            raise HullIngestError("forward must be a signed horizontal axis")
         orientation = OrientationDecision(
             forward=forward, source="caller", longitudinal_axis=forward[1]
         )
@@ -1386,7 +1577,13 @@ def ingest_triangles(
     # --- emit -------------------------------------------------------------- #
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    stl_path = write_stl(tris, out / f"{stl_name}.stl", name=stl_name)
+    from digitalmodel.naval_architecture import hull_regions  # noqa: PLC0415
+
+    hull_regions._check_destinations(
+        out, [f"{stl_name}.stl", f"{stl_name}_manifest.json",
+              *(f"{name}.stl" for name in appendages or {})],
+    )
+    stl_file = f"{stl_name}.stl"
 
     # The placement, recorded exactly as applied. x_ap was measured after the
     # y/z translation, but neither of those touches x, so the three shifts
@@ -1396,27 +1593,6 @@ def ingest_triangles(
         forward=orientation.forward,
         offset=(-x_ap, -centre_y, -keel_z),
     )
-    regions_block = None
-    if appendages:
-        from digitalmodel.naval_architecture import (  # noqa: PLC0415
-            hull_regions,
-        )
-
-        regions_block = hull_regions.ingest_appendages(
-            appendages,
-            out_dir=out,
-            transform=transform,
-            hull_triangles=tris,
-            hull_name=stl_name,
-            hull_stl_file=stl_path.name,
-            hull_check=check,
-            waterline_z=waterline_z,
-            weld_tolerance=tolerance,
-            force=force,
-            subdivision_depth=subdivision_depth,
-        )
-        note_list.extend(regions_block["union"]["notes"])  # type: ignore[index]
-
     manifest = HullManifest(
         source_file=resolved_name,
         source_sha256=digest,
@@ -1461,15 +1637,40 @@ def ingest_triangles(
             if cap_result is not None
             else []
         ),
-        stl_file=stl_path.name,
+        stl_file=stl_file,
         source_layers=list(source_layers or []),
         notes=note_list,
-        regions=regions_block,
         transform=transform.to_dict(),
         tessellation=copy.deepcopy(tessellation),
         appendage_tessellation=copy.deepcopy(appendage_tessellation or {}),
     )
-    manifest.write(out / f"{stl_name}_manifest.json")
+    with TemporaryDirectory(dir=out) as directory:
+        stage = Path(directory)
+        if appendages:
+            from digitalmodel.naval_architecture import (  # noqa: PLC0415
+                hull_regions,
+            )
+
+            regions_block = hull_regions.ingest_appendages(
+                appendages,
+                out_dir=stage,
+                transform=transform,
+                hull_triangles=tris,
+                hull_name=stl_name,
+                hull_stl_file=stl_file,
+                hull_check=check,
+                waterline_z=waterline_z,
+                weld_tolerance=tolerance,
+                force=force,
+                subdivision_depth=subdivision_depth,
+            )
+            manifest = replace(
+                manifest, regions=regions_block,
+                notes=note_list + regions_block["union"]["notes"],  # type: ignore[index]
+            )
+        write_stl(tris, stage / stl_file, name=stl_name)
+        record = manifest.write(stage / f"{stl_name}_manifest.json")
+        _publish_export(stage, out, record)
     return manifest
 
 

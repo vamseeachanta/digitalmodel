@@ -236,8 +236,8 @@ def get_riser_scf(
 
     The standard sources the METHODOLOGY (SCF on nominal stress ranges before
     S-N lookup); 1.0 matches the live riser_fatigue defaults, not a C203 value.
-    Sec.3 is the SCF section in the official October 2011 edition; the 2021
-    numbering is assumed (#3272). ``override``: positive finite real scalar.
+    The Sec.3 locator for the 2021 edition is assumed from an earlier edition
+    (#3272). An explicit ``override`` must be a positive finite real scalar.
     """
     value = RISER_SCF_DEFAULT
     note = (

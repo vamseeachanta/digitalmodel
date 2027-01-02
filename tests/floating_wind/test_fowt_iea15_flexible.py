@@ -73,6 +73,24 @@ def test_tower_table_agrees_with_basis_columns(sources):
         assert ours[:6] == pytest.approx(theirs, rel=1e-12)
 
 
+@pytest.mark.parametrize("missing", [0, 9, -1])
+def test_flexible_case_requires_complete_station_grid(sources, missing):
+    from scripts.fowt.write_iea15_run_packages import flexible_case
+
+    basis, data = copy.deepcopy(sources)
+    del data["floating_tower"]["value"][missing]
+    with pytest.raises(ValueError, match="floating_tower"):
+        flexible_case(basis, data)
+
+
+@pytest.mark.parametrize("index", [0, 9, -1])
+def test_station_grid_matches_design_elevations(sources, index):
+    basis, data = copy.deepcopy(sources)
+    data["floating_tower"]["value"][index][0] -= 0.1
+    with pytest.raises(ValueError, match="floating_tower"):
+        build_flexible_spec(basis, data)
+
+
 def test_station_values_imply_one_steel(sources):
     _, data = sources
     moduli = tower_moduli(data)
@@ -195,6 +213,8 @@ def test_tower_line_connects_rna_and_hull(flexible):
     key = next(k for k in tower["properties"] if k.startswith("Connection, "))
     ends = tower["properties"][key]
     assert ends[0][0] == "RNA" and ends[1][0] == "VolturnUS-S" and ends[1][3] == 15.0
+    # Orcina line end orientation, aligned bodies and A-to-B direction down.
+    assert ends[0][4:7] == ends[1][4:7] == [0, 180, 0]
     rna = next(buoy for buoy in routed["buoys_6d"] if buoy["name"] == "RNA")
     assert rna["properties"]["InitialPosition"][2] == pytest.approx(144.386)
 
@@ -203,6 +223,48 @@ def test_example_spec_matches_builder_and_validates(flexible):
     committed = yaml.safe_load(SPEC_FILE.read_text(encoding="utf-8"))
     assert committed == flexible
     ProjectInputSpec(**copy.deepcopy(committed))
+
+
+def test_regeneration_keeps_local_files(tmp_path, flexible):
+    from scripts.fowt.write_iea15_example_spec import _write
+
+    path, golden = tmp_path / "spec.yml", tmp_path / "golden"
+    _write(flexible, path, golden, "")
+    saved = golden / "local.sim"
+    saved.write_bytes(b"saved run")
+    comparison = golden / "includes" / "comparison.yml"
+    comparison.write_bytes(b"result: 1\r\n")
+    _write(flexible, path, golden, "")
+    assert saved.read_bytes() == b"saved run"
+    assert comparison.read_bytes() == b"result: 1\r\n"
+
+
+def test_regeneration_keeps_edited_fixture(tmp_path, flexible):
+    from scripts.fowt.write_iea15_example_spec import _write
+
+    path, golden = tmp_path / "spec.yml", tmp_path / "golden"
+    _write(flexible, path, golden, "")
+    master = golden / "master.yml"
+    master.write_bytes(b"local edit")
+    with pytest.raises(FileExistsError):
+        _write(flexible, path, golden, "")
+    assert master.read_bytes() == b"local edit"
+
+
+def test_regeneration_keeps_previous_model_if_generation_fails(tmp_path, flexible, monkeypatch):
+    from scripts.fowt.write_iea15_example_spec import _write
+
+    def fail(*args):
+        raise ValueError("generation failed")
+
+    path, golden = tmp_path / "spec.yml", tmp_path / "golden"
+    golden.mkdir()
+    master = golden / "master.yml"
+    master.write_bytes(b"local edit")
+    monkeypatch.setattr(ModularModelGenerator, "generate", fail)
+    with pytest.raises(ValueError, match="generation failed"):
+        _write(flexible, path, golden, "")
+    assert master.read_bytes() == b"local edit"
 
 
 def test_golden_flexible_model(tmp_path):

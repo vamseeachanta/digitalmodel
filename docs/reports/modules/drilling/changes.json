@@ -48,5 +48,30 @@
     "change": "F3 adds cementing. PrimaryCementing plan, top_of_cement_ft and placement_pressures for the D_p × D_pi body run as casing to TD with an 80 ft shoe track are checked by hand [H12] from 231 in³/US gal, 42 US gal/bbl and 12/231 psi per ppg·ft: 166.483 bbl of slurry, 309.613 bbl of displacement, a 1 677.922 psi fracture margin at the shoe and a 390.026 psi static bump differential. Fix F8: a NumPy Boolean (np.True_) passed the scalar check and became a 100 % annular excess; it is now refused with ValueError, as a Python bool is. Six modules remain.",
     "date": "2026-12-29",
     "revision": "I"
+  },
+  {
+    "change": "Part fix of F6: WellboreHydraulics takes an optional measured_depth (flow length along the hole, at least tvd, default tvd) and pressure_drop_annulus multiplies the friction gradient by it; ECD still divides by TVD. The vertical results H8 are unchanged. The flow-regime check and the 120 ft/min cleaning velocity stay open.",
+    "date": "2026-12-29",
+    "revision": "J"
+  },
+  {
+    "change": "Fix F9 in dual_gradient: the open-hole grid began one step below the mud line and kept only the supplied profile depths at or below that point, so a pore or fracture point inside the first step was never screened. Supplied depths below the mud line are now on the grid. The rest of dual_gradient stays under F3.",
+    "date": "2026-12-30",
+    "revision": "K"
+  },
+  {
+    "change": "F3 adds pore_pressure, reviewed at main b326acd1. eaton_pore_pressure (resistivity and sonic), bowers_pore_pressure and combine_methods are checked by hand [H13] at one assumed depth: 14.473137, 13.6752 and 12.477412 ppg, P50 13.541916 ppg. F10 (open): bowers_pore_pressure has no lower bound, so a velocity of 20 000 ft/s gives a negative pore pressure (−19.001 ppg). No module change. Five modules remain.",
+    "date": "2026-12-30",
+    "revision": "L"
+  },
+  {
+    "change": "F3 continues in pore_pressure: safe_drilling_window and calibrate are checked by hand [H14] for assumed normal distributions (pore P50 13.5 ppg, sigma 0.5; fracture P50 16.0 ppg, sigma 0.4; z = 1.2815515594): static window 14.440776 to 15.287379 ppg, circulating width 0.446604 ppg with a 0.4 ppg ECD rise, closed at 1.0 ppg; calibration to 13.8 ppg gives P90 14.440776 ppg by shift and 14.455015 ppg by scale. No module change. router remains.",
+    "date": "2027-01-01",
+    "revision": "M"
+  },
+  {
+    "change": "F3 adds rop_models. BourgoineYoungROP.predict and the Warren power law are checked by hand [H15] at one assumed point: 30.709128 and 144.641826 ft/hr; a Warren fit recovers its own K, a and b from four exact points. Fix F11: WarrenROP.predict returned 0 ft/hr for a NaN input or a NaN K and took a boolean as 1; it now refuses them as the Bourgoyne-Young check does. Fix F12: sensitivity_wob and sensitivity_rpm divided by 2 delta after clamping the lower point at zero, so at 0.2 klb the WOB slope was 0.7 of the true value; they now divide by the actual step and refuse a delta that is not positive. Four modules remain.",
+    "date": "2027-01-01",
+    "revision": "N"
   }
 ]

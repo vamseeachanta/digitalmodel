@@ -4,7 +4,7 @@
 ``case_spec`` expanders, and the domain of every riser and criteria value.
 
 Comparators use ``math`` only: Archimedes' principle for the submerged weight
-``w`` and ``T_base = (TF - 1) w (d + h)`` for the base effective tension, with
+``w`` and ``T_base = (TF - 1) [w (d + h) + buoyancy per metre times h]`` for the base effective tension, with
 ``d`` the water depth and ``h`` the tensioner elevation above mean water
 level. All riser inputs are the synthetic screening values (assumed) of
 tests/subsea/riser/test_ttr_cases_7292.py; they are not catalogue rows.
@@ -66,7 +66,7 @@ def _case(**kw):
 
 
 def _base_t(depth, elevation=20.0, tf=1.5):
-    return (tf - 1.0) * _w() * (depth + elevation)
+    return (tf - 1.0) * (_w() * (depth + elevation) + 1025 * G * math.pi * OD**2 / 4 * max(0, elevation))
 
 
 # --- CHANGES 1: the riser length follows the varied depth and elevation ---------
@@ -74,16 +74,16 @@ def _base_t(depth, elevation=20.0, tf=1.5):
 def test_full_factorial_depth_gives_each_depth_its_own_tension():
     cases = full_factorial(_case(), {"environment.water_depth_m": [500.0, 1000.0, 2000.0]})
     got = [ttr_cases.run_ttr_case(c)["base_tension_n"] for c in cases]
-    # (TF - 1) w (d + 20): 297,155.0 / 582,881.0 / 1,154,332.9 N
+    # The dry 20 m adds 5885.98 N at the base for TF = 1.5.
     assert got == pytest.approx([_base_t(500.0), _base_t(1000.0), _base_t(2000.0)], rel=1e-12)
-    assert got[0] == pytest.approx(297155.0, abs=0.1)
-    assert got[2] == pytest.approx(1154332.9, abs=0.1)
+    assert got[0] == pytest.approx(303041.0, abs=0.1)
+    assert got[2] == pytest.approx(1160218.9, abs=0.1)
 
 
 def test_full_factorial_elevation_and_latin_hypercube_depth():
     cases = full_factorial(_case(), {"structure.top_elevation_m": [0.0, 40.0]})
     got = [ttr_cases.run_ttr_case(c)["base_tension_n"] for c in cases]
-    assert got == pytest.approx([571451.9, 594310.0], abs=0.1)
+    assert got == pytest.approx([571451.9, 606082.0], abs=0.1)
     lhs = latin_hypercube(_case(), {"environment.water_depth_m": (500.0, 2000.0)},
                           n_samples=3, seed=1)
     for c in lhs:
@@ -96,9 +96,9 @@ def test_modular_spec_line_follows_the_varied_depth():
     spec = ttr_cases.to_modular_spec(case, bridge=BRIDGE)
     assert spec["environment"]["water"]["depth"] == 500.0
     assert sum(s["length"] for s in spec["riser"]["lines"][0]["sections"]) == pytest.approx(520.0)
-    # TF w L / 1000 = 1.5 x 1142.904 x 520 / 1000 = 891.465 kN
+    # TF times the wet and dry weights gives 909.123 kN.
     assert spec["riser"]["tensioners"][0]["total_tension"] == pytest.approx(
-        1.5 * _w() * 520.0 / 1000.0, rel=1e-12)
+        1.5 * (_w() * 520.0 + 1025 * G * math.pi * OD**2 / 4 * 20) / 1000.0, rel=1e-12)
     diff = ttr_cases.stress_joint_step_difference(case, stress_joint=JOINT)
     full = ttr_cases.stress_joint_step_difference(_case(top_offset_m=0.0), stress_joint=JOINT)
     assert diff["written_weight_n"] < 0.6 * full["written_weight_n"]

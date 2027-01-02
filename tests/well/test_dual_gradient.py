@@ -8,6 +8,7 @@ test that does NOT go through engine.py.
 import json
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -105,8 +106,250 @@ def test_window_scaling_factor():
         assert dgd > conv  # strictly wider below the mud line
 
 
-def test_dgd_min_window_at_least_as_wide():
-    s = _screen()
+@pytest.mark.parametrize("step", [250.0, 10.0])
+def test_seawater_above_fracture_ceiling_has_no_finite_minimum(step, tmp_path):
+    # Field-unit head balance, 0.052 psi/ft/ppg. At 5010 ft the ceiling
+    # is 2217.129408 psi, below the 2223 psi water head even with no mud.
+    profile = dict(depths_ft=[5000, 10000], pore_emw_ppg=[8.1, 11],
+                   fracture_emw_ppg=[8.8, 14])
+    geometry = dict(water_depth_ft=5000, air_gap_ft=0)
+    screen = DualGradientScreen(**geometry, window=DrillingWindow(**profile))
+    mode = "dual_gradient"
+    assert screen.available_window_ppg(mode, 5000) == float("-inf")
+    assert screen.available_window_ppg(mode, 5010) == pytest.approx(-11.2896)
+    assert screen.min_available_window_ppg(mode, step) == float("-inf")
+    cfg = {"_config_dir_path": str(tmp_path), mode: {
+        "geometry": geometry, "window": profile, "step_ft": step,
+    }}
+    result = router(cfg)[mode]
+    saved = json.loads(Path(result["summary_json"]).read_text(encoding="utf-8"))["result"]
+    assert saved["min_window_ppg"][mode] is None
+    assert saved["casing_design"][mode]["window_violated"]
+    assert saved["casing_design"][mode]["n_strings"] == 0
+    assert saved["casing_design"]["strings_saved_by_dgd"] is None
+
+
+def test_clamped_fracture_ceiling_applies_up_to_mud_line(tmp_path):
+    # The first fracture value holds above 5150 ft. At x ft below the mud
+    # line the upper bound is 8.54 + (8.54 - 8.55)*5000/x = 8.54 - 50/x.
+    mode = "dual_gradient"
+    geometry = dict(water_depth_ft=np.int32(5000), air_gap_ft=0)
+    profile = dict(depths_ft=[5150, 5250], pore_emw_ppg=[7.7, 7.7],
+                   fracture_emw_ppg=[8.84, 9.04])
+    screen = DualGradientScreen(**geometry, window=DrillingWindow(**profile))
+    assert screen.mud_weight_bounds(mode, 5050)[1] == pytest.approx(7.54)
+    assert screen.mud_weight_bounds(mode, 5010)[1] == pytest.approx(3.54)
+    step = np.int32(100)
+    out = router({"_config_dir_path": str(tmp_path), mode: {
+        "geometry": geometry, "window": profile, "step_ft": step,
+    }})[mode]
+    saved = json.loads(Path(out["summary_json"]).read_text(encoding="utf-8"))["result"]
+    design = saved["casing_design"][mode]
+    assert design["window_violated"]
+    assert design["n_strings"] == 0
+    assert design["seat_depths_ft"] == design["section_mud_weights_ppg"] == []
+    assert saved["casing_design"]["strings_saved_by_dgd"] is None
+    assert saved["min_window_ppg"][mode] is None
+    assert screen.min_available_window_ppg(mode, step) == float("-inf")
+    assert screen.available_window_ppg(mode, 5000) == float("-inf")
+
+
+def test_pore_head_above_seawater_rejects_first_section(tmp_path):
+    # Second reader's profile. SLB hydrostatic pressure, drilling definition:
+    # at 5025 ft the adjusted EMW is 8.55 - 0.75 * 25/250 + 0.3 = 8.775.
+    # This requires (8.775 * 5025 - 42750) / 25 ppg. Closer to the mud
+    # line the required weight grows without bound.
+    mode = "dual_gradient"
+    geometry = dict(water_depth_ft=np.int32(5000), air_gap_ft=0)
+    profile = dict(depths_ft=[5000, 5250], pore_emw_ppg=[8.55, 7.8],
+                   fracture_emw_ppg=[9.2, 9.2])
+    screen = DualGradientScreen(**geometry, window=DrillingWindow(**profile))
+    assert screen.mud_weight_bounds(mode, 5025)[0] == pytest.approx(53.775)
+    assert screen.bhp_dual_gradient(5025, 15.9) == pytest.approx(2243.67)
+    assert screen.bhp_dual_gradient(5025, 53.775) == pytest.approx(2292.9075)
+    out = router({"_config_dir_path": str(tmp_path), mode: {
+        "geometry": geometry, "window": profile, "step_ft": np.int32(250),
+    }})[mode]
+    saved = json.loads(Path(out["summary_json"]).read_text(encoding="utf-8"))["result"]
+    design = saved["casing_design"][mode]
+    assert design["window_violated"]
+    assert design["n_strings"] == 0
+    assert design["seat_depths_ft"] == design["section_mud_weights_ppg"] == []
+    assert saved["casing_design"]["strings_saved_by_dgd"] is None
+    assert saved["min_window_ppg"][mode] is None
+    assert screen.available_window_ppg(mode, 5000) == float("-inf")
+
+
+def test_equal_pore_head_sets_right_hand_floor_with_air_gap():
+    # Water and pore heads both equal 40000 ft·ppg. Below the mud line,
+    # ((8 - 0.001*x)*(5000 + x) - 40000)/x = 3 - 0.001*x.
+    # The 2.5 ppg floor at TD alone would underbalance the whole interval.
+    screen = _screen(
+        water_depth_ft=4000, air_gap_ft=1000, seawater_emw_ppg=10,
+        window=DrillingWindow(depths_ft=[5000, 5500], pore_emw_ppg=[7.7, 7.2],
+                              fracture_emw_ppg=[9, 9]),
+    )
+    design = screen.casing_design("dual_gradient", np.int32(500))
+    assert design.section_mud_weights_ppg == pytest.approx([3.0])
+    assert not design.window_violated
+    _assert_sections_inside_window(screen, design)
+
+
+def test_no_savings_when_seawater_exceeds_ceiling_below_mud_line(tmp_path):
+    # At 5050 ft the head allowance is 0.052 * (8.45*5050 - 8.55*5000)
+    # = -4.03 psi. Even the upper bound is -4.03/(0.052*50) = -1.55 ppg.
+    mode = "dual_gradient"
+    cfg = {"_config_dir_path": str(tmp_path), mode: {
+        "geometry": {"water_depth_ft": 5000, "air_gap_ft": 0},
+        "window": {
+            "depths_ft": [5000, 5050, 10000],
+            "pore_emw_ppg": [8.1, 8.1, 11],
+            "fracture_emw_ppg": [8.9, 8.75, 14],
+        },
+        "step_ft": 50,
+    }}
+    out = router(cfg)[mode]
+    saved = json.loads(Path(out["summary_json"]).read_text(encoding="utf-8"))
+    assert saved["result"] == out["result"]
+    assert saved["result"]["min_window_ppg"][mode] == pytest.approx(-1.55)
+    designs = saved["result"]["casing_design"]
+    assert not designs["conventional"]["window_violated"]
+    assert designs[mode]["window_violated"]
+    assert designs[mode]["n_strings"] == 0
+    assert designs[mode]["seat_depths_ft"] == []
+    assert designs[mode]["section_mud_weights_ppg"] == []
+    assert designs["strings_saved_by_dgd"] is None
+
+
+@pytest.mark.parametrize("fracture, upper", [(7.425, 0), (7.925, 3)])
+def test_section_requires_strictly_positive_mud(fracture, upper):
+    # At TD, (fracture - 0.3)*6 - 8.55*5 gives 0 or 3 ppg.
+    screen = _screen(
+        water_depth_ft=np.int32(5000), air_gap_ft=0,
+        window=DrillingWindow(depths_ft=[5000, 6000], pore_emw_ppg=[6, 6],
+                              fracture_emw_ppg=[9, fracture]),
+    )
+    design = screen.casing_design("dual_gradient", step_ft=np.int32(1000))
+    if upper == 0:
+        assert design.window_violated
+        assert design.section_mud_weights_ppg == []
+    else:
+        assert not design.window_violated
+        weight, = design.section_mud_weights_ppg
+        assert 0 < weight <= upper
+
+
+@pytest.mark.parametrize("step", [np.int32(500), 100])
+def test_interior_fracture_minimum_limits_positive_weight(step, tmp_path):
+    # Synthetic profile from the second reader. Applying SLB's field-unit
+    # hydrostatic equation separately to the water and mud columns
+    # gives U(x) = 13.555 + 0.001*x + 25/x, x in ft below the mud line.
+    # The last two terms are equal at the minimum, x = sqrt(25/0.001).
+    mode = "dual_gradient"
+    cfg = {"_config_dir_path": str(tmp_path), mode: {
+        "geometry": {"water_depth_ft": 5000, "air_gap_ft": 0},
+        "window": {"depths_ft": [5000, 5500], "pore_emw_ppg": [7.4, 7.4],
+                   "fracture_emw_ppg": [8.855, 9.355]},
+        "step_ft": step,
+    }}
+    out = router(cfg)[mode]
+    result = json.loads(Path(out["summary_json"]).read_text(encoding="utf-8"))["result"]
+    assert result == out["result"]
+    design = result["casing_design"][mode]
+    assert not design["window_violated"]
+    assert design["n_strings"] == 1
+    assert design["seat_depths_ft"] == [5500]
+    weight, = design["section_mud_weights_ppg"]
+    # At 5150 ft, fracture EMW is 8.855 + 150 * 0.001 before the margin.
+    assert 0.052 * (8.55 * 5000 + weight * 150) <= 0.052 * 8.705 * 5150
+    expected = 13.555 + 2 * (0.001 * 25) ** 0.5
+    assert weight == pytest.approx(expected, rel=1e-12)
+    assert result["min_window_ppg"][mode] == pytest.approx(expected, rel=1e-12)
+
+
+def test_equal_head_caps_weight_at_the_mud_line_limit():
+    # Equal head at the mud line cancels the 1/x term. The ceiling
+    # 8 + 5000*0.001 + 0.001*x tends to 13 ppg from above.
+    screen = _screen(
+        water_depth_ft=4000, air_gap_ft=1000, seawater_emw_ppg=10,
+        window=DrillingWindow(depths_ft=[5000, 5500], pore_emw_ppg=[6, 6],
+                              fracture_emw_ppg=[8.3, 8.8]),
+    )
+    design = screen.casing_design("dual_gradient", 500)
+    assert design.seat_depths_ft == [5500]
+    assert design.section_mud_weights_ppg == pytest.approx([13])
+    assert screen.min_available_window_ppg("dual_gradient", 500) == pytest.approx(13)
+
+
+def test_interior_pore_maximum_with_air_gap():
+    # 4000 ft of water at 10 ppg. The adjusted floor from 5100 to 5500 ft
+    # is 7.995 - 0.001*x, giving L(x) = 2.995 - 0.001*x - 25/x.
+    screen = _screen(
+        water_depth_ft=4000, air_gap_ft=1000, seawater_emw_ppg=10,
+        window=DrillingWindow(depths_ft=[5000, 5100, 5500],
+                              pore_emw_ppg=[7, 7.595, 7.195],
+                              fracture_emw_ppg=[10, 10, 10]),
+    )
+    design = screen.casing_design("dual_gradient", 500)
+    assert design.section_mud_weights_ppg == pytest.approx(
+        [2.995 - 2 * (0.001 * 25) ** 0.5], rel=1e-12,
+    )
+
+
+def test_interior_width_minimum_with_positive_lower_bound():
+    # The margin-adjusted EMW gap is 0.005 + 0.001*x. Multiplying by
+    # (5000+x)/x gives 5.005 + 0.001*x + 25/x. Neither bound turns here.
+    screen = _screen(
+        water_depth_ft=5000, air_gap_ft=0,
+        window=DrillingWindow(depths_ft=[5100, 5500], pore_emw_ppg=[8.2, 8.2],
+                              fracture_emw_ppg=[8.905, 9.305]),
+    )
+    assert screen.min_available_window_ppg("dual_gradient", 500) == pytest.approx(
+        5.005 + 2 * (0.001 * 25) ** 0.5, rel=1e-12,
+    )
+
+
+def test_router_validates_numeric_inputs_before_conversion(tmp_path):
+    cfg = {"_config_dir_path": str(tmp_path), "dual_gradient": {
+        "geometry": {"water_depth_ft": 5000, "air_gap_ft": 0},
+        "window": {"depths_ft": [5000, 5050], "pore_emw_ppg": [8, 8],
+                   "fracture_emw_ppg": [9, 10]},
+        "step_ft": 50,
+    }}
+    settings = cfg["dual_gradient"]
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, None,
+                np.timedelta64(1, "D"), np.datetime64("2026-01-01"),
+                np.complex128(1), "bad"):
+        settings["step_ft"] = bad
+        with pytest.raises((TypeError, ValueError), match="step_ft"):
+            router(cfg)
+    settings["step_ft"] = np.int32(50)
+    for column in ([None, None], [True, 10], np.ma.array([9, 10], mask=[0, 1])):
+        settings["window"]["fracture_emw_ppg"] = column
+        with pytest.raises((TypeError, ValueError), match="fracture_emw_ppg"):
+            router(cfg)
+    settings["window"]["fracture_emw_ppg"] = np.array([9, 10], dtype=np.int32)
+    summary = Path(router(cfg)["dual_gradient"]["summary_json"])
+    saved = json.loads(summary.read_text(encoding="utf-8"))
+    assert saved["step_ft"] == 50
+    assert saved["window"]["fracture_emw_ppg"] == [9, 10]
+
+
+def test_mud_line_ceiling_allows_equal_seawater_head_with_air_gap():
+    # Water occupies 4900 ft. At 5000 ft the fixed head and fracture
+    # ceiling after margin are both 8.55 * 4900 / 5000 = 8.379 ppg.
+    screen = _screen(
+        water_depth_ft=4900, air_gap_ft=100,
+        window=DrillingWindow(depths_ft=[5000, 10000], pore_emw_ppg=[8, 11],
+                              fracture_emw_ppg=[8.679, 14]),
+    )
+    assert screen.min_available_window_ppg("dual_gradient") > 0
+
+
+def test_dgd_min_window_at_least_as_wide_with_feasible_mud_line():
+    # The original profile clamps 8.6 + 0.3 ppg up to the mud line.
+    assert _screen().min_available_window_ppg("dual_gradient") == float("-inf")
+    s = _screen(window=_dgd_window())
     assert s.min_available_window_ppg("dual_gradient") >= s.min_available_window_ppg(
         "conventional"
     )
@@ -122,8 +365,79 @@ def test_dgd_needs_fewer_or_equal_casing_strings():
     assert dgd.n_strings <= conv.n_strings
 
 
-def test_dgd_strictly_fewer_strings_in_narrow_window():
+def _dgd_window():
+    # Same profile with the top pore EMW at 8.15 ppg. Floor plus 0.3 ppg
+    # kick margin at the mud line, 8.45 * 6636.7 = 56080 psi/0.052, stays
+    # below the water head 8.55 * 6561.7 = 56102.5, so the floor does not
+    # blow up just below the mud line.
+    return DrillingWindow(
+        depths_ft=[_DML + 50, _DML + 2000, _DML + 5000, _DML + 8000, _DML + 11000],
+        pore_emw_ppg=[8.15, 9.2, 10.6, 12.4, 13.8],
+        fracture_emw_ppg=[9.6, 11.4, 12.9, 14.4, 15.6],
+    )
+
+
+def _assert_sections_inside_window(screen, design, grid_step=250.0, step_ft=1.0):
+    """Check every weight at each depth from its top shoe to its seat.
+
+    The conventional grid starts one step below the mud line, so its first
+    section is checked from that depth (the open gap above it predates
+    the shared-shoe check).
+    """
+    top = screen.mud_line_depth_ft
+    if design.mode == "conventional":
+        top = screen._open_hole_grid(grid_step)[0]
+    for seat, weight in zip(design.seat_depths_ft, design.section_mud_weights_ppg):
+        depths = np.append(np.arange(top, seat, step_ft), seat)
+        for depth in depths[depths > screen.mud_line_depth_ft]:
+            lo, hi = screen.mud_weight_bounds(design.mode, float(depth))
+            assert lo - 1e-9 <= weight <= hi + 1e-9, (depth, lo, weight, hi)
+        top = seat
+
+
+def test_dgd_rejected_when_no_weight_spans_the_first_shoe():
+    # Second reader, round 5: 5000 ft water, no air gap, 2500 ft steps.
+    # The first section stops at 5100 ft at 7.02 ppg. The pore maximum
+    # at 5500 ft needs 7.34 ppg, but at 5101 ft the ceiling is
+    # (8.5223 * 5101 - 8.55 * 5000) / 101 = 7.151013 ppg.
+    window = DrillingWindow(depths_ft=[5000, 5100, 7500],
+                            pore_emw_ppg=[8.24, 8.22, 7.74],
+                            fracture_emw_ppg=[8.9, 8.822, 9.542])
+    screen = _screen(water_depth_ft=5000, air_gap_ft=0, window=window)
+    assert screen.mud_weight_bounds("dual_gradient", 5101)[1] == pytest.approx(
+        (8.5223 * 5101 - 8.55 * 5000) / 101, rel=1e-12)
+    assert screen.mud_weight_bounds("dual_gradient", 5500)[0] == pytest.approx(
+        7.34, rel=1e-12)
+    design = screen.casing_design("dual_gradient", 2500)
+    assert design.window_violated
+    assert design.n_strings == 0
+    assert design.seat_depths_ft == design.section_mud_weights_ppg == []
+    # A finer grid moves the first shoe to 5120 ft, where the ceiling
+    # (8.528 * 5120 - 42750) / 120 = 7.6113 ppg admits 7.34 ppg.
+    fine = screen.casing_design("dual_gradient", np.int32(10))
+    assert not fine.window_violated
+    assert fine.seat_depths_ft == pytest.approx([5120, 7500])
+    assert fine.section_mud_weights_ppg[1] == pytest.approx(7.34, rel=1e-12)
+    _assert_sections_inside_window(screen, fine, 10)
+    _assert_sections_inside_window(screen, screen.casing_design("conventional", 10), 10)
+
+
+def test_original_profile_dgd_rejected_at_250_ft():
+    # At the 6686.7 ft profile point the floor is
+    # (8.9 * 6686.7 - 8.55 * 6561.7) / 50 = 68.1819 ppg. 250 ft below the
+    # mud line the fracture EMW is 9.6 + 1.8 * 200/1950 = 9.78462 ppg, so the
+    # ceiling is (9.48462 * 6886.7 - 56102.535) / 250 = 36.86 ppg. No
+    # constant weight runs from a 6686.7 ft shoe to the next grid depth.
     s = _screen()
+    assert s.mud_weight_bounds("dual_gradient", _DML + 50)[0] == pytest.approx(68.1819)
+    assert s.mud_weight_bounds("dual_gradient", _DML + 250)[1] == pytest.approx(
+        36.86, abs=5e-3)
+    design = s.casing_design("dual_gradient")
+    assert design.window_violated and design.n_strings == 0
+
+
+def test_dgd_strictly_fewer_strings_in_narrow_window():
+    s = _screen(window=_dgd_window())
     conv = s.casing_design("conventional")
     dgd = s.casing_design("dual_gradient")
     assert dgd.n_strings < conv.n_strings
@@ -134,6 +448,8 @@ def test_dgd_strictly_fewer_strings_in_narrow_window():
     assert conv.seat_depths_ft == sorted(conv.seat_depths_ft)
     assert conv.seat_depths_ft[-1] == pytest.approx(s.window.td_ft)
     assert dgd.seat_depths_ft[-1] == pytest.approx(s.window.td_ft)
+    _assert_sections_inside_window(s, conv)
+    _assert_sections_inside_window(s, dgd)
 
 
 # -- riser margin -----------------------------------------------------------
@@ -203,7 +519,7 @@ def test_router_runs_and_writes_summary(tmp_path):
             },
             "window": {
                 "depths_ft": [_DML + 50, _DML + 2000, _DML + 5000, _DML + 8000, _DML + 11000],
-                "pore_emw_ppg": [8.6, 9.2, 10.6, 12.4, 13.8],
+                "pore_emw_ppg": _dgd_window().pore_emw_ppg,
                 "fracture_emw_ppg": [9.6, 11.4, 12.9, 14.4, 15.6],
             },
             "margins": {"kick_margin_ppg": 0.3, "fracture_margin_ppg": 0.3},
@@ -269,7 +585,7 @@ def test_router_accepts_linear_gradient_block(tmp_path):
                 "gradients": {
                     "top_depth_ft": _DML + 50,
                     "bottom_depth_ft": _DML + 11000,
-                    "pore_top_ppg": 8.6,
+                    "pore_top_ppg": 8.15,  # as _dgd_window()
                     "pore_bottom_ppg": 13.8,
                     "fracture_top_ppg": 9.6,
                     "fracture_bottom_ppg": 15.6,
@@ -289,7 +605,11 @@ def test_example_input_yaml_parses_and_runs(tmp_path):
     assert cfg["basename"] == "dual_gradient"
     out = router(cfg)
     cd = out["dual_gradient"]["result"]["casing_design"]
-    assert cd["dual_gradient"]["n_strings"] < cd["conventional"]["n_strings"]
+    # At 6636.7 ft the pore head is (8.9 + 0.6 * 25/1950) * 6636.7
+    # = 59117.68 ft·ppg, above the 56102.535 ft·ppg seawater head.
+    assert cd["dual_gradient"]["window_violated"]
+    assert cd["dual_gradient"]["n_strings"] == 0
+    assert cd["strings_saved_by_dgd"] is None
 
 
 # Hydrostatic reference: SLB Energy Glossary, "hydrostatic pressure",
@@ -565,7 +885,9 @@ def test_router_runs_with_window_starting_at_rig_floor(tmp_path):
     win["fracture_emw_ppg"] = [8.6] + win["fracture_emw_ppg"]
     out = router(cfg)
     result = out["dual_gradient"]["result"]
-    assert result["casing_design"]["dual_gradient"]["n_strings"] == 2
+    # Prepending the rig floor does not change the mud-line head deficit.
+    assert result["casing_design"]["dual_gradient"]["n_strings"] == 0
+    assert result["casing_design"]["strings_saved_by_dgd"] is None
     first = result["pressure_profile"][0]
     assert first["depth_ft"] == 0.0
     assert first["emw_dual_gradient_ppg"] == 0.0
@@ -574,3 +896,26 @@ def test_router_runs_with_window_starting_at_rig_floor(tmp_path):
     assert result["riser_margin"]["conventional"]["emw_after_riser_loss_ppg"] == (
         pytest.approx(191572.535 / 17561.7, rel=1e-12)
     )
+
+
+@pytest.mark.parametrize("mode", ["conventional", "dual_gradient"])
+def test_profile_depth_inside_first_step_is_screened(mode):
+    # #7856 F3: the grid began one step below the mud line and kept only the supplied
+    # depths at or below that start, so a profile point 100 ft below the mud line was
+    # never screened. Conventional window there, by hand: (8.7 - 0.3) - (8.6 + 0.3) = -0.5 ppg.
+    # The first grid point (DML + 250) interpolates to pore 8.6667 / fracture 9.5667: +0.3 ppg.
+    window = DrillingWindow(
+        depths_ft=[_DML + 100, _DML + 325, _DML + 5000],
+        pore_emw_ppg=[8.6, 8.7, 10.0],
+        fracture_emw_ppg=[8.7, 10.0, 12.0],
+    )
+    s = _screen(window=window)
+    assert _DML + 100 in s._open_hole_grid(250, mode)
+    if mode == "conventional":
+        assert s.min_available_window_ppg(mode) == pytest.approx(-0.5, abs=1e-12)
+    else:
+        # The local gap is -0.5 * 6736.7 / 100. Above this knot the clamped
+        # ceiling head 8.4 * 6636.7 = 55748.28 falls short of 56102.535 ft·ppg.
+        assert s.available_window_ppg(mode, _DML + 100) == pytest.approx(-33.6835)
+        assert s.min_available_window_ppg(mode) == float("-inf")
+    assert s.casing_design(mode).window_violated

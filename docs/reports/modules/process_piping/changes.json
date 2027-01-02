@@ -148,5 +148,15 @@
     "change": "H18 uses the 24 m straight distance for resultant movement. The criterion falls from 218.790 to 175.032 mm²/m². The 3 m leg still fails under the full 30 m run growth. The screen rejects legs that consume the developed length or leave too little pipe to reach the specified anchor separation. B31.3-2024 clause references and applicability are assumed. No floater_screen.py reported value changes.",
     "date": "2026-12-28",
     "revision": "AD"
+  },
+  {
+    "change": "H18 gives 3 E D δ in N rather than N/m, groups the required-leg quotient as √[4.725864 × 10⁹ / (205 × 10⁶)] and labels the growth row with its temperature rise ΔT = 130 °C. No reported value changes.",
+    "date": "2026-12-31",
+    "revision": "AE"
+  },
+  {
+    "change": "Records the floater input checks for pump supply categories, node elevations and malformed ring or pump inputs. The manifest lists the changes to floater_screen.py and the report test since the reviewed revision. The worked results are unchanged.",
+    "date": "2027-01-01",
+    "revision": "AF"
   }
 ]

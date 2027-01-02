@@ -5,6 +5,7 @@
 
 import argparse
 import ast
+from copy import deepcopy
 import hashlib
 import html
 import json
@@ -18,7 +19,7 @@ CHANGES = [{
     "revision": "A", "date": "2026-12-25",
     "change": (
         "Initial module report for the signal_analysis core: code review, "
-        "ASTM E1049-85 rainflow worked example, a three-tone FFT worked by "
+        "MathWorks rainflow worked example, a three-tone FFT worked by "
         "hand and an off-bin leakage sweep. An explicit sampling rate of 0 "
         "is now refused; it had been read as 'not given' and replaced by the "
         "constructor rate, which put the spectrum on a wrong frequency axis. "
@@ -44,12 +45,20 @@ CHANGES = [{
 }, {
     "revision": "D", "date": "2026-12-26",
     "change": "Describe grouped cycles, phase availability and the frequency limits of the FFT examples.",
+}, {
+    "revision": "E", "date": "2026-12-30",
+    "change": (
+        "Credit the MathWorks rainflow example and correct the method-name guidance. "
+        "Check reversal pairs, range totals, FFT frequencies and off-bin peaks in the report."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
         "__init__.py", "rainflow.py", "spectral.py", "timeseries.py",
     )
 ] + [
+    "src/digitalmodel/common/validate.py",
+    "src/digitalmodel/signal_processing/signal_analysis/cli.py",
     "src/digitalmodel/structural/rainflow_cycles.py",
     "src/digitalmodel/fatigue/counting_contract.py",
     "scripts/reports/build_signal_processing_module_report.py",
@@ -61,11 +70,11 @@ SOURCES = [
 ]
 INVENTORY = {
     "RainflowCounter": (
-        "Signal [any unit]; method name; bin count.",
+        "Signal [any unit]; nonblank method name; bin count.",
         "Cycle table grouped by equal range and mean (signal units) by default. "
         "Counts sum and can exceed one. Indices identify the first reversal pair. "
         "The half_cycle method reports separate half cycles. Histogram, statistics "
-        "and the ASTM E1049-85 self-check.",
+        "and a self-check against the worked cycle counts.",
     ),
     "SpectralAnalyzer": (
         "Signal [unit]; sampling rate [Hz]; method fft, welch or periodogram; detrend.",
@@ -80,7 +89,7 @@ INVENTORY = {
         "zero up-crossings and others), zero crossings, envelope and segments.",
     ),
 }
-# [A] ASTM E1049-85 rainflow worked signal, as held in counting_contract.CONTRACT_EXACT.
+# [M] MathWorks rainflow reversals, also held in counting_contract.CONTRACT_EXACT.
 ASTM_SIGNAL = [-2.0, 1.0, -3.0, 5.0, -1.0, 3.0, -4.0, 4.0, -2.0]
 # [H] synthetic inputs, chosen so that every tone sits on an FFT bin.
 INPUTS = {
@@ -184,12 +193,66 @@ def inventory_rows():
 
 
 def render(data):
-    """Render a self-contained report in the existing house typography."""
+    """Render the worked calculation with complete, finite real numeric fields.
+
+    The sample rate and reference sine amplitude are positive. Lengths
+    are positive integers and indices are nonnegative integers. The signal,
+    means, DC offset and extrema can be signed. Only the self-check status
+    is a boolean. Normalize NumPy numbers for the embedded JSON.
+    """
+    from digitalmodel.common import validate
+
+    data = deepcopy(data)
+    i, rf, ff, st = data["inputs"], data["rainflow"], data["fft"], data["statistics"]
+    data["astm_signal"] = validate.finite_values("astm_signal", data["astm_signal"]).tolist()
+    i["leakage_offsets_bins"] = validate.non_negative_values(
+        "leakage_offsets_bins", i["leakage_offsets_bins"]
+    ).tolist()
+    for key in ("fs_hz", "sine_amplitude"):
+        i[key] = validate.positive(key, i[key])
+    i["dc"] = validate.finite("dc", i["dc"])
+    for key in ("sine_hz", "cosine_amplitude", "cosine_hz"):
+        i[key] = validate.non_negative(key, i[key])
+    for record, key in ((i, "n_samples"), (ff, "n_bins")):
+        size = validate.positive(key, record[key])
+        if not size.is_integer():
+            raise ValueError(f"{key} must be an integer")
+        record[key] = int(size)
+    for key in ("nyquist_hz", "linear_detrend_dc", "linear_detrend_sine_amplitude", "spectrum_mean_square"):
+        ff[key] = validate.non_negative(key, ff[key])
+    for key in ("mean", "min", "max"):
+        st[key] = validate.finite(key, st[key])
+    for key in ("std", "rms", "crest_factor", "zero_crossings"):
+        st[key] = validate.non_negative(key, st[key])
+    if not isinstance(rf["self_check"], bool):
+        raise TypeError("self_check must be a boolean")
+    rf["total_count"] = validate.non_negative("total_count", rf["total_count"])
+    for rows, columns in (
+        (rf["rows"], ("i_start", "i_end", "range", "mean", "count")),
+        (ff["rows"], ("bin", "frequency_hz", "amplitude", "psd")),
+        (data["leakage_sweep"], ("offset_bins", "tone_hz", "peak_bin", "peak_amplitude",
+                                 "spectrum_mean_square", "time_mean_square")),
+    ):
+        for column in columns:
+            check = validate.finite_values if column == "mean" else validate.non_negative_values
+            values = check(column, [row.get(column) for row in rows])
+            if values.ndim != 1 or not values.size:
+                raise ValueError(f"{column} must be a nonempty column of scalars")
+            for row, value in zip(rows, values.tolist(), strict=True):
+                if column in ("i_start", "i_end", "bin", "peak_bin"):
+                    if not value.is_integer():
+                        raise ValueError(f"{column} must be an integer")
+                    value = int(value)
+                row[column] = value
+    if set(rf["count_by_range"]) != {f"{row['range']:g}" for row in rf["rows"]}:
+        raise ValueError("count_by_range must cover the reported rainflow ranges")
+    for key, count in rf["count_by_range"].items():
+        rf["count_by_range"][key] = validate.non_negative("count_by_range", count)
+
     exemplar = (ROOT / "docs/api/cfd/turbulent-flat-plate-verification.html").read_text(encoding="utf-8")
     layout = re.search(r"<style>(.*?)</style>", exemplar, re.S)[1]
     brand = re.sub(r"/\*.*?\*/", "", (ROOT / "docs/api/_assets/brand.css").read_text(encoding="utf-8"), flags=re.S)
     esc = html.escape
-    i, rf, ff, st = data["inputs"], data["rainflow"], data["fft"], data["statistics"]
     history = "".join(
         f"<tr><td>{esc(r['revision'])}</td><td>{esc(r['date'])}</td><td>{esc(r['change'])}</td></tr>"
         for r in CHANGES)
@@ -239,16 +302,16 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
-<p>On the ASTM E1049-85 worked signal the rainflow counter gives counts by range 3: 0.5, 4: 1.5, 6: 0.5, 8: 1.0 and 9: 0.5, a total of {rf['total_count']:g} cycles, equal to the hand count of section 5 [A, S]. On a 64-sample, 64 Hz record of a 1.5 offset, a 2.0 sine at 5 Hz and a 0.5 cosine at 12 Hz, the FFT path returns amplitudes {ff['rows'][0]['amplitude']:.6f}, {ff['rows'][1]['amplitude']:.6f} and {ff['rows'][2]['amplitude']:.6f} at 0, 5 and 12 Hz, and its PSD integrates to a mean square of {ff['spectrum_mean_square']:.6f}, equal to the closed form 4.375 to a relative tolerance of 1e-12 [H, S]. The record statistics give mean {st['mean']:.6f} and RMS {st['rms']:.6f} against the closed forms 1.5 and √4.375 = 2.091650 [H].</p>
+<p>On the MathWorks reversal sequence the rainflow counter gives counts by range 3: 0.5, 4: 1.5, 6: 0.5, 8: 1.0 and 9: 0.5, a total of {rf['total_count']:g} cycles, equal to the hand count of section 5 [M, S]. On a 64-sample, 64 Hz record of a 1.5 offset, a 2.0 sine at 5 Hz and a 0.5 cosine at 12 Hz, the FFT path returns amplitudes {ff['rows'][0]['amplitude']:.6f}, {ff['rows'][1]['amplitude']:.6f} and {ff['rows'][2]['amplitude']:.6f} at 0, 5 and 12 Hz, and its PSD integrates to a mean square of {ff['spectrum_mean_square']:.6f}, equal to the closed form 4.375 to a relative tolerance of 1e-12 [H, S]. The record statistics give mean {st['mean']:.6f} and RMS {st['rms']:.6f} against the closed forms 1.5 and √4.375 = 2.091650 [H].</p>
 <p>The code review found two defects, now fixed. An explicit sampling rate of 0 was read as "not given" and replaced by the constructor rate, so 64 Hz data came out on a 100 Hz axis; it now raises ValueError in <code>compute_spectrum</code> and <code>window_averaged_fft</code>. An unknown <code>detrend</code> string, such as a misspelt <code>'lin'</code>, silently meant no detrend; it now raises ValueError. Three further findings are recorded in section 8 without a change in method. Fatigue damage, filters, the OrcaFlex reader and plotting are outside this report.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
 <p>The package <code>src/digitalmodel/signal_processing</code> holds the <code>signal_analysis</code> toolkit (core algorithms, fatigue, filters, an OrcaFlex reader, a CLI and adapters) and a separate <code>time_series</code> package. It is too large for one report, so this report covers the core sub-package <code>{PACKAGE}</code>: the three public classes in its <code>__all__</code> [S]. Rainflow counting itself is delegated to <code>structural/rainflow_cycles.count_cycles</code>; the class groups and formats its cycles [S]. Follow-up reports for the <code>fatigue</code>, <code>filters</code> and <code>orcaflex</code> sub-packages and for <code>time_series</code> are listed on the issue.</p>
 <h2 id="s3">3. Input basis</h2>
-<p>The rainflow input is the ASTM E1049-85 worked signal [A]. The spectral input is synthetic and chosen so that every tone sits on an FFT bin, which makes the amplitudes exact [H]. It is not a measured record.</p>
+<p>The rainflow input consists of the reversals from the MathWorks worked example [M]. The spectral input is synthetic and chosen so that every tone sits on an FFT bin, which makes the amplitudes exact [H]. It is not a measured record.</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
-<tr><td>Rainflow signal</td><td>{', '.join(f'{v:g}' for v in data['astm_signal'])}</td><td>any</td><td>[A] §5.4.4 example, held as <code>CONTRACT_EXACT</code></td></tr>
+<tr><td>Rainflow signal</td><td>{', '.join(f'{v:g}' for v in data['astm_signal'])}</td><td>any</td><td>[M] MathWorks reversals, held as <code>CONTRACT_EXACT</code></td></tr>
 <tr><td>Sampling rate f<sub>s</sub></td><td>{i['fs_hz']:g}</td><td>Hz</td><td>[H]</td></tr>
 <tr><td>Record length N</td><td>{i['n_samples']}</td><td>samples</td><td>[H]; 1.000 s, bin width 1 Hz</td></tr>
 <tr><td>Offset</td><td>{i['dc']:g}</td><td>unit</td><td>[H]</td></tr>
@@ -258,20 +321,20 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 </tbody></table>
 <p class="caption">Table 2. Numbers used, with sources.</p>
 <h2 id="s4">4. Method and public API inventory</h2>
-<p>Rainflow: the three-point rule of ASTM E1049-85 §5.4.4 with the residual retained; each range Y is counted as a half cycle when it holds the starting point and as a full cycle otherwise, and every range left in the residual is a half cycle [A, S]. Range is peak minus valley; mean is their average.</p>
+<p>The three-point rainflow method retains the residual [M, S]. Each closed range Y counts as a half cycle when it contains the starting point and as a full cycle otherwise. Each residual range counts as a half cycle. Range is peak minus valley and mean is their average.</p>
 <p>FFT: for a record x<sub>k</sub>, k = 0 … N − 1, X<sub>m</sub> = Σ x<sub>k</sub> e<sup>−2πimk/N</sup>. The one-sided amplitude is 2|X<sub>m</sub>|/N for paired bins and |X<sub>m</sub>|/N at DC and at the even-length Nyquist bin, so an undetrended rectangular record of A sin(2πf t + φ) returns A on a paired bin. At DC and Nyquist the sampled amplitude is A|sin(φ)|, zero for φ = 0. The one-sided PSD is 2|X<sub>m</sub>|²/(N f<sub>s</sub>), not doubled at DC and Nyquist, so Σ PSD × f<sub>s</sub>/N equals the mean square of the record (Parseval) [S, H]. Welch and periodogram call <code>scipy.signal</code> [S].</p>
 <p>A tone between bins leaks into its neighbours. For a rectangular window the large-N half-bin peak ratio approaches 2/π ≈ 0.6366 for an isolated tone far from DC and Nyquist in bin units. At a fixed 5.5 cycles the negative-frequency component still contributes as N grows. The PSD still integrates to the mean square [H].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Public names of the core sub-package (<code>__all__</code>).</p>
 <h2 id="s5">5. Worked example</h2>
-<p>Rainflow by hand on −2, 1, −3, 5, −1, 3, −4, 4, −2 (every sample is a reversal). Read −2, 1, −3: X = 4 ≥ Y = 3 and Y holds the start, so 3 is a half cycle and −2 is dropped. Read 5: X = 8 ≥ Y = 4, Y holds the start, so 4 is a half cycle and 1 is dropped. Read −1: X = 6 &lt; Y = 8. Read 3: X = 4 &lt; Y = 6. Read −4: X = 7 ≥ Y = 4 (−1 to 3), Y is interior, so 4 is a full cycle and −1, 3 are dropped. Now −3, 5, −4: X = 9 ≥ Y = 8, Y holds the start, so 8 is a half cycle and −3 is dropped. Read 4, −2: X = 8 &lt; 9, then X = 6 &lt; 8. The residual 5, −4, 4, −2 gives half cycles of 9, 8 and 6. Counts by range: 3: 0.5, 4: 1.5, 6: 0.5, 8: 1.0, 9: 0.5 [A, H].</p>
+<p>Rainflow by hand on −2, 1, −3, 5, −1, 3, −4, 4, −2 (every sample is a reversal). Read −2, 1, −3: X = 4 ≥ Y = 3 and Y holds the start, so 3 is a half cycle and −2 is dropped. Read 5: X = 8 ≥ Y = 4, Y holds the start, so 4 is a half cycle and 1 is dropped. Read −1: X = 6 &lt; Y = 8. Read 3: X = 4 &lt; Y = 6. Read −4: X = 7 ≥ Y = 4 (−1 to 3), Y is interior, so 4 is a full cycle and −1, 3 are dropped. Now −3, 5, −4: X = 9 ≥ Y = 8, Y holds the start, so 8 is a half cycle and −3 is dropped. Read 4, −2: X = 8 &lt; 9, then X = 6 &lt; 8. The residual 5, −4, 4, −2 gives half cycles of 9, 8 and 6. Counts by range: 3: 0.5, 4: 1.5, 6: 0.5, 8: 1.0, 9: 0.5 [M, H].</p>
 <p>FFT by hand. With N = 64 and f<sub>s</sub> = 64 Hz the bin width is 1 Hz. The offset gives X<sub>0</sub> = 64 × 1.5 = 96, amplitude 96/64 = 1.5. The sine on bin 5 gives |X<sub>5</sub>| = 2.0 × 64/2 = 64, amplitude 2 × 64/64 = 2.0. The cosine on bin 12 gives |X<sub>12</sub>| = 0.5 × 32 = 16, amplitude 0.5. Mean square 1.5² + 2.0²/2 + 0.5²/2 = 2.25 + 2.0 + 0.125 = 4.375; RMS √4.375 = 2.091650; standard deviation √(4.375 − 2.25) = √2.125 = 1.457738 [H].</p>
 <table><thead><tr><th>Reversal indices</th><th>Range</th><th>Mean</th><th>Count</th></tr></thead><tbody>{rf_rows}</tbody></table>
-<p class="caption">Table 4. Rainflow rows from the public API on the ASTM E1049-85 signal.</p>
+<p class="caption">Table 4. Rainflow rows for the MathWorks example [M]. The reversals are one second apart, so the published start and end times in seconds equal the zero-based indices here.</p>
 <table><thead><tr><th>Range</th><th>Count</th></tr></thead><tbody>{range_rows}</tbody></table>
 <p class="caption">Table 5. Rainflow counts by range from the public API; the hand count above gives the same values.</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/reporting/test_signal_processing_module_report.py</code> checks the rainflow rows against the hand count written out as literals and against an independent three-point counter in the test file, which does not call the module. It checks the FFT amplitudes and PSD against a direct DFT sum in pure Python and against the closed forms of section 5, checks Parseval on every sweep row, rebuilds the report byte for byte and checks the manifest digests [T]. <code>tests/signal_processing/signal_analysis/test_spectral_input_refusals_7847.py</code> checks the two fixed refusals, and <code>tests/signal_processing/signal_analysis/core/test_fft_nyquist_bin.py</code> checks that a non-real rate raises TypeError [T]. The comparator classes are hand calculation, a published worked example and an independent implementation; no measured record or cross-solver comparison is made.</p>
+<p><code>tests/reporting/test_signal_processing_module_report.py</code> checks the rainflow rows against the hand count written out as literals and against an independent three-point counter in the test file, which does not call the module. It checks the reversal pairs and totals by range, then checks each FFT bin and its frequency against the bin width. A direct DFT in Python verifies the amplitudes, PSD and peak bin and amplitude at each sweep offset. The tests also check Parseval on each record, rebuild the report byte for byte and check the manifest digests [T]. <code>tests/signal_processing/signal_analysis/test_spectral_input_refusals_7847.py</code> checks the two fixed refusals, and <code>tests/signal_processing/signal_analysis/core/test_fft_nyquist_bin.py</code> checks that a non-real rate raises TypeError [T]. The comparator classes are hand calculation, a published worked example and an independent implementation; no measured record or cross-solver comparison is made.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Bin</th><th>Frequency [Hz]</th><th>Amplitude [unit]</th><th>PSD [unit²/Hz]</th></tr></thead><tbody>{fft_rows}</tbody></table>
 <p class="caption">Table 6. FFT path, <code>detrend='none'</code>: the three tones of the worked record. The spectrum has {ff['n_bins']} one-sided bins to the Nyquist frequency {ff['nyquist_hz']:g} Hz.</p>
@@ -290,23 +353,25 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <ul>
 <li><b>F1, fixed.</b> <code>compute_spectrum</code> and <code>window_averaged_fft</code> took the rate as <code>sampling_rate or self.sampling_rate</code>, so an explicit 0 was replaced by the constructor rate without a message; 64 Hz data analysed with a constructor rate of 100 Hz came out with a 50 Hz Nyquist frequency. Only a missing rate (None) now falls back, and on every method a zero, negative or non-finite rate raises ValueError and a non-real rate (bool, text, complex, datetime or timedelta, <code>np.timedelta64</code> included) raises TypeError [S, T].</li>
 <li><b>F2, fixed.</b> The FFT path accepted any <code>detrend</code> string and treated every value other than <code>'mean'</code> and <code>'linear'</code> as no detrend. Values other than <code>'none'</code>, <code>'mean'</code> and <code>'linear'</code> now raise ValueError [S, T].</li>
-<li><b>F3, open.</b> <code>RainflowCounter</code> accepts any method string. The docstring lists <code>'simplified'</code> and <code>'full_cycle'</code>, which give the same rows as <code>'astm'</code>; only <code>'half_cycle'</code> differs. The CLI offers an undocumented <code>'rainflow'</code> choice. A refusal would change the CLI, so it is left for a decision [S].</li>
+<li><b>F3, open.</b> <code>RainflowCounter</code> requires a nonblank string for <code>method</code> and raises <code>ValueError</code> otherwise. Only <code>'half_cycle'</code> splits closed cycles. All other nonblank strings, including unknown names and the CLI choice <code>'rainflow'</code>, count as <code>'astm'</code>. A misspelling can therefore select the default counting method [S, T].</li>
 <li><b>F4, open.</b> The FFT default is <code>detrend='linear'</code>. On the worked record, a whole number of periods, the linear fit removes part of the sine: the 5 Hz amplitude becomes {ff['linear_detrend_sine_amplitude']:.6f} instead of 2.0 and the DC value {ff['linear_detrend_dc']:.6f} instead of 1.5 [S, H]. Callers that need tone amplitudes should pass <code>detrend='none'</code> or <code>'mean'</code>.</li>
 <li><b>F5, open.</b> The <code>magnitude</code> column is a tone amplitude [unit] on the FFT path but √PSD [unit/√Hz] on the Welch and periodogram paths [S]. The column name does not show the unit; readers of <code>magnitude</code> should check the method.</li>
 <li>NOT_EVALUATED: window_averaged_fft scaling, peak finding, spectral filtering and the inverse transform; TimeSeriesProcessor methods other than <code>calculate_statistics</code>; the fatigue, filters, OrcaFlex and visualisation sub-packages; any measured record.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F3 needs a decision on the method names before the CLI changes. F5 is recommended to be resolved by a unit-bearing column name in a later, coordinated change, since adapters read <code>magnitude</code>. Module reports for the <code>fatigue</code>, <code>filters</code> and <code>orcaflex</code> sub-packages and for <code>time_series</code> should follow this one.</p>
+<p>For F3, decide how to handle the CLI choice <code>'rainflow'</code> before rejecting unknown method names. F5 is recommended to be resolved by a unit-bearing column name in a later, coordinated change, since adapters read <code>magnitude</code>. Module reports for the <code>fatigue</code>, <code>filters</code> and <code>orcaflex</code> sub-packages and for <code>time_series</code> should follow this one.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
-<li>[A] ASTM E1049-85 (reapproved), Standard Practices for Cycle Counting in Fatigue Analysis, §5.4.4 rainflow counting example; signal and counts as held in <code>src/digitalmodel/fatigue/counting_contract.py</code> (<code>CONTRACT_EXACT</code>). Values only; no text of the standard is reproduced.</li>
+<li>[M] MathWorks, <a href="https://www.mathworks.com/help/signal/ref/rainflow.html">rainflow, Cycle Counts with Known Sample Rate</a>, gives the reversal sequence and seven cycle rows. The <a href="https://store.astm.org/standards/e1049">ASTM E1049-85 public entry</a> describes the scope of cycle counting. The exact clause attribution of this example is not established because the licensed text was not checked.</li>
 <li>[H] Synthetic inputs and the derivations in sections 4 and 5.</li>
 <li>[S] Module source; digests below.</li>
 <li>[T] The test files named in section 6.</li>
 </ul>
 <p>Delivery files: <a href="results.json">calculation results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+<h3>Continual improvement</h3>
+<p>When licensed evidence becomes available, compare the reversal sequence and all cycle rows with the cited edition before assigning an ASTM clause.</p>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
@@ -316,7 +381,7 @@ README = """# Signal-processing core module report
 
 The [module report](index.html) reviews
 `src/digitalmodel/signal_processing/signal_analysis/core`: rainflow counting on
-the ASTM E1049-85 worked signal, a three-tone FFT worked by hand, record
+the MathWorks reversal sequence, a three-tone FFT worked by hand, record
 statistics and an off-bin leakage sweep. It records two fixed defects (an
 explicit zero sampling rate replaced by the constructor rate; an unknown
 detrend string accepted as none) and three open findings.
@@ -332,6 +397,11 @@ The builder uses the standard library and the public package only. It writes
 `tests/reporting/test_signal_processing_module_report.py` checks the hand
 calculation and an independent rainflow count against `results.json`, a
 byte-identical rebuild and the manifest.
+
+## Continual improvement
+
+Keep the method names in the report aligned with the CLI and the public API
+as their handling of unknown names evolves.
 """
 
 

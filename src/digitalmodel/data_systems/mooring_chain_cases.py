@@ -27,8 +27,9 @@ load is not established, because the router would otherwise use its own
 uncited coefficient, and a grade the segment schema does not list (ORQ).
 Construction selects the studless or stud link mass in the router.
 
-Not covered here (see #7303): wire rope, polyester and other fibre ropes,
-connectors, spread, turret and CALM layouts.
+Ropes, spread legs and multi-segment legs are in ``mooring_rope_cases``;
+turret and CALM layouts in ``mooring_layouts``. Not covered (see #7303):
+connectors.
 """
 
 from __future__ import annotations

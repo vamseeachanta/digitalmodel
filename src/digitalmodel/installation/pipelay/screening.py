@@ -16,7 +16,7 @@ Public method sources (no vendor algorithms or paid tables):
   equations (14)-(20), doi:10.17576/jkukm-2022-34(6)-14. These document
   the DNVGL-ST-F101 (2017) external-pressure method, now DNV-ST-F101.
 * Anchor Damage Assessment of Subsea Pipelines (2015),
-  University of Stavanger, p.57, equation (41): external-overpressure
+  University of Stavanger (p. 57 and equation (41) assumed), external-overpressure
   displacement-controlled interaction. Capacity and exponent are inputs;
   current-edition strain-capacity and factor selection is not implemented.
 * BSEE TAP 434 (2003), Guidance Document on Strain Based Design, section
@@ -63,7 +63,7 @@ _PRESSURE_CITATIONS = (
     Citation(code_id="DNVGL-ST-F101", publisher="DNV", revision="2017",
              section="Sections 5.4.4-5.4.5", source_sibling="generic",
              wiki_path="wikis/engineering/wiki/standards/dnvgl-st-f101-2017.md",
-             note=PRESSURE_SOURCE),
+             note=f"Section numbers assumed pending edition verification. {PRESSURE_SOURCE}"),
     Citation(code_id="BSEE-TAP-434", publisher="BSEE", revision="2003",
              section="External Overpressure", source_sibling="generic",
              wiki_path="wikis/engineering/wiki/sources/bsee-tap-434-2003.md",
@@ -73,8 +73,19 @@ _INTERACTION_CITATIONS = (
     Citation(code_id="DNV-OS-F101", publisher="DNV", revision="2013",
              section="Sec. 5 D", source_sibling="generic",
              wiki_path="wikis/engineering/wiki/standards/dnv-os-f101-2013.md",
-             note=f"Public reproduction: {INTERACTION_SOURCE}, p. 57, equation (41)"),
+             note="Section and thesis locators assumed pending verification. "
+                  f"{INTERACTION_SOURCE}, p. 57, equation (41)"),
 )
+
+
+class _CitationLoader(yaml.SafeLoader):
+    """Reject keys that would silently replace an earlier source value."""
+
+    def construct_mapping(self, node, deep=False):
+        mapping = super().construct_mapping(node, deep=deep)
+        if len(mapping) != len(node.value):
+            raise yaml.YAMLError("duplicate citation key")
+        return mapping
 
 
 def _validated_citations(citations: tuple[Citation, ...]) -> tuple[Citation, ...]:
@@ -96,7 +107,7 @@ def _validated_citations(citations: tuple[Citation, ...]) -> tuple[Citation, ...
         text = path.read_text(encoding="utf-8")
         match = re.match(r"^---\s*\n(.*?)\n---\s*\n", text, re.DOTALL)
         try:
-            metadata = yaml.safe_load(match.group(1)) if match else None
+            metadata = yaml.load(match.group(1), Loader=_CitationLoader) if match else None
         except yaml.YAMLError as exc:
             raise CitationResolutionError(code_id=citation.code_id,
                                           wiki_path=citation.wiki_path,
@@ -245,8 +256,9 @@ def pressure_screen(
     """Reuse DNV pressure helpers with explicit inputs and applicability checks.
 
     Pipeline Wall Thickness Assessment (2022), equations (14)-(20),
-    documenting DNVGL-ST-F101
-    (2017) sections 5.4.4-5.4.5: Pel=2*E*(t/D)^3/(1-nu^2),
+    documents the DNVGL-ST-F101 (2017) method. Sections 5.4.4-5.4.5 are
+    assumed pending edition verification.
+    Pel=2*E*(t/D)^3/(1-nu^2),
     Pp=2*fy*alpha_fab*t/D; (Pc-Pel)*(Pc^2-Pp^2)=Pc*Pel*Pp*f0*D/t;
     Ppr=35*fy*alpha_fab*(t/D)^2.5. The existing helper supplies the
     coefficients 35 and 2.5; the public paper gives 15 < D/t < 45.
@@ -342,9 +354,9 @@ def displacement_controlled_check(
 ) -> DisplacementCheck:
     """Evaluate a supplied external-pressure displacement-control design basis.
 
-    Anchor Damage Assessment of Subsea Pipelines (2015), p.57 equation (41),
-    documenting DNV-OS-F101 (2013),
-    Sec.5 D, displacement-controlled combined loading:
+    The locators in DNV-OS-F101 (2013), Sec. 5 D, and Anchor Damage Assessment
+    of Subsea Pipelines (2015), p. 57, equation (41), are assumed pending
+    verification. The displacement-controlled interaction is
     U=(epsilon_Sd*gamma_e/epsilon_c)^q + (pe-pmin)*gamma_m*gamma_sc/Pc <=1.
     The published interaction uses q=0.8. q, epsilon_c and every factor are
     required, with no implied DNV-ST-F101 (2021 or later) capacity selection.

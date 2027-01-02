@@ -18,8 +18,12 @@ builders. Nothing is run in a licensed solver.
 Limits:
 - Normal drag is a number, or the first (subcritical) value of the example's
   Reynolds-number drag table. Where the example computes drag on a diameter
-  other than the line OD, the bridge scales Cd by drag diameter / OD so the
-  drag force per unit length is unchanged.
+  other than the line OD, the bridge scales normal and axial Cd by their
+  respective drag diameter / OD to preserve force per unit length.
+- Stress OD and ID are forwarded as written; a null one means the line's own
+  OD or ID (OrcaFlex default). ``to_modular_spec`` refuses an effective
+  stress OD that is not finite and positive, a stress ID that is not finite
+  and non-negative, and a stress ID at or above the stress OD.
 - The lazy-S row (A02 Lazy S simple) carries its mid-water arch as cited
   data: 6D buoy mass, volume and position, the clamp and its arclengths. The
   bridge refuses it, because it builds no 6D buoy, constraint, bridle or
@@ -129,7 +133,16 @@ def _include(source_dir: Path, name: str) -> Any:
 
 
 def _named(items: list[dict[str, Any]], name: str) -> dict[str, Any]:
-    return next(item for item in items if item["Name"] == name)
+    """Find a nonblank text name in a list of YAML records, skipping unnamed records."""
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("extract_row requires a nonblank reference name")
+    if not isinstance(items, list) or not all(isinstance(item, dict) for item in items):
+        raise TypeError("extract_row items must be a list of records")
+    for item in items:
+        candidate = item.get("Name")
+        if isinstance(candidate, str) and candidate == name:
+            return item
+    raise ValueError(f"extract_row: no record named {name!r}")
 
 
 def _normal_cd(line_type: dict[str, Any], tables: dict[str, list]) -> float:
@@ -163,7 +176,8 @@ def extract_row(source_dir: str | Path, line_name: str, *,
 
     Returns the fields that the catalogue row must equal: water depth, line
     types used by the line, sections, end connections, contents, seabed and
-    the example's own wave.
+    the example's own wave. Only Dean stream waves and lines ending at an
+    anchor or a named 6D buoy are supported.
 
     A line whose End B is on a 6D buoy (the upper line of a steep-S riser)
     needs ``lower_line_name``: the line from that buoy to the seabed. The
@@ -178,15 +192,21 @@ def extract_row(source_dir: str | Path, line_name: str, *,
     a complex value, bytes) is refused with TypeError, and an empty or
     unknown name with ValueError.
 
-    The lower line's End A must be on the same buoy as the upper line's
-    End B, at the same buoy-frame x and y (within ``_PAIR_XY_TOL_M``); a
-    lower line that starts elsewhere on the buoy belongs to another riser
-    (#7516 after-merge read). z is not compared: the cited A02 Steep S West
-    pair meets the buoy at z 0.178 and 0.127, 0.051 m apart. The two
-    connection points must be finite numbers (``validate.finite_values``).
-    A detailed lazy-S model whose up and down lines meet the arch on
-    opposite sides of its gutter (A02 Lazy S detailed, x -0.5 and +0.5) is
-    therefore refused; no such row is catalogued.
+    Axial Cd, Ca, drag diameter and both stress diameters accept YAML 1.2
+    decimal and exponent notation. All supplied values must be finite.
+    Cd and Ca must be non-negative. The axial drag diameter must be
+    positive and defaults to OD when null or absent. Stress OD and ID
+    may be null. Otherwise OD must be positive and ID non-negative.
+    All diameters are in metres.
+
+    This extractor supports pairs whose lower End A and upper End B meet
+    the same buoy at the same buoy-frame x and y (within ``_PAIR_XY_TOL_M``).
+    The z coordinates can differ. The cited A02 Steep S West
+    pair meets the buoy at z 0.178 and 0.127, 0.051 m apart. Both
+    pairs of x and y coordinates must be finite (``validate.finite_values``).
+    A02 Lazy S detailed groups both north lines in the same riser set
+    (01_general.yml). Their connections are 1 m apart along the arch gutter
+    (x -0.5 and +0.5 m), so this geometry is unsupported.
     """
     for name, value in (("source_dir", source_dir), ("line_name", line_name),
                         ("lower_line_name", lower_line_name)):
@@ -204,7 +224,7 @@ def extract_row(source_dir: str | Path, line_name: str, *,
         raise ValueError("extract_row reads SI examples only")
     env = _include(source_dir, "03_environment.yml")["Environment"]
     lines = _include(source_dir, "07_lines.yml")["Lines"]
-    line_names = [item["Name"] for item in lines]
+    line_names = [item.get("Name") for item in lines]
     for name in (line_name, lower_line_name):
         if name is not None and name not in line_names:
             raise ValueError(f"extract_row: no line named {name!r} in {source_dir}")
@@ -236,12 +256,14 @@ def extract_row(source_dir: str | Path, line_name: str, *,
             raise ValueError(
                 f"End A of {lower_line_name!r} at buoy-frame x, y {lower_xy.tolist()} is not "
                 f"where End B of {line_name!r} meets buoy {end_b[0]!r} "
-                f"({upper_xy.tolist()}): the lines belong to different risers")
+                f"({upper_xy.tolist()}): unsupported connection geometry")
         if lower_b[0] != "Anchored":
             raise ValueError(f"End B of {lower_line_name!r} must be anchored")
     elif lower_line_name is not None:
         raise ValueError(f"End B of {line_name!r} is not on a 6D buoy: "
                          "lower_line_name applies to a line ending on a buoy only")
+    elif end_b[0] != "Anchored":
+        raise ValueError(f"End B of {line_name!r} must be anchored or on a 6D buoy")
 
     used: list[str] = []
     for item in [line] + ([lower] if lower is not None else []):
@@ -252,6 +274,9 @@ def extract_row(source_dir: str | Path, line_name: str, *,
     for name in used:
         lt = _named(types, name)
         drag_d = lt.get("NormalDragLiftDiameter")
+        axial_d = lt.get("AxialDragLiftDiameter")
+        stress_od = _yaml12(lt.get("StressOD"))
+        stress_id = _yaml12(lt.get("StressID"))
         line_types[name] = {
             "outer_diameter_m": float(lt["OD"]),
             "inner_diameter_m": float(lt["ID"]),
@@ -266,8 +291,20 @@ def extract_row(source_dir: str | Path, line_name: str, *,
             "normal_drag_coefficient": _normal_cd(lt, tables),
             "drag_diameter_m": float(drag_d) if drag_d is not None else float(lt["OD"]),
             "normal_added_mass_coefficient": float(lt["Ca"][0]),
+            "axial_drag_coefficient": validate.non_negative(
+                "axial Cd", _yaml12(lt["Cd"][2])),
+            "axial_drag_diameter_m": validate.positive(
+                "axial drag diameter", _yaml12(lt["OD"] if axial_d is None else axial_d)),
+            "axial_added_mass_coefficient": validate.non_negative(
+                "axial Ca", _yaml12(lt["Ca"][2])),
+            "stress_od_m": (None if stress_od is None
+                            else validate.positive("stress OD", stress_od)),
+            "stress_id_m": (None if stress_id is None
+                            else validate.non_negative("stress ID", stress_id)),
         }
     wave = env["WaveTrains"][0]
+    if wave.get("WaveType") != "Dean stream":
+        raise ValueError("extract_row requires WaveType 'Dean stream'")
     row = {
         "water_depth_m": float(env["WaterDepth"]),
         "line_types": line_types,
@@ -482,6 +519,21 @@ def _arch_moorings(lines: list[dict[str, Any]], types: list[dict[str, Any]],
     }
 
 
+def _include_finite(name: str, value: object) -> float:
+    return validate.finite(name, _yaml12(value))
+
+
+def _first_entry(name: str, value: object) -> object:
+    """First entry of a nonempty YAML coefficient sequence.
+
+    A scalar (number or text), mapping or empty sequence is refused: indexing
+    the text ``1.2e0`` would read ``1`` (second reader, #9417 round 2).
+    """
+    if not isinstance(value, list) or not value:
+        raise TypeError(f"{name} must be a nonempty sequence, got {value!r}")
+    return value[0]
+
+
 def _spar_clamp(buoy: dict[str, Any]) -> dict[str, Any]:
     """A 6D spar buoy used as a line clamp (A01 Pliant wave riser, 'Clamp').
 
@@ -490,28 +542,31 @@ def _spar_clamp(buoy: dict[str, Any]) -> dict[str, Any]:
     the example gives them (te and te.m2 converted to kg and kg.m2). The
     buoy volume follows from the cylinders; it is not a field of the example.
     """
+    def vector(item: dict[str, Any], key: str, scale: float = 1.0) -> list[float]:
+        return [_include_finite(key, v) * scale for v in item[key]]
+
     cylinders = []
     for cyl in buoy["Cylinders"]:
         if cyl.get("InertiaForceCoefficient", [None, None]) != [None, None]:
             raise ValueError("extract_row reads spar cylinders with default inertia "
                              "coefficients only")
         cylinders.append({
-            "outer_diameter_m": float(cyl["CylinderOuterDiameter"]),
-            "inner_diameter_m": float(cyl["CylinderInnerDiameter"]),
-            "length_m": float(cyl["CylinderLength"]),
-            "drag_area_m2": [float(v) for v in cyl["DragArea"]],
-            "drag_coefficient": [float(v) for v in cyl["DragForceCoefficient"]],
-            "added_mass_coefficient": [float(v) for v in cyl["AddedMassForceCoefficient"]],
+            "outer_diameter_m": _include_finite("CylinderOuterDiameter", cyl["CylinderOuterDiameter"]),
+            "inner_diameter_m": _include_finite("CylinderInnerDiameter", cyl["CylinderInnerDiameter"]),
+            "length_m": _include_finite("CylinderLength", cyl["CylinderLength"]),
+            "drag_area_m2": vector(cyl, "DragArea"),
+            "drag_coefficient": vector(cyl, "DragForceCoefficient"),
+            "added_mass_coefficient": vector(cyl, "AddedMassForceCoefficient"),
         })
     return {
         "buoy": buoy["Name"],
         "buoy_type": "spar",
-        "mass_kg": float(buoy["Mass"]) * 1000.0,
-        "moments_of_inertia_kg_m2": [float(v) * 1000.0 for v in buoy["MomentsOfInertia"]],
-        "centre_of_mass_m": [float(v) for v in buoy["CentreOfMass"]],
-        "stack_base_centre_m": [float(v) for v in buoy["StackBaseCentre"]],
-        "initial_position_m": [float(v) for v in buoy["InitialPosition"]],
-        "initial_attitude_deg": [float(v) for v in buoy["InitialAttitude"]],
+        "mass_kg": _include_finite("clamp Mass", buoy["Mass"]) * 1000.0,
+        "moments_of_inertia_kg_m2": vector(buoy, "MomentsOfInertia", 1000.0),
+        "centre_of_mass_m": vector(buoy, "CentreOfMass"),
+        "stack_base_centre_m": vector(buoy, "StackBaseCentre"),
+        "initial_position_m": vector(buoy, "InitialPosition"),
+        "initial_attitude_deg": vector(buoy, "InitialAttitude"),
         "cylinders": cylinders,
     }
 
@@ -533,22 +588,21 @@ def _tether_line(lines: list[dict[str, Any]], types: list[dict[str, Any]], buoy:
         raise ValueError("extract_row reads a tether line of one section only")
     ((type_name, length, _segment),) = sections
     lt = _named(types, type_name)
-    if isinstance(lt["Cd"][0], str):
-        raise ValueError("extract_row reads a tether line type with a numeric Cd only")
     return {
         "line_name": tether["Name"],
         "line_type": {
             "name": type_name,
-            "outer_diameter_m": float(lt["OD"]),
-            "mass_per_length_kg_m": float(lt["MassPerUnitLength"]) * 1000.0,
-            "axial_stiffness_n": float(lt["EA"]) * 1000.0,
-            "bending_stiffness_nm2": float(lt["EI"][0]) * 1000.0,
-            "normal_drag_coefficient": float(lt["Cd"][0]),
-            "normal_added_mass_coefficient": float(lt["Ca"][0]),
+            "outer_diameter_m": _include_finite("tether OD", lt["OD"]),
+            "mass_per_length_kg_m": _include_finite("tether mass", lt["MassPerUnitLength"]) * 1000.0,
+            "axial_stiffness_n": _include_finite("tether EA", lt["EA"]) * 1000.0,
+            "bending_stiffness_nm2": _include_finite("tether EI", _first_entry("tether EI", lt["EI"])) * 1000.0,
+            "normal_drag_coefficient": _include_finite("tether Cd", _first_entry("tether Cd", lt["Cd"])),
+            "normal_added_mass_coefficient": _include_finite("tether Ca", _first_entry("tether Ca", lt["Ca"])),
         },
-        "length_m": float(length),
-        "end_a": {"position_m": [float(v) for v in end_a[1:4]]},
-        "end_b": {"buoy": buoy, "position_on_buoy_m": [float(v) for v in end_b[1:4]]},
+        "length_m": _include_finite("tether length", length),
+        "end_a": {"position_m": [_include_finite("tether End A", v) for v in end_a[1:4]]},
+        "end_b": {"buoy": buoy, "position_on_buoy_m": [
+            _include_finite("tether End B", v) for v in end_b[1:4]]},
     }
 
 
@@ -571,19 +625,29 @@ def _lower_line_tether(source_dir: Path, lower: dict[str, Any]) -> dict[str, Any
         raise ValueError("extract_row reads one tether per lower line only")
     (link,) = links
     ends = {c[0]: c for c in link[_LINK_CONNECTION]}
-    if set(ends) != {"Anchored", lower["Name"]} or link["LinkType"] != "Tether":
+    if (len(link[_LINK_CONNECTION]) != 2 or set(ends) != {"Anchored", lower["Name"]}
+            or link["LinkType"] != "Tether"):
         raise ValueError("extract_row reads a tether from Anchored to the lower line only")
+    if link.get("ReleaseStage") is not None:
+        raise ValueError("extract_row reads a tether with a blank ReleaseStage only")
     anchor, on_line = ends["Anchored"], ends[lower["Name"]]
-    if len(on_line) < 5 or on_line[4] not in ("End A", "End B") or on_line[1:3] != [0, 0]:
+    if len(anchor) not in (4, 5) or (len(anchor) == 5 and anchor[4] is not None):
+        raise ValueError("tether anchor needs three coordinates and a blank zRelativeTo")
+    if (len(on_line) != 5 or on_line[4] not in ("End A", "End B")
+            or any(_include_finite("tether offset", v) != 0 for v in on_line[1:3])):
         raise ValueError("extract_row reads a tether on the line axis from End A or End B only")
+    length = math.fsum(validate.positive("lower section length", _yaml12(s[1]))
+                       for s in lower[_SECTIONS])
     return {
         "link": link["Name"],
         "link_type": "tether",
-        "anchor_position_m": [float(v) for v in anchor[1:4]],
-        "line_arclength_m": float(on_line[3]),
+        "anchor_position_m": [_include_finite("tether anchor", v) for v in anchor[1:4]],
+        "line_arclength_m": validate.in_range("tether arclength", _yaml12(on_line[3]), 0, length),
         "arclength_from": on_line[4],
-        "unstretched_length_m": float(link["UnstretchedLength"]),
-        "axial_stiffness_n": float(link["Stiffness"]) * 1000.0,
+        "unstretched_length_m": validate.positive(
+            "tether length", _yaml12(link.get("UnstretchedLength"))),
+        "axial_stiffness_n": validate.positive(
+            "tether stiffness", _yaml12(link.get("Stiffness"))) * 1000.0,
     }
 
 
@@ -825,7 +889,12 @@ def load_flexible_rows(directory: str | Path = DATABASE_DIR, *,
             raise CatalogueValidationError("synthetic row and citation status disagree")
         if synthetic and not allow_synthetic:
             raise CatalogueValidationError("synthetic rows require explicit opt-in")
-        for section in row["sections"] + row.get("lower_line", {}).get("sections", []):
+        lower = row.get("lower_line", {})
+        if "tether" in lower:
+            length = math.fsum(s["length_m"] for s in lower["sections"])
+            if lower["tether"]["line_arclength_m"] > length:
+                raise CatalogueValidationError("tether arclength exceeds lower line length")
+        for section in row["sections"] + lower.get("sections", []):
             if section["line_type"] not in row["line_types"]:
                 raise CatalogueValidationError("section names an undefined line type")
         for props in row["line_types"].values():
@@ -978,7 +1047,8 @@ def expand_cases(rows: list[dict[str, Any]], *, waves: list[dict[str, Any]],
                     "case_id": f"{row['id']}_{wave['name']}_x{_tag(offset)}",
                     "geometry": {"type": "flexible_riser", "configuration": row["configuration"],
                                  "host_type": row["host_type"], "end_a": end_a,
-                                 "end_b": dict(row["end_b"]), "end_b_support": row["end_b_support"],
+                                 "end_b": json.loads(json.dumps(row["end_b"])),
+                                 "end_b_support": row["end_b_support"],
                                  "sections": [dict(s) for s in row["sections"]],
                                  "total_length_m": sum(s["length_m"] for s in row["sections"]),
                                  **({"mid_water_arch": json.loads(json.dumps(row["mid_water_arch"]))}
@@ -1026,7 +1096,13 @@ def expand_cases(rows: list[dict[str, Any]], *, waves: list[dict[str, Any]],
 
 
 def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
-    """Write a neutral case as a ``ProjectInputSpec`` dictionary (m, te, kN)."""
+    """Write a case from ``expand_cases`` as a ``ProjectInputSpec`` (m, te, kN).
+
+    For each riser line type, OD and axial drag diameter must be positive
+    finite reals. Axial Cd and Ca must be non-negative finite reals. Stress
+    diameters default independently to the pipe diameters when null and
+    must be finite with 0 <= ID < OD. Other fields follow the catalogue.
+    """
     geometry, materials, env, soil = (case["geometry"], case["materials"],
                                       case["environment"], case["soil"])
     if "clamp_buoy" in geometry:
@@ -1038,7 +1114,24 @@ def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
     names = {name: f"lt{index}" for index, name in enumerate(materials["line_types"], 1)}
     line_types = []
     for name, props in materials["line_types"].items():
-        od = props["outer_diameter_m"]
+        od = validate.positive(f"{name} outer diameter", props.get("outer_diameter_m"))
+        axial_d = validate.positive(
+            f"{name} axial drag diameter", props.get("axial_drag_diameter_m"))
+        axial_cd = validate.non_negative(
+            f"{name} axial Cd", props.get("axial_drag_coefficient"))
+        axial_ca = validate.non_negative(
+            f"{name} axial Ca", props.get("axial_added_mass_coefficient"))
+        # OrcaFlex takes a null stress diameter as the line's own OD or ID, so
+        # resolve each one on its own and require a positive wall area.
+        stress_od = validate.positive(
+            f"{name} stress OD",
+            od if props["stress_od_m"] is None else props["stress_od_m"])
+        stress_id = validate.non_negative(
+            f"{name} stress ID",
+            props["inner_diameter_m"] if props["stress_id_m"] is None else props["stress_id_m"])
+        if stress_id >= stress_od:
+            raise ValueError(f"{name}: stress ID {stress_id} m must be less than "
+                             f"stress OD {stress_od} m")
         entry = {
             "name": names[name],
             "description": name,
@@ -1051,6 +1144,10 @@ def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
             "poisson_ratio": 0.5,
             "drag_coefficient": props["normal_drag_coefficient"] * props["drag_diameter_m"] / od,
             "added_mass_coefficient": props["normal_added_mass_coefficient"],
+            "axial_drag_coefficient": axial_cd * axial_d / od,
+            "axial_added_mass_coefficient": axial_ca,
+            "stress_od": props["stress_od_m"],
+            "stress_id": props["stress_id_m"],
             "seabed_lateral_friction": soil["lateral_friction"],
         }
         if props["minimum_bend_radius_m"] is not None:
