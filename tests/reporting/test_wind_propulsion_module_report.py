@@ -76,11 +76,16 @@ def assert_hand_values(data):
     t = 10 * 3 ** (1 / 9)
     aws = math.hypot(6.0, t)
     aw = data["apparent_wind"]
+    # H2 input: the true wind at the wing's 30 m reference height is U(30), not U10.
+    assert aw["tws_at_zref_mps"] == pytest.approx(10 * 3 ** (1 / 9), **EXACT)
+    assert aw["tws_at_zref_mps"] == pytest.approx(11.2983096391, rel=1e-10, abs=0)
     assert aw["aws_mps"] == pytest.approx(aws, **EXACT)
     assert aw["awa_deg"] == pytest.approx(math.degrees(math.atan2(t, 6.0)), **EXACT)
     # H3, H4: q A (CL sin - CD cos), q A (CL cos + CD sin), CFx route.
     q, area, s, c = 0.5 * 1.225 * aws**2, 1000.0, t / aws, 6.0 / aws
     w = data["wing"]
+    # Two units of 500 m2 each.
+    assert w["total_area_m2"] == pytest.approx(2 * 500.0, **EXACT) == 1000.0
     assert w["lift_n"] == pytest.approx(q * area * 1.5, **EXACT)
     assert w["drag_n"] == pytest.approx(q * area * 0.3, **EXACT)
     assert w["thrust_n"] == pytest.approx(q * area * (1.5 * s - 0.3 * c), **EXACT)
@@ -174,19 +179,104 @@ def test_builder_refuses_an_incorrect_tie_order(tmp_path, monkeypatch):
     assert not (tmp_path / "out/index.html").exists()
 
 
-def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch):
+def _thrust_one_percent_high(data, inputs):
+    data["wing"]["thrust_n"] *= 1.01
+
+
+def _single_unit_area(data, inputs):
+    data["wing"]["total_area_m2"] = inputs["wing"]["area_m2"]  # 500 m2, not 1000
+
+
+def _wind_at_10_m(data, inputs):
+    data["apparent_wind"]["tws_at_zref_mps"] = inputs["tws10_mps"]  # 10 m/s, not U(30)
+
+
+def _no_area(data, inputs):
+    del data["wing"]["total_area_m2"]
+
+
+def _no_reference_wind(data, inputs):
+    del data["apparent_wind"]["tws_at_zref_mps"]
+
+
+@pytest.mark.parametrize("corrupt", [_thrust_one_percent_high, _single_unit_area, _wind_at_10_m,
+                                     _no_area, _no_reference_wind])
+def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch, corrupt):
     module = builder()
     original = module.calculate
 
     def wrong(scratch):
         data = copy.deepcopy(original(scratch))
-        data["wing"]["thrust_n"] *= 1.01
+        corrupt(data, module.INPUTS)
         return data
 
     monkeypatch.setattr(module, "calculate", wrong)
     module.build(tmp_path / "scratch", tmp_path / "out")
-    with pytest.raises(AssertionError):
+    for name in module.kit.ARTIFACTS:  # all five files are rebuilt
+        assert (tmp_path / "out" / name).is_file()
+    with pytest.raises((AssertionError, KeyError)):
         assert_hand_values(json.loads((tmp_path / "out/results.json").read_text(encoding="utf-8")))
+
+
+def test_api_table_matches_the_descriptors():
+    """Each Class.member entry of section 2 is written as the code reads it:
+    a property without parentheses, a method with them."""
+    import html as html_lib
+    import inspect
+    import re
+    from functools import cached_property
+
+    from digitalmodel.wind_propulsion import aero, performance, sources
+
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    scope = page.split('<h2 id="s2">', 1)[1].split('<h2 id="s3">', 1)[0]
+    entries = [html_lib.unescape(e) for cell in re.findall(r"<td><code>(.*?)</code></td>", scope)
+               for e in cell.split("<br>")]
+    modules = {"aero": aero, "performance": performance, "sources": sources}
+    properties, methods = set(), set()
+    for module in modules.values():
+        for cls_name, cls in vars(module).items():
+            if not inspect.isclass(cls) or cls.__module__ != module.__name__ or cls_name.startswith("_"):
+                continue
+            for name, member in vars(cls).items():
+                if name.startswith("_"):
+                    continue
+                if isinstance(member, (property, cached_property)):
+                    properties.add(f"{cls_name}.{name}")
+                elif inspect.isfunction(member) or isinstance(member, (staticmethod, classmethod)):
+                    methods.add(f"{cls_name}.{name}")
+    assert {"SailForces.cfx", "SailForces.thrust_per_m2", "SpeedEstimate.speed_kn"} <= properties
+    shown = {}
+    for entry in entries:
+        head = entry.split(" [line", 1)[0]
+        if "." in head.split("(", 1)[0]:
+            shown[head.split("(", 1)[0].split(" ", 1)[0]] = head
+    for name in properties:
+        assert shown[name] == f"{name} (property)", shown.get(name)
+    for name in methods:
+        assert shown[name].startswith(f"{name}("), shown.get(name)
+    assert set(shown) == properties | methods
+
+
+def test_properties_read_as_values_and_calls_fail():
+    """The review example: 100 m2, CL 1, CD 0.1, AWS 10 m/s, AWA 90 deg.
+    q = 0.6125 x 100 = 61.25 Pa, CFx = 1 sin 90 - 0.1 cos 90 = 1,
+    X/A = 61.25 N/m2; 6 m/s / (1852/3600) = 11.663067 kn."""
+    from digitalmodel.wind_propulsion.aero import AngleCoefficients, Rig, sail_forces
+    from digitalmodel.wind_propulsion.performance import SpeedEstimate
+    from digitalmodel.wind_propulsion.sources import Source
+
+    src = Source("synthetic polar", "test", "confirmed")
+    rig = Rig("wing_sail", 100.0, AngleCoefficients((0.0, 180.0), (1.0, 1.0), (0.1, 0.1), src), 30.0, 25.0)
+    f = sail_forces(rig, 10.0, 90.0)
+    assert f.cfx == pytest.approx(1.0, rel=1e-12)
+    assert f.thrust_per_m2 == pytest.approx(61.25, rel=1e-12)
+    se = SpeedEstimate(6.0, 0.0, 0.0, 0.0, 0.0, True)
+    assert se.speed_kn == pytest.approx(6.0 * 3600 / 1852, rel=1e-12)
+    assert se.speed_kn == pytest.approx(11.663067, abs=5e-7)
+    for value in (f.cfx, f.thrust_per_m2, se.speed_kn):
+        with pytest.raises(TypeError):
+            value()
 
 
 def test_scratch_inside_checkout_is_refused():

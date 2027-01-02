@@ -43,5 +43,10 @@
     "change": "F1 follow-up. Rig rejects non-finite max_aws_mps and spin_ratio settings. The force calculations accept finite NumPy real scalars and Rig accepts positive NumPy integer counts. Both reject NumPy durations.",
     "date": "2026-12-29",
     "revision": "J"
+  },
+  {
+    "change": "After-merge read of the F1 follow-up. The hand checks now cover the wing area (2 x 500 = 1000 m2) and the reference-height wind (10 x 3^(1/9) m/s), and the negative controls publish the wrong values 500 m2 and 10 m/s. The API table shows SailForces.cfx, SailForces.thrust_per_m2 and SpeedEstimate.speed_kn as properties, without parentheses. No computed value changes.",
+    "date": "2027-01-01",
+    "revision": "K"
   }
 ]
