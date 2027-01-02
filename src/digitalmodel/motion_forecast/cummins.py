@@ -23,6 +23,8 @@ fit of the kernel is not part of this module.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 import numpy as np
 
 from digitalmodel.common import validate
@@ -218,10 +220,20 @@ def _excitation_force(forecast: WaveForecast, force_rao, dofs: tuple, dt: object
                       asset_location: object):
     """Excitation force of each DOF in ``dofs`` at the asset, on the forecast grid.
 
-    Validates the forecast, ``dt`` and ``asset_location`` as
-    :func:`cummins_forecast` documents. Returns ``(t, force, loc, t0,
-    horizon)`` with ``force`` of shape ``(len(t), len(dofs))``.
+    Accepts the forecast, force RAO, time step and locations documented in
+    :func:`cummins_forecast`, with a nonempty tuple of distinct DOF names.
+    Returns ``(t, force, loc, t0, horizon)`` with ``force`` of shape
+    ``(len(t), len(dofs))``.
     """
+    if not isinstance(dofs, tuple):
+        raise TypeError("dofs must be an ordered tuple of DOF names")
+    if not dofs:
+        raise ValueError("dofs must name at least one DOF")
+    for name in dofs:
+        if not isinstance(name, str) or name not in DOF_NAMES:
+            raise ValueError(f"unknown dof {name!r}; expected one of {DOF_NAMES}")
+    if len(set(dofs)) != len(dofs):
+        raise ValueError(f"dofs must be distinct, got {dofs}")
     dt = validate.positive("dt", dt)
     loc = validate.finite_values("asset_location", asset_location)
     if loc.shape != (2,):
@@ -232,10 +244,21 @@ def _excitation_force(forecast: WaveForecast, force_rao, dofs: tuple, dt: object
     horizon = validate.positive("horizon", forecast.horizon)
     ref = validate.finite_values("phase_reference_location",
                                  forecast.phase_reference_location)
-    n = int(np.floor(horizon / dt + 1e-9)) + 1
-    if n < 2:
+    if ref.shape != (2,):
+        raise ValueError(f"phase_reference_location must be (x, y), got shape {ref.shape}")
+    depth = forecast.water_depth
+    if depth is not None:
+        depth = validate.real("water_depth", depth)
+    if horizon < dt:
         raise ValueError(f"horizon {horizon} s is shorter than one dt = {dt} s")
+    end = validate.finite("origin_time + horizon", t0 + horizon)
+    # Allow one ULP in the step count (0.3 / 0.1 rounds just below 3).
+    steps = validate.finite("horizon / dt", horizon / dt)
+    n = int(np.nextafter(steps, np.inf)) + 1
     t = t0 + dt * np.arange(n)
+    t[-1] = min(t[-1], end)
+    if np.any(t[1:] <= t[:-1]):
+        raise ValueError("forecast times must be strictly increasing")
     force = np.zeros((n, len(dofs)))
     for c in forecast.components:
         omega = validate.non_negative("component omega", c.omega)
@@ -243,11 +266,25 @@ def _excitation_force(forecast: WaveForecast, force_rao, dofs: tuple, dt: object
                                for f in ("amplitude", "phase", "heading"))
         brad = np.deg2rad(heading)
         proj = np.cos(brad) * (loc[0] - ref[0]) + np.sin(brad) * (loc[1] - ref[1])
-        arg = omega * t + phase - wavenumber(omega, forecast.water_depth) * proj
+        arg = omega * t + phase - wavenumber(omega, depth) * proj
         for j, dof in enumerate(dofs):
-            h = complex(force_rao.H(dof, omega, heading))
-            if not np.isfinite(h):
-                raise ValueError(f"force RAO for {dof} must be finite at omega={omega}")
+            name = f"force RAO for {dof} at omega={omega}"
+            response = force_rao.H(dof, omega, heading)
+            # A transfer can carry phase. Validate both parts before any
+            # conversion that could discard a mask or parse a string.
+            if np.ma.is_masked(response):
+                raise ValueError(f"{name} must not be masked")
+            if isinstance(response, (complex, np.complexfloating)) or (
+                isinstance(response, np.ndarray) and response.dtype.kind == "c"
+            ):
+                h = complex(validate.finite(name, response.real),
+                            validate.finite(name, response.imag))
+            else:
+                h = validate.finite(name, response)
+            if amp == 0 or h == 0:
+                continue
+            if omega >= np.pi / dt:
+                raise ValueError(f"{name} must be below the Nyquist frequency for dt={dt}")
             force[:, j] += amp * abs(h) * np.cos(arg + np.angle(h))
     return t, force, loc, t0, horizon
 
@@ -273,15 +310,17 @@ def cummins_forecast(
     Accepted input: ``forecast`` with at least one component whose
     ``omega`` is finite and >= 0 and ``amplitude``, ``phase`` and
     ``heading`` are finite, ``origin_time`` finite and ``horizon`` finite
-    and >= ``dt``; ``force_rao.H(dof, omega, heading)`` finite (force per
-    metre of wave amplitude); ``dof`` one of ``DOF_NAMES``;
-    ``asset_location`` two finite numbers (m); ``mass``, ``a_inf``,
+    and >= ``dt``. The end time must be finite and grid times strictly
+    increasing. Both ``phase_reference_location`` and ``asset_location``
+    are finite real pairs (m). Depth is positive, with None or positive
+    infinity for deep water. ``force_rao.H(dof, omega, heading)`` returns
+    an unmasked finite real or complex scalar (force per metre of wave
+    amplitude). Each nonzero excitation requires ``omega < pi / dt``.
+    ``dof`` is a name from ``DOF_NAMES``. Supply ``mass``, ``a_inf``,
     ``stiffness``, ``kernel`` and ``dt`` as in :func:`simulate_cummins`.
     A rotation is solved in radians and returned in degrees, as
     :class:`MotionForecast` holds rotations.
     """
-    if dof not in DOF_NAMES:
-        raise ValueError(f"unknown dof {dof!r}; expected one of {DOF_NAMES}")
     t, force, loc, t0, horizon = _excitation_force(forecast, force_rao, (dof,), dt,
                                                     asset_location)
     force = force[:, 0]
@@ -311,22 +350,15 @@ def cummins_forecast_coupled(
     rotations in the returned :class:`MotionForecast` are converted to
     degrees, its unit convention.
 
-    Accepted input: ``dofs`` a non-empty sequence of distinct names from
-    ``DOF_NAMES`` (not a bare string); ``forecast``, ``force_rao``,
+    Accepted input: ``dofs`` a non-empty ordered sequence of distinct names
+    from ``DOF_NAMES`` (excluding bare strings). Supply ``forecast``, ``force_rao``,
     ``asset_location`` and ``dt`` as in :func:`cummins_forecast`; ``mass``,
     ``a_inf``, ``stiffness`` and ``kernel`` as in
     :func:`simulate_cummins_coupled` with ``n = len(dofs)``.
     """
-    if isinstance(dofs, (str, bytes)):
-        raise TypeError("dofs must be a sequence of DOF names, not a string")
+    if isinstance(dofs, (str, bytes)) or not isinstance(dofs, (Sequence, np.ndarray)):
+        raise TypeError("dofs must be an ordered sequence of DOF names")
     names = tuple(dofs)
-    if not names:
-        raise ValueError("dofs must name at least one DOF")
-    for name in names:
-        if not isinstance(name, str) or name not in DOF_NAMES:
-            raise ValueError(f"unknown dof {name!r}; expected one of {DOF_NAMES}")
-    if len(set(names)) != len(names):
-        raise ValueError(f"dofs must be distinct, got {names}")
     t, force, loc, t0, horizon = _excitation_force(forecast, force_rao, names, dt,
                                                     asset_location)
     x = simulate_cummins_coupled(mass, a_inf, stiffness, kernel, dt, force)
