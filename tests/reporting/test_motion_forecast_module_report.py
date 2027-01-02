@@ -499,6 +499,35 @@ def test_kernel_dropped_fails_cummins_oracle():
         assert_cummins_oracle(cu)
 
 
+def test_dropout_scope_depends_on_governing_quantity():
+    import numpy as np
+    from digitalmodel.motion_forecast.criteria import Criterion
+    from digitalmodel.motion_forecast.decision import rolling_decision
+    from digitalmodel.motion_forecast.measured import MeasuredMotion
+    from digitalmodel.motion_forecast.models import DOF_NAMES, MotionForecast
+    from digitalmodel.motion_forecast.reconcile import measured_status
+
+    t = np.arange(5.0)
+    dof = {name: np.zeros_like(t) for name in DOF_NAMES}
+    dof["heave"][3] = np.nan
+    velocity = Criterion("v", "Velocity", "helideck_heave_velocity", 0.5, 1, "m/s",
+                         1, "synthetic", (0, 0, 0))
+    inclination = Criterion("i", "Inclination", "helideck_inclination", 3, 4, "deg",
+                            1, "synthetic", (0, 0, 0))
+    measured = measured_status(MeasuredMotion(t, dof), velocity)
+    assert math.isnan(measured.current_value) and measured.state.name == "NO_GO"
+    forecast = MotionForecast(t, dof, 0, 4)
+    assert rolling_decision(forecast, inclination).state.name == "GO"
+    with pytest.raises(ValueError, match="heave must be finite"):
+        rolling_decision(forecast, velocity)
+    for name in ("README.md", "index.html", "changes.json"):
+        text = (REPORT / name).read_text(encoding="utf-8")
+        assert "latest governing value" in text
+        assert "non-finite heave raises ValueError before classification" in text
+        assert "non-finite governing value" in text
+        assert "heave dropout at 3 s" in text
+
+
 def test_harmonic_grid_order_and_single_sample_report():
     import numpy as np
 

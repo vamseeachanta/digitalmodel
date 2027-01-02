@@ -1,5 +1,6 @@
 """Synthetic cases and hand calculations. No OpenFOAM installation required."""
 
+import datetime
 import gzip
 import hashlib
 import json
@@ -7,9 +8,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
-from scripts.cfd.case_keep import compare, keep
+from scripts.cfd.case_keep import WINDOW, compare, force_screen, keep
 
 SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
 HISTORY = "postProcessing/body/0/force.dat"
@@ -265,7 +267,8 @@ def test_inventory_prints_all_cases_without_writing(case, tmp_path):
     text = cli("reusable/case_keep.py", tmp_path, case, other)
     assert "The 2 cases" in text
     assert "Copies are different" in text
-    assert "`toy case`" in text and "`deep/toy`" in text
+    assert "`toy case`" in text
+    assert "`deep/toy`" in text.replace("\\", "/")
     assert "## Continual improvement" in text
     assert snapshot(tmp_path) == before
 
@@ -277,3 +280,285 @@ def test_ambiguous_restart_and_failed_mesh_are_explicit(case):
     assert row["checkMesh"]["failed_checks"] == 2
     assert row["converged"] is None
     assert row["histories"][0]["reason"] == "ambiguous latest history"
+
+
+@pytest.mark.parametrize("suffix", ["0.5", "5e-1"])
+def test_restart_suffix_selects_latest_force(case, suffix):
+    folder = "postProcessing/body/0.5"
+    put(case, f"{folder}/force.dat", "0 100 0 0\n1 100 0 0")
+    put(case, f"{folder}/force_{suffix}.dat", "0 100 0 0\n1 120 0 0")
+    result = keep(case, window=1)
+    assert result["histories"][0]["drift_pct"] == 20
+    assert result["converged"] is False
+
+
+@pytest.mark.parametrize("damage", ["header", "trailer", "deflate"])
+def test_damaged_restart_keeps_healthy_sibling_in_inventory(tmp_path, damage):
+    broken, healthy = tmp_path / "broken", tmp_path / "healthy"
+    folder = "postProcessing/body/0.5"
+    stable = "".join(f"{i} 100 0 0\n" for i in range(2 * WINDOW))
+    for root in (broken, healthy):
+        put(root, "system/controlDict", "application simpleFoam;")
+        put(root, f"{folder}/force.dat", stable)
+
+    source = f"{folder}/force_0.5.dat.gz"
+    data = gzip.compress(b"0.5 100 0 0\n0.6 120 0 0\n")
+    damaged = {
+        "header": b"bad gzip",
+        "trailer": data[:-4],
+        "deflate": data[:10] + b"\x07" + data[11:],  # reserved block type
+    }
+    put(broken, source, damaged[damage])
+    preview = json.loads(
+        cli("cfd/case_keep.py", "keep", broken, "--dry-run", "--window", 1)
+    )
+    (history,) = preview["histories"]
+    assert history["source"] == source
+    assert history["reason"].startswith("invalid history")
+    assert history["converged"] is preview["converged"] is None
+    assert "drift_pct" not in history
+
+    rows = cli("reusable/case_keep.py", tmp_path, broken, healthy).splitlines()
+    assert any("| `broken` |" in row and "| not evaluated |" in row for row in rows)
+    assert any("| `healthy` |" in row and "| 0 | yes |" in row for row in rows)
+
+
+def test_force_screen_checks_each_argument(case):
+    source, path = case / HISTORY, Path(HISTORY)
+    for bad in (
+        True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+        np.datetime64("2026-01-01"), datetime.timedelta(days=1), 1j, "bad",
+    ):
+        for index in range(4):
+            args = [source, path, 2, 1]
+            args[index] = bad
+            with pytest.raises((TypeError, ValueError)):
+                force_screen(*args)
+    for window, limit in ((0, 1), (1.5, 1), (1, -1)):
+        with pytest.raises(ValueError):
+            force_screen(source, path, window, limit)
+    row = force_screen(source, path, np.int32(2), np.int32(1))
+    assert row["converged"] is True
+
+
+def test_separate_force_header_requires_total_columns(case):
+    put(
+        case,
+        HISTORY,
+        "# Time pressure_x pressure_y pressure_z viscous_x viscous_y viscous_z porous_x porous_y porous_z\n"
+        "0 100 0 0 10 0 0 1 0 0\n1 100 0 0 30 0 0 1 0 0",
+    )
+    assert keep(case, window=1)["converged"] is None
+
+
+@pytest.mark.parametrize("kind", ["link", "moment", "empty", "linked_folder"])
+def test_unavailable_restart_supersedes_old_pass(case, tmp_path, kind):
+    put(case, HISTORY, "0 100 0 0\n1 100 0 0")
+    folder = case / "postProcessing/body/0.5"
+    target = put(tmp_path, "outside/force.dat", "0 100 0 0\n1 120 0 0")
+    if kind == "linked_folder":
+        folder.symlink_to(target.parent, target_is_directory=True)
+    else:
+        folder.mkdir()
+        if kind == "link":
+            (folder / "force.dat").symlink_to(target)
+        elif kind == "moment":
+            put(folder, "moment.dat", "0 1 2 3")
+    result = keep(case, window=1)
+    assert result["converged"] is None
+    assert "unavailable" in result["histories"][0]["reason"]
+
+
+def test_foamrun_seconds_suffix(case):
+    put(case, "system/controlDict", "application foamRun;")
+    put(
+        case,
+        "log.foamRun",
+        "Time = 0.1s\nTime = 0.2s\n"
+        "Solving for p, Initial residual = 0.2, Final residual = 1e-6\n",
+    )
+    row = keep(case)
+    assert (row["time_steps"], row["last_time"]) == (2, 0.2)
+    assert row["residuals"] == {"p": {"initial": 0.2, "final": 1e-6}}
+
+
+@pytest.mark.parametrize(
+    "first,last,expected",
+    [
+        ("Mesh OK.", "", {}),
+        ("Failed 2 mesh checks.", "Mesh OK.", {"failed_checks": 0}),
+    ],
+)
+def test_mesh_time_blocks_do_not_share_results(case, first, last, expected):
+    put(
+        case,
+        "log.checkMesh",
+        f"Time = 0\npoints: 40\ncells: 32\n{first}\nTime = 1\ncells: 64\n{last}\n",
+    )
+    assert keep(case)["checkMesh"] == dict(source="log.checkMesh", cells=64, **expected)
+
+
+def test_directory_junction_excludes_target(tmp_path, monkeypatch):
+    left, right = tmp_path / "a", tmp_path / "b"
+    for root in (left, right):
+        put(root, "system/controlDict", "application toyFoam;")
+    put(right, "system/link/data", "123456789")
+    link = left / "system/link"
+    if sys.platform == "win32":
+        outside = put(tmp_path, "outside/data", "123456789").parent
+        subprocess.run(["cmd", "/c", "mklink", "/J", link, outside], check=True)
+    else:
+        # Present a real directory as a junction on platforms without reparse points.
+        put(link, "data", "123456789")
+        monkeypatch.setattr(
+            Path, "is_junction", lambda path: path == link, raising=False
+        )
+    from scripts.reusable.case_keep import cases
+
+    dest = tmp_path / "copy"
+    summary = keep(left, dest)
+    assert summary["before_bytes"] == 20
+    assert summary["skipped_links"] == ["system/link"]
+    assert not (dest / "system/link").exists()
+    assert compare(left, right)["status"] == "different"
+    put(
+        outside if sys.platform == "win32" else link,
+        "system/controlDict",
+        "application toyFoam;",
+    )
+    assert list(cases(left)) == [left]
+
+
+def test_newer_suffixed_moment_without_force_is_unavailable(case):
+    # Review round 2, point 1: force.dat is stable (0% drift), but the
+    # restart at 0.5 wrote moment_0.5.dat with no force_0.5.dat.
+    folder = "postProcessing/body/0.5"
+    put(case, f"{folder}/force.dat", "0.5 100 0 0\n0.6 100 0 0")
+    put(case, f"{folder}/moment.dat", "0.5 1 2 3\n0.6 1 2 3")
+    put(case, f"{folder}/moment_0.5.dat", "0.5 1 2 3\n0.6 4 5 6")
+    result = keep(case, window=1)
+    assert result["converged"] is None
+    assert result["histories"] == [
+        {
+            "source": f"{folder}/moment_0.5.dat",
+            "reason": "latest force history unavailable",
+            "converged": None,
+        }
+    ]
+
+
+def test_moment_restart_does_not_hide_failing_force(case):
+    # A failing unsuffixed force, a stable force_0.5.dat and a later
+    # moment_0.75.dat without its force counterpart: never PASS.
+    folder = "postProcessing/body/0.5"
+    put(case, f"{folder}/force.dat", "0 100 0 0\n1 120 0 0")
+    put(case, f"{folder}/force_0.5.dat", "0 100 0 0\n1 100 0 0")
+    put(case, f"{folder}/moment_0.75.dat", "0 1 2 3\n1 1 2 3")
+    assert keep(case, window=1)["converged"] is None
+    # With the matching force file the stable history governs and passes.
+    put(case, f"{folder}/force_0.75.dat", "0 100 0 0\n1 100 0 0")
+    result = keep(case, window=1)
+    assert result["histories"][0]["drift_pct"] == 0
+    assert result["converged"] is True
+
+
+@pytest.mark.parametrize(
+    "window,limit",
+    [
+        (True, 1.0),
+        (0, 1.0),
+        (1.5, 1.0),
+        (float("nan"), 1.0),
+        (None, 1.0),
+        (np.timedelta64(2, "s"), 1.0),
+        (1, float("nan")),
+        (1, -0.1),
+        (1, np.bool_(True)),
+        (1, 1 + 0j),
+        (1, "1"),
+        (1, None),
+        (np.ma.masked, 1.0),
+        (1, datetime.datetime(2026, 12, 30)),
+    ],
+)
+def test_keep_refuses_out_of_domain_settings(case, window, limit):
+    with pytest.raises((TypeError, ValueError)):
+        keep(case, window=window, limit_pct=limit)
+
+
+def test_keep_accepts_numpy_integer_settings(case):
+    row = keep(case, window=np.int32(2), limit_pct=np.float32(5))
+    assert row["window_samples"] == 2 and type(row["window_samples"]) is int
+    # Means of (98, 102) and (100, 102) are 100 and 101 N: 1% drift.
+    assert row["histories"][0]["drift_pct"] == pytest.approx(1.0)
+    assert row["converged"] is True
+
+
+def test_junction_system_keeps_case_in_inventory(tmp_path, monkeypatch, capsys):
+    # Review round 2, point 2: B's system is a junction, constant is local.
+    root = tmp_path / "cases"
+    put(root, "a/system/controlDict", "x" * 20)
+    put(root, "b/constant/fluid", "y" * 200)
+    link = root / "b/system"
+    if sys.platform == "win32":
+        outside = put(tmp_path, "outside/controlDict", "application toyFoam;").parent
+        subprocess.run(["cmd", "/c", "mklink", "/J", link, outside], check=True)
+    else:
+        put(link, "controlDict", "application toyFoam;")
+        monkeypatch.setattr(
+            Path, "is_junction", lambda path: path == link, raising=False
+        )
+    from scripts.reusable.case_keep import cases, report
+
+    assert list(cases(root)) == [root / "a", root / "b"]
+    assert keep(root / "b")["before_bytes"] == 200
+    report(root, root / "a", root / "b")
+    out = capsys.readouterr().out
+    assert "The 2 cases under" in out and "total 220 bytes" in out
+
+
+@pytest.mark.parametrize(
+    "where,kind",
+    [
+        ("postProcessing/forcesB", "symlink"),
+        ("postProcessing/forcesB", "junction"),
+        ("postProcessing/region1/forcesB", "junction"),
+        ("postProcessing/forcesB", "dangling"),
+    ],
+)
+def test_linked_function_object_folder_blocks_pass(tmp_path, monkeypatch, where, kind):
+    # Review round 6, point 2: forcesB holds a failing history the walk skips.
+    root = tmp_path / "case"
+    put(root, "system/controlDict", "application simpleFoam;")
+    put(root, "postProcessing/forcesA/0/force.dat", "0 100 0 0\n1 100 0 0")
+    outside = put(tmp_path, "outside/0/force.dat", "0 100 0 0\n1 200 0 0").parents[1]
+    link = root / where
+    link.parent.mkdir(parents=True, exist_ok=True)
+    if kind == "symlink":
+        link.symlink_to(outside, target_is_directory=True)
+    elif kind == "dangling":
+        link.symlink_to(tmp_path / "missing", target_is_directory=True)
+    elif sys.platform == "win32":
+        subprocess.run(["cmd", "/c", "mklink", "/J", link, outside], check=True)
+    else:
+        put(link, "0/force.dat", "0 100 0 0\n1 200 0 0")
+        monkeypatch.setattr(
+            Path, "is_junction", lambda path: path == link, raising=False
+        )
+    result = keep(root, window=1, limit_pct=1)
+    assert result["skipped_links"] == [where]
+    assert result["converged"] is None
+    assert {"source": where, "converged": None}.items() <= result["histories"][0].items()
+    assert result["histories"][1]["converged"] is True
+
+
+def test_linked_file_beside_healthy_history_still_passes(tmp_path):
+    root = tmp_path / "case"
+    put(root, "system/controlDict", "application simpleFoam;")
+    put(root, "postProcessing/forcesA/0/force.dat", "0 100 0 0\n1 100 0 0")
+    notes = put(tmp_path, "notes.txt", "n")
+    (root / "postProcessing/readme").symlink_to(notes)
+    (root / "postProcessing/forcesA/notes").symlink_to(notes)
+    result = keep(root, window=1, limit_pct=1)
+    assert len(result["skipped_links"]) == 2
+    assert result["converged"] is True

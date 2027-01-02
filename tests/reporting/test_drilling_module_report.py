@@ -413,6 +413,7 @@ def test_rendered_hand_steps_match_independent_values():
         f"= {annulus(HI):.3f} bbl",
         "= 8 800 ft", "= 3 000 ft", "= 228.800 psi",
         "= 14.960 bbl", "−0.040 bbl", "no tolerance",
+        "diameter difference D = 8.5 − 5.0 = 3.5 in", "radial gap D/2 = 1.75 in",
         "= 207.492 ft/min", "= 541.775 psi", "= 14.521 ppg",
         "= 0.116972 bbl", "= 491.282 gal/min", "= 917.998 bbl", "= 7 848 strokes",
         "= 78.480 min",

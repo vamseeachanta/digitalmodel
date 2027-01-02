@@ -55,7 +55,7 @@
     "revision": "K"
   },
   {
-    "change": "Work reconcile.measured_status by hand at 1 s from 0 to 4 s. Helideck inclination hypot(roll, pitch) of 0, 1, 2, 5 and 5 deg against caution 3 and limit 4 deg is NO_GO now; a latest 3 deg stays GO (strict boundary) and 3.5 deg is MARGINAL. Heave 0, 0, 0, 0.6 and 1.4 m gives (3 x 1.4 - 4 x 0.6 + 0) / 2 = 0.9 m/s at 4 s, MARGINAL against 0.5 and 1.0 m/s. A latest dropout is NO_GO and one sample is refused. No defect is found. One open finding: an earlier dropout leaves the latest state GO, while rolling_decision gives NO_GO for any non-finite value (F24).",
+    "change": "Work reconcile.measured_status by hand at 1 s from 0 to 4 s. Helideck inclination hypot(roll, pitch) of 0, 1, 2, 5 and 5 deg against caution 3 and limit 4 deg is NO_GO now; a latest 3 deg stays GO (strict boundary) and 3.5 deg is MARGINAL. Heave 0, 0, 0, 0.6 and 1.4 m gives (3 x 1.4 - 4 x 0.6 + 0) / 2 = 0.9 m/s at 4 s, MARGINAL against 0.5 and 1.0 m/s. A latest dropout is NO_GO and one sample is refused. F24 remains open. In the inclination example, the roll dropout at 1 s leaves measured status GO because the latest governing value is finite and within caution (2 deg against 3 deg). A heave dropout at 3 s makes the measured endpoint velocity at 4 s undefined (NO_GO), even with finite heave at 4 s. For forecast velocity, non-finite heave raises ValueError before classification. If any non-finite governing value reaches forecast classification, the current state is NO_GO. The heave dropout alone leaves the inclination forecast GO for zero roll and pitch.",
     "date": "2026-12-27",
     "revision": "L"
   },

@@ -1718,6 +1718,21 @@ def test_gross_circle_area_fails_gravity_base_oracle():
         assert_gravity_base_oracle(data)
 
 
+def test_elevated_load_uses_base_moment_in_both_checks():
+    module = builder()
+    module.INPUTS["gravity_base"]["rectangle"]["loads"]["horizontal_height_m"] = 10
+    sizing = module.gravity_base_case(module.INPUTS)["sizing"]
+    row = sizing["rows"][1]
+    moment = 250 + 60 * 10
+    assert row["eccentricity_m"] == pytest.approx(moment / 500)
+    assert row["overturning_ratio"] == pytest.approx(500 * 5 / (2 * moment))
+    assert not row["bearing_pass"] and not row["overturning_pass"]
+    assert sizing["selected_width_m"] == 6
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for expression in ("M_base = M + H h", "e = M_base / V", "V &times; B / (2 M_base)"):
+        assert expression in page
+
+
 def test_friction_ratio_equation_source():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "R09 Eq. 2 for F<sub>r</sub> and Eqs. 5-7" in page

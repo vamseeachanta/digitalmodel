@@ -661,3 +661,20 @@ def test_input_provenance_numpy_integer_length():
     sources = _design_input_provenance(result["inputs"], result["results"])
     assert sources["Anode length"] == "declared input; differs from [1], p. 242, Section 2"
     assert sources["Anode net mass"] == "[1], p. 242, Section 2"
+
+
+@pytest.mark.parametrize("dimensions", [
+    {"thickness_m": 0.270},
+    {"final_radius_m": math.sqrt(32.34 / (math.pi * 1.818 * 2750))},
+])
+def test_published_stand_off_equivalent_dimensions(dimensions):
+    # Xu (2023), p. 242. The 569 installed units supply 3.63 A each at end of life.
+    cfg = case()
+    anode = cfg["inputs"]["anode"]
+    anode.update(dimensions)
+    spec = report(cfg)
+    assert next(b.status for b in blocks(spec) if isinstance(b, StatusBlock)) == "PASS"
+    assert "2065.470" in render_html(spec)
+    assert "increase to 595" not in spec.sections[0].blocks[0].markdown
+    anode["final_radius_m"] = 0.046
+    assert not verification.published_basis_matches(cfg["inputs"])

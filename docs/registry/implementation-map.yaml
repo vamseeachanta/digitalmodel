@@ -23248,61 +23248,61 @@ families:
     body_sha256: 7cb27fbc3837f6317710c199745f78645c28eaaca6a24be57db38767afecb4e8
   - path: *aa5dfa611a6
     symbol: _model_outputs
-    line: 32
+    line: 106
     kind: function
     what: *a0dda86fbaf
     signals: *a93ea0350aa
     relation: caller
     module: &a307d76eede cathodic_protection/report_verification.py
-    file_sha256: cc4d86dc8526b78ae477aa41b5a2fc2d9f9d6b01c0efdd1e36057a2ca96b6b20
+    file_sha256: 15b0b08fe3d290b35380f031a19d2f2219e711f2abcf2e4142ad0c8002090046
     delegates_to:
     - *ab4105b43fb
     - *a1d83bfd0fa
-    body_sha256: 3366d65701422510517b396267474ac9b561453f8d3add4ddbb6a03b1bfbeff0
+    body_sha256: 0946192743083a1d232890fa41ba841203bb670cfe4d286b0fcbb0eeb1c2652c
   - path: *aa5dfa611a6
     symbol: aggregate_table
-    line: 45
+    line: 127
     kind: function
     what: *a0dda86fbaf
     signals: *a907c8ade51
     relation: independent
     module: *a307d76eede
-    file_sha256: cc4d86dc8526b78ae477aa41b5a2fc2d9f9d6b01c0efdd1e36057a2ca96b6b20
+    file_sha256: 15b0b08fe3d290b35380f031a19d2f2219e711f2abcf2e4142ad0c8002090046
     delegates_to: *a42876f2847
-    body_sha256: 096bf263ebf7c7d7a2065f3c38390ba9c7a396fa85ff95f0ad4a7e547054b666
+    body_sha256: 78cf61700f8ca7df28d129072945dc9c50156d1e77dbb82e0b9942496916cd36
   - path: *aa5dfa611a6
     symbol: _quantity_rows
-    line: 128
+    line: 209
     kind: function
     what: *a0dda86fbaf
     signals: *a93ea0350aa
     relation: independent
     module: *a307d76eede
-    file_sha256: cc4d86dc8526b78ae477aa41b5a2fc2d9f9d6b01c0efdd1e36057a2ca96b6b20
-    body_sha256: c0b5f77e17efea59f95e71a98dfd8ed5851a49e9f5305134e362bd3003dfcec3
+    file_sha256: 15b0b08fe3d290b35380f031a19d2f2219e711f2abcf2e4142ad0c8002090046
+    body_sha256: 5da5d0c172c18ed16bf44069533f99754fdd75c471a9fad5bf8f015db86f31f5
   - path: *aa5dfa611a6
     symbol: measured_options
-    line: 169
+    line: 260
     kind: function
     what: *a0dda86fbaf
     signals: *aac6a17f29b
     relation: independent
     module: *a307d76eede
-    file_sha256: cc4d86dc8526b78ae477aa41b5a2fc2d9f9d6b01c0efdd1e36057a2ca96b6b20
+    file_sha256: 15b0b08fe3d290b35380f031a19d2f2219e711f2abcf2e4142ad0c8002090046
     delegates_to:
     - *a9642bbf0c9
     - {path: *aa5dfa611a6, symbol: _quantity_rows}
-    body_sha256: a48190431e3b9003f9341e6d3e237296f6c5b83613005e96e43ac31e673cffe4
+    body_sha256: 06beb5dd412f5290ee4545b66bd49e4d28e5e7e1e6881179aba7baa9f685cbaf
   - path: *aa5dfa611a6
     symbol: verification_summary
-    line: 240
+    line: 371
     kind: function
     what: *a0dda86fbaf
     signals: *a907c8ade51
     relation: independent
     module: *a307d76eede
-    file_sha256: cc4d86dc8526b78ae477aa41b5a2fc2d9f9d6b01c0efdd1e36057a2ca96b6b20
-    body_sha256: 60bf595ea4a90ebda05f80bf2da60ca177e9080cfb72763b22c0eb06124e666e
+    file_sha256: 15b0b08fe3d290b35380f031a19d2f2219e711f2abcf2e4142ad0c8002090046
+    body_sha256: e48d9bcf65d96d794b00177667aa103fbc46df41640a2fe913304cc042ad947e
   - path: &a14e9e273b6 src/digitalmodel/cathodic_protection/stray_current.py
     symbol: dc_shift_limit_mV
     line: 355

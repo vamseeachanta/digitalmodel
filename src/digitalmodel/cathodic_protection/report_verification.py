@@ -10,6 +10,7 @@ from typing import Any, Mapping
 
 from digitalmodel.cathodic_protection import _kernels as kernel
 from digitalmodel.cathodic_protection._edition import DEFAULT_EDITION, normalize_edition
+from digitalmodel.cathodic_protection.anode_sizing import AnodeType
 from digitalmodel.cathodic_protection.engine_adapter import (
     DEFAULT_B401_SEAWATER_TEMPERATURE_C, _b401_anode_geometry, _lookup, _MATERIAL_BY_NAME,
 )
@@ -83,10 +84,23 @@ def published_basis_matches(inputs: Mapping[str, Any]) -> bool:
         # Compare dimensions and factors independently of how they were supplied.
         resolved.append((
             edition, temperature, rho, material, geometry.kind, geometry.net_mass_kg,
-            geometry.initial, geometry.final._replace(basis="", warning=None),
-            geometry.utilization.factor, geometry.stand_off_factor,
+            geometry.utilization.factor, geometry.stand_off_factor, geometry,
         ))
-    return resolved[0] == resolved[1]
+    *design, actual = resolved[0]
+    *published, reference = resolved[1]
+    if design != published:
+        return False
+    if actual.kind is AnodeType.STAND_OFF:
+        # Only cylinder length and radius govern. Allow roundoff when the
+        # remaining mass is supplied as a decimal instead of (1 - u) * mass.
+        return all(
+            math.isclose(a, b, rel_tol=1e-14)
+            for x, y in ((actual.initial, reference.initial), (actual.final, reference.final))
+            for a, b in ((x.length_m, y.length_m), (x.radius_m, y.radius_m))
+        )
+    return (actual.initial == reference.initial
+            and actual.final._replace(basis="", warning=None)
+            == reference.final._replace(basis="", warning=None))
 
 
 def _model_outputs(inputs: Mapping[str, Any], results: Mapping[str, Any]) -> tuple[float, float]:

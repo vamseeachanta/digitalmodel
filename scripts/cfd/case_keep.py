@@ -16,17 +16,21 @@ import os
 import re
 import shutil
 import stat
+import zlib
 from collections import Counter, deque
 from contextlib import nullcontext
 from pathlib import Path
 from statistics import fmean
 
+from digitalmodel.common import validate
+
 WINDOW = 100
 LIMIT_PCT = 1.0
 NOTICE = "Screening result. Verify with a qualified engineer before use."
 NUMBER = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?"
-FORCE = re.compile(r"(forces?)(?:_(\d+))?\.dat(?:\.gz)?$", re.I)
-TIME = re.compile(rf"^\s*Time\s*=\s*({NUMBER})\s*$")
+FORCE = re.compile(rf"(forces?)(?:_({NUMBER}))?\.dat(?:\.gz)?$", re.I)
+MOMENT = re.compile(rf"(moments?)(?:_({NUMBER}))?\.dat(?:\.gz)?$", re.I)
+TIME = re.compile(rf"^\s*Time\s*=\s*({NUMBER})\s*s?\s*$", re.M)
 RESIDUAL = re.compile(
     r"Solving for (\S+),\s*Initial residual\s*=\s*([^,]+),\s*Final residual\s*=\s*([^,\s]+)"
 )
@@ -45,6 +49,16 @@ QUALITY = {
 }
 
 
+def is_junction(path: Path):
+    if hasattr(path, "is_junction"):
+        return path.is_junction()
+    # Python 3.11 lacks Path.is_junction().
+    return (
+        os.name == "nt"
+        and path.lstat().st_reparse_tag == stat.IO_REPARSE_TAG_MOUNT_POINT
+    )
+
+
 def entries(root: Path):
     """Walk regular files and links without entering linked directories."""
 
@@ -52,19 +66,24 @@ def entries(root: Path):
         with os.scandir(folder) as items:
             for item in sorted(items, key=lambda x: x.name):
                 path = Path(item.path)
-                if item.is_dir(follow_symlinks=False):
+                if item.is_dir(follow_symlinks=False) and not is_junction(path):
                     yield from visit(path)
-                else:
-                    info = item.stat(follow_symlinks=False)
-                    if not (stat.S_ISREG(info.st_mode) or stat.S_ISLNK(info.st_mode)):
-                        raise ValueError(f"Unsupported file type: {path}")
-                    yield path.relative_to(root), info
+                    continue
+                info = item.stat(follow_symlinks=False)
+                # Only junctions reach this point as directories.
+                if not (
+                    stat.S_ISREG(info.st_mode)
+                    or stat.S_ISLNK(info.st_mode)
+                    or stat.S_ISDIR(info.st_mode)
+                ):
+                    raise ValueError(f"Unsupported file type: {path}")
+                yield path.relative_to(root), info
 
     yield from visit(root)
 
 
 def digest(path: Path, info: os.stat_result) -> str:
-    if stat.S_ISLNK(info.st_mode):
+    if not stat.S_ISREG(info.st_mode):
         return hashlib.sha256(os.fsencode(os.readlink(path))).hexdigest()
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
@@ -108,8 +127,19 @@ def finite(token):
     return number
 
 
-def force_screen(source, path, window, limit_pct):
-    """Use the norm of the change of vector means, with the older mean as base."""
+def force_screen(source: Path, path: Path, window, limit_pct):
+    """Read a force file at source, reporting its case-relative path.
+
+    Compare adjacent means over a positive whole sample count against a
+    finite nonnegative drift limit in percent. Invalid data gives no verdict.
+    """
+    if not isinstance(source, Path) or not isinstance(path, Path):
+        raise TypeError("source and path must be Path objects")
+    count = validate.positive("window", window)
+    if not count.is_integer():
+        raise ValueError(f"window must be a whole number of samples, got {window!r}")
+    window = int(count)
+    limit_pct = validate.non_negative("limit_pct", limit_pct)
     result = {"source": path.as_posix(), "converged": None, "samples": 0}
     tail = deque(maxlen=2 * window)
     last = -math.inf
@@ -122,11 +152,7 @@ def force_screen(source, path, window, limit_pct):
                     continue
                 if line.lstrip().startswith(b"#"):
                     header = line.lstrip()[1:].split()
-                    if (
-                        not combined
-                        and header[:1] == [b"Time"]
-                        and b"total_x" in header
-                    ):
+                    if not combined and header[:1] == [b"Time"]:
                         if header[1:4] != [b"total_x", b"total_y", b"total_z"]:
                             raise ValueError("unexpected total-force columns")
                         width = len(header)
@@ -164,28 +190,76 @@ def force_screen(source, path, window, limit_pct):
             return dict(result, reason="zero previous mean")
         drift = finite(100 * math.dist(older, newer) / finite(base))
         return dict(result, drift_pct=drift, converged=drift <= limit_pct)
-    except (ValueError, OverflowError) as exc:
+    except (ValueError, OverflowError, gzip.BadGzipFile, EOFError, zlib.error) as exc:
         return dict(result, reason=f"invalid history: {exc}")
 
 
-def convergence(case, paths, window, limit_pct):
+def convergence(case, paths, window, limit_pct, links=()):
     """Select the newest numeric start per function object, without stitching restarts."""
-    latest = {}
-    for path in paths:
+    latest, moments = {}, {}
+    skipped = {Path(name) for name in links if name.startswith("postProcessing/")}
+    for path in [*paths, *sorted(skipped)]:
         match = FORCE.fullmatch(path.name)
-        if not match:
+        moment = MOMENT.fullmatch(path.name)
+        if not (match or moment):
             continue
         folder = path.parent
         timed = re.fullmatch(NUMBER, folder.name)
         key = folder.parent if timed else folder
-        order = (float(folder.name) if timed else -math.inf, int(match[2] or -1))
-        if key not in latest or order > latest[key][0]:
+        suffix = (match or moment)[2]
+        order = (float(folder.name) if timed else -math.inf, float(suffix or "-inf"))
+        if moment:
+            # OpenFOAM writes force and moment files separately; a moment file
+            # newer than every force file marks a restart without its forces.
+            if key not in moments or order > moments[key][0]:
+                moments[key] = (order, path)
+        elif key not in latest or order > latest[key][0]:
             latest[key] = (order, [path])
         elif order == latest[key][0]:
             latest[key][1].append(path)
     checks = []
-    for _, sources in latest.values():
-        if len(sources) == 1:
+    for path in sorted(skipped):
+        # A skipped link or junction where a function-object folder stands,
+        # postProcessing/<object> or postProcessing/<region>/<object>, may hold
+        # a history the walk never reads, so it must not let others pass.
+        full = case / path
+        folder_like = is_junction(full) or full.is_dir() or not full.exists()
+        nested = (
+            len(path.parts) == 3
+            and path.parent not in latest
+            and path.parent not in moments
+            and not re.fullmatch(NUMBER, path.name)
+        )
+        if folder_like and (len(path.parts) == 2 or nested):
+            checks.append(
+                {
+                    "source": path.as_posix(),
+                    "reason": "linked function-object folder unavailable",
+                    "converged": None,
+                }
+            )
+    for key, (order, sources) in latest.items():
+        start = order[0]
+        # Only inspect siblings of known force histories. A newer start can
+        # contain just moments, be empty, or itself be a skipped link.
+        unavailable = next((p for p in sources if p in skipped), None)
+        if key in moments and moments[key][0] > order:
+            unavailable = moments[key][1]
+        for folder in (case / key).iterdir():
+            if not re.fullmatch(NUMBER, folder.name) or float(folder.name) <= start:
+                continue
+            if folder.is_symlink() or is_junction(folder) or folder.is_dir():
+                start = float(folder.name)
+                unavailable = folder.relative_to(case)
+        if unavailable is not None:
+            checks.append(
+                {
+                    "source": unavailable.as_posix(),
+                    "reason": "latest force history unavailable",
+                    "converged": None,
+                }
+            )
+        elif len(sources) == 1:
             path = sources[0]
             checks.append(force_screen(case / path, path, window, limit_pct))
         else:
@@ -214,6 +288,7 @@ def convergence(case, paths, window, limit_pct):
 
 def mesh_stats(source):
     text = source.read().decode(errors="replace")
+    text = TIME.split(text)[-1]
     stats = {}
     for key, pattern in QUALITY.items():
         if matches := re.findall(pattern, text, re.M):
@@ -355,8 +430,13 @@ def keep(
     case: Path, destination: Path | None = None, *, window=WINDOW, limit_pct=LIMIT_PCT
 ):
     """With no destination, measure a preview without creating any files."""
-    if window < 1 or not math.isfinite(limit_pct) or limit_pct < 0:
-        raise ValueError("window must be positive and limit-pct finite and nonnegative")
+    # Domain: window a whole number >= 1, limit_pct finite and >= 0 (percent).
+    # validate refuses bool, NumPy bool, None, NaN, complex, text and timedelta64.
+    count = validate.positive("window", window)
+    if not count.is_integer():
+        raise ValueError(f"window must be a whole number of samples, got {window!r}")
+    window = int(count)
+    limit_pct = validate.non_negative("limit_pct", limit_pct)
     case = case.resolve(strict=True)
     if destination is not None:
         if destination.is_symlink():
@@ -367,7 +447,7 @@ def keep(
     files = {}
     links = []
     for path, info in entries(case):
-        if stat.S_ISLNK(info.st_mode):
+        if not stat.S_ISREG(info.st_mode):
             links.append(path.as_posix())
         else:
             files[path] = info.st_size
@@ -408,7 +488,7 @@ def keep(
         "could_go_bytes": dict(candidates),
         "skipped_links": links,
         **run_facts(case, files, logs),
-        **convergence(case, histories, window, limit_pct),
+        **convergence(case, histories, window, limit_pct, links),
     }
     if destination is not None:
         destination.mkdir(mode=0o700, parents=True, exist_ok=False)
