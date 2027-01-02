@@ -45,8 +45,36 @@ def test_girder_torsion(calculate, name):
     r = calculate(name)
     assert r["Ie_GGx"] == pytest.approx(12 * 100**3 / 12)
     if name in DRAFTS:
-        # T section with 5400 mm² web and 1200 mm² flange, 3500 mm restraint.
-        assert r["fE_GGT"] == pytest.approx(94.179, abs=.001)
+        # T section with 5400 mm² web and 1200 mm² flange, 3500 mm restraint:
+        # 6600/9000 · 2.528418 · 80812.8 · (9/600)² + 3.14² · 210105 · 1e6
+        # / (3000 · 3500²) = 94.851 MPa (94.179 while the girder plate
+        # interaction used the stress as its exponent).
+        assert r["fE_GGT"] == pytest.approx(94.851, abs=.001)
+
+
+@pytest.mark.parametrize("name", DRAFTS)
+@pytest.mark.parametrize("t", [12, np.int32(14)])
+def test_girder_plate_interaction_uses_c_exponent(calculate, name, t):
+    # Girder plate field, s = 700 mm, l = 3500 mm: c = 2 - s/l = 1.8, the
+    # same exponent form as the stiffener line. Panel stresses are the
+    # script's fixed 2.28 / 7.04 / 0.138 ksi at 6.9 MPa/ksi.
+    e, fy = 30450 * 6.9, 34 * 6.9
+    sx, sy, tau = 2.28 * 6.9, 7.04 * 6.9, .138 * 6.9
+    sj = (sx*sx + sy*sy - sx*sy + 3*tau*tau)**.5
+    ratio = e * (t / 700)**2
+    c = 1.8
+    le = fy / sj * ((sx / (3.62*ratio))**c + (sy / (.9*ratio))**c
+                    + (tau / (5*ratio))**c)**(1/c)
+    x9 = sj / (fy / (1 + le**2)**.5)
+    cc = 600 / 700 * (t / 9)**3 * (1 - min(x9, 1))**.5
+    r = calculate(name, t_G=t)
+    assert r["c142_G"] == pytest.approx(c, rel=1e-12)
+    assert r["λe_GG"] == pytest.approx(le, rel=1e-12)
+    assert r["x9"] == pytest.approx(x9, rel=1e-12)
+    assert r["Beta_GG"] == pytest.approx((3*cc + .2) / (cc + .2), rel=1e-12)
+    if t == 12:
+        assert (r["λe_GG"], r["Beta_GG"]) == (
+            pytest.approx(4.801916, abs=1e-6), pytest.approx(2.528418, abs=1e-6))
 
 
 @pytest.mark.parametrize("name", ALL[2:])
@@ -82,7 +110,9 @@ def test_axial_area(calculate):
 def test_governing_interactions(calculate):
     r = calculate(σysd=10)
     assert r["UMT11_G"] == r["UTM1_G"] == max(r[f"UT{i}1_G"] for i in range(1, 5))
-    assert r["UMT11_G"] == pytest.approx(1.8291122)
+    # 1.8291122 before the girder plate exponent fix; only NRd2_GG moves.
+    assert r["UMT11_G"] == pytest.approx(1.8282304)
+    assert r["UMT11_G"] - r["UT31_G"] == 0
     r = calculate(σxsd=80, τsd=0)
     # Default flange and restraint give fE,T = 441.659432 MPa.
     assert r["UMT2_G"] == pytest.approx(80 * 1.15 / 215.607046)
