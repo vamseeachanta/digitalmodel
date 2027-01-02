@@ -22,6 +22,7 @@ import sys
 import tokenize
 from pathlib import Path
 
+STRING_TOKENS = {tokenize.STRING, getattr(tokenize, "FSTRING_MIDDLE", None)}
 APPROVED = {"assemble_report", "ReportSkeleton", "Provenance"}
 ALLOWLIST = Path("scripts/enforcement/report-provenance-allowlist.txt")
 ESCAPE = "# report-lint: allowed"
@@ -105,7 +106,7 @@ def html_evidence(tree, source):
         try:
             tokens = tokenize.generate_tokens(io.StringIO(nearby).readline)
             has_html = any(
-                token.type == tokenize.STRING and ".html" in token.string.lower()
+                token.type in STRING_TOKENS and ".html" in token.string.lower()
                 for token in tokens
             )
         except (IndentationError, tokenize.TokenError):

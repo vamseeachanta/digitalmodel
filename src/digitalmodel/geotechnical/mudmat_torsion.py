@@ -79,10 +79,15 @@ def horizontal_torsion_sliding(
 ) -> dict[str, float | str]:
     """Sliding capacity of a rectangular base under H (along B) and torsion T.
 
+    All inputs are finite real scalars. Width and length (m) and undrained
+    strength (kPa) must be positive. H (kN) is non-negative and T (kN·m)
+    may have either sign.
+
     Returns sliding_capacity_kn (H_max), torsion_capacity_knm (T_max), the
     capacities horizontal_capacity_kn and torsion_path_capacity_knm on the
-    load's radial path, rotation_centre_m (y0; inf for T = 0), utilisation
-    and reference.
+    load's radial path, rotation_centre_m (infinite for T = 0 or a radius
+    beyond float range), utilisation and reference. If rounding would hide
+    an overload at either limit, utilisation is the next float above one.
     """
     width = _v.positive("width_b_m", width_b_m)
     length = _v.positive("length_l_m", length_l_m)
@@ -99,43 +104,62 @@ def horizontal_torsion_sliding(
     if horizontal == 0.0:
         return {**out, "horizontal_capacity_kn": 0.0, "torsion_path_capacity_knm": t_max,
                 "rotation_centre_m": 0.0, "utilisation": torsion / t_max}
+
+    # Both loads are nonzero. Meeting either pure-load limit leaves no
+    # capacity for the other load, even if the reduction rounds away.
+    outside = horizontal >= h_max or torsion >= t_max
     ratio = torsion / horizontal
-    # Near pure torsion the two q terms cancel. Expand about y0 = 0:
-    # H_c = k y0 + O(y0^3), dT_c = -y0 dH_c. Solve the resulting
-    # quadratic on the load ray, keeping the small loss separate from T_max.
     k = 4.0 * su * b * math.asinh(a / b)
-    if ratio > t_max / (1e-4 * b * k):
+    u = (ratio / a) * (3.0 / a)  # leading estimate of 1/y0 from T/H = <x²>/y0
+    if u * max(a, b) < 1e-4:
+        # Near sliding, invert the large-y0 series instead of bisecting
+        # next to 1. T_c/H_c = <x²> u [1 + (2 b²/3 - 2 a²/15) u² + O(u⁴)].
+        # The fourth power of the scaled reciprocal is below 1e-16 here.
+        u *= 1.0 + (2.0 / 15.0 * (a * u)**2 - 2.0 / 3.0 * (b * u)**2)
+        y0 = 1.0 / u if u else math.inf
+        # Same expansion as _resultants, keeping the loss separate from H_max.
+        au2 = (a * u)**2
+        correction = 2.0 * (b * u)**2 / 3.0 - 0.3 * au2
+        loss = h_max * (au2 / 6.0) * (1.0 + 1.5 * correction)
+        h_c = h_max - loss
+        t_c = h_max * (a / 3.0) * (a * u) * (1.0 + correction)
+        if math.isinf(y0):  # T/H or 1/y0 can underflow for nonzero T
+            t_c = torsion * (h_c / horizontal)
+        utilisation = horizontal / h_c
+        outside = outside or loss > h_max - horizontal
+    elif ratio > t_max / (1e-4 * b * k):
+        # Near pure torsion the two q terms cancel. Expand about y0 = 0:
+        # H_c = k y0 + O(y0^3), dT_c = -y0 dH_c. Solve the resulting
+        # quadratic on the load ray, keeping the small loss separate from T_max.
         y0 = (2.0 * t_max / k) / (ratio + math.hypot(ratio, math.sqrt(2.0 * t_max / k)))
         h_c = k * y0
         loss = 0.5 * y0 * h_c
         t_c = t_max - loss
         utilisation = torsion / t_c
-        # Only H = 0 is feasible at T_max, even when the loss rounds away.
-        if utilisation == 1.0 and (torsion == t_max or loss > t_max - torsion):
-            utilisation = math.nextafter(1.0, math.inf)
-        return {**out, "horizontal_capacity_kn": h_c, "torsion_path_capacity_knm": t_c,
-                "rotation_centre_m": y0, "utilisation": utilisation}
-    scale = math.hypot(a, b)
-    low, high = 0.0, 1.0  # y0 = scale * s / (1 - s); T_c / H_c falls as s rises
-    for _ in range(200):
-        middle = 0.5 * (low + high)
-        if middle == low or middle == high:
-            break
-        h_c, t_c = _resultants(a, b, scale * middle / (1.0 - middle))
-        if t_c > ratio * h_c:
-            low = middle
-        else:
-            high = middle
-    y0 = scale * low / (1.0 - low)
-    h_c, t_c = (su * value for value in _resultants(a, b, y0))
-    # Keep the returned pair on the load ray (T_c / H_c = T / H). Near pure
-    # translation the bisection cannot resolve T_c, near pure torsion it
-    # cannot resolve H_c; derive the unresolved one from the resolved one.
-    if y0 < scale:
-        utilisation = torsion / t_c
-        h_c = t_c / ratio
+        outside = outside or loss > t_max - torsion
     else:
-        utilisation = horizontal / h_c
-        t_c = ratio * h_c
+        scale = math.hypot(a, b)
+        low, high = 0.0, 1.0  # y0 = scale * s / (1 - s); T_c / H_c falls as s rises
+        for _ in range(200):
+            middle = 0.5 * (low + high)
+            if middle == low or middle == high:
+                break
+            h_c, t_c = _resultants(a, b, scale * middle / (1.0 - middle))
+            if t_c > ratio * h_c:
+                low = middle
+            else:
+                high = middle
+        y0 = scale * low / (1.0 - low)
+        h_c, t_c = (su * value for value in _resultants(a, b, y0))
+        # Keep the returned pair on the load ray using the better resolved capacity.
+        if y0 < scale:
+            utilisation = torsion / t_c
+            h_c = t_c / ratio
+        else:
+            utilisation = horizontal / h_c
+            t_c = ratio * h_c
+
+    if outside and utilisation <= 1.0:
+        utilisation = math.nextafter(1.0, math.inf)
     return {**out, "horizontal_capacity_kn": h_c, "torsion_path_capacity_knm": t_c,
             "rotation_centre_m": y0, "utilisation": utilisation}
