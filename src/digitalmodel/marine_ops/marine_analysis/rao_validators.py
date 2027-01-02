@@ -15,10 +15,22 @@ Extended with displacement RAO quality checks for:
 
 from typing import List, Optional, Dict, Any, Tuple
 from enum import Enum
+from fractions import Fraction
 import numpy as np
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from datetime import datetime
+
+from digitalmodel.common import validate
+from digitalmodel.common.units import length_in_metres
+
+# Standard gravity, m/s2 (NIST SP 811, Appendix B).
+_G_N = 9.80665
+_METRES_PER_UNIT = {"SI": 1.0, "US": length_in_metres(1.0, "ft")}
+_MOTIONS = ("surge", "sway", "heave", "roll", "pitch", "yaw")
+_RAO_COLUMNS = ["RAOPeriodOrFrequency"] + [
+    f"RAO{motion.title()}{part}" for motion in _MOTIONS for part in ("Amp", "Phase")
+]
 
 
 @dataclass
@@ -129,33 +141,32 @@ class LongPeriodExpectation:
     """Expected RAO values at long period for a specific DOF and heading."""
     dof: str
     heading: float  # degrees
-    expected_amplitude: float  # m/m or deg/m (normalized to wave slope for rotations)
+    expected_amplitude: float  # dimensionless, rotations relative to maximum wave slope
     expected_phase: float  # degrees (Orcina convention: phase lag from wave crest)
     is_active: bool  # Whether this DOF should be active at this heading
     tolerance_amplitude: float = 0.05  # 5% tolerance
     tolerance_phase: float = 10.0  # +/-10 degrees
 
 
-# Long period expectations by heading (Orcina convention)
-# Phase convention: phase lag from wave crest until maximum positive excursion
-# Direction convention: 0° = head seas (waves from bow), 180° = following seas
-# This matches the standard OC4/WAMIT convention
+# Orcina, Vessel theory, RAO quality checks (very long waves in deep water).
+# Crest-relative lags for forward, port, up, starboard down, bow down, bow to port.
+# Wave travel direction is measured from the bow towards port.
 LONG_PERIOD_EXPECTATIONS_ORCINA: Dict[str, Dict[float, LongPeriodExpectation]] = {
-    # 0° = Head seas: waves from ahead, Surge/Heave/Pitch active
+    # 0° = Following seas: waves from astern, Surge/Heave/Pitch active
     # 90° = Beam seas: waves from starboard, Sway/Heave/Roll active
-    # 180° = Following seas: waves from stern, Surge/Heave/Pitch active
+    # 180° = Head seas: waves from ahead, Surge/Heave/Pitch active
     # 270° = Beam seas: waves from port, Sway/Heave/Roll active
     'surge': {
-        0.0: LongPeriodExpectation('surge', 0.0, 1.0, -90.0, True),    # Head seas: max surge 90° before crest
-        180.0: LongPeriodExpectation('surge', 180.0, 1.0, 90.0, True), # Following: max surge 90° after crest
+        0.0: LongPeriodExpectation('surge', 0.0, 1.0, 90.0, True),
+        180.0: LongPeriodExpectation('surge', 180.0, 1.0, -90.0, True),
         90.0: LongPeriodExpectation('surge', 90.0, 0.0, 0.0, False),   # Beam: no surge
         270.0: LongPeriodExpectation('surge', 270.0, 0.0, 0.0, False), # Beam: no surge
     },
     'sway': {
-        0.0: LongPeriodExpectation('sway', 0.0, 0.0, 0.0, False),      # Head: no sway
-        180.0: LongPeriodExpectation('sway', 180.0, 0.0, 0.0, False),  # Following: no sway
-        90.0: LongPeriodExpectation('sway', 90.0, 1.0, -90.0, True),   # Beam from starboard
-        270.0: LongPeriodExpectation('sway', 270.0, 1.0, 90.0, True),  # Beam from port
+        0.0: LongPeriodExpectation('sway', 0.0, 0.0, 0.0, False),
+        180.0: LongPeriodExpectation('sway', 180.0, 0.0, 0.0, False),
+        90.0: LongPeriodExpectation('sway', 90.0, 1.0, 90.0, True),
+        270.0: LongPeriodExpectation('sway', 270.0, 1.0, -90.0, True),
     },
     'heave': {
         0.0: LongPeriodExpectation('heave', 0.0, 1.0, 0.0, True),      # Heave in phase with wave
@@ -164,14 +175,14 @@ LONG_PERIOD_EXPECTATIONS_ORCINA: Dict[str, Dict[float, LongPeriodExpectation]] =
         270.0: LongPeriodExpectation('heave', 270.0, 1.0, 0.0, True),
     },
     'roll': {
-        0.0: LongPeriodExpectation('roll', 0.0, 0.0, 0.0, False),      # Head: no roll
-        180.0: LongPeriodExpectation('roll', 180.0, 0.0, 0.0, False),  # Following: no roll
-        90.0: LongPeriodExpectation('roll', 90.0, 1.0, -90.0, True),   # Beam from starboard
-        270.0: LongPeriodExpectation('roll', 270.0, 1.0, 90.0, True),  # Beam from port
+        0.0: LongPeriodExpectation('roll', 0.0, 0.0, 0.0, False),
+        180.0: LongPeriodExpectation('roll', 180.0, 0.0, 0.0, False),
+        90.0: LongPeriodExpectation('roll', 90.0, 1.0, 90.0, True),
+        270.0: LongPeriodExpectation('roll', 270.0, 1.0, -90.0, True),
     },
     'pitch': {
-        0.0: LongPeriodExpectation('pitch', 0.0, 1.0, 90.0, True),     # Head seas: bow up 90° after crest
-        180.0: LongPeriodExpectation('pitch', 180.0, 1.0, -90.0, True),# Following: bow up 90° before crest
+        0.0: LongPeriodExpectation('pitch', 0.0, 1.0, -90.0, True),
+        180.0: LongPeriodExpectation('pitch', 180.0, 1.0, 90.0, True),
         90.0: LongPeriodExpectation('pitch', 90.0, 0.0, 0.0, False),   # Beam: no pitch
         270.0: LongPeriodExpectation('pitch', 270.0, 0.0, 0.0, False), # Beam: no pitch
     },
@@ -183,48 +194,49 @@ LONG_PERIOD_EXPECTATIONS_ORCINA: Dict[str, Dict[float, LongPeriodExpectation]] =
     },
 }
 
-# Long period expectations by heading (ISO 6954 convention)
-# Phase convention: phase lead over wave elevation (AQWA, WAMIT)
-# Relationship: phase_iso = -phase_orcina
-# Direction convention: 0° = head seas (same as Orcina)
-LONG_PERIOD_EXPECTATIONS_ISO: Dict[str, Dict[float, LongPeriodExpectation]] = {
-    'surge': {
-        0.0: LongPeriodExpectation('surge', 0.0, 1.0, 90.0, True),     # Head seas (ISO = -Orcina)
-        180.0: LongPeriodExpectation('surge', 180.0, 1.0, -90.0, True),# Following seas
-        90.0: LongPeriodExpectation('surge', 90.0, 0.0, 0.0, False),
-        270.0: LongPeriodExpectation('surge', 270.0, 0.0, 0.0, False),
-    },
-    'sway': {
-        0.0: LongPeriodExpectation('sway', 0.0, 0.0, 0.0, False),
-        180.0: LongPeriodExpectation('sway', 180.0, 0.0, 0.0, False),
-        90.0: LongPeriodExpectation('sway', 90.0, 1.0, 90.0, True),    # Beam from starboard (ISO = -Orcina)
-        270.0: LongPeriodExpectation('sway', 270.0, 1.0, -90.0, True), # Beam from port
-    },
-    'heave': {
-        0.0: LongPeriodExpectation('heave', 0.0, 1.0, 0.0, True),      # Heave in phase (same for both)
-        180.0: LongPeriodExpectation('heave', 180.0, 1.0, 0.0, True),
-        90.0: LongPeriodExpectation('heave', 90.0, 1.0, 0.0, True),
-        270.0: LongPeriodExpectation('heave', 270.0, 1.0, 0.0, True),
-    },
-    'roll': {
-        0.0: LongPeriodExpectation('roll', 0.0, 0.0, 0.0, False),
-        180.0: LongPeriodExpectation('roll', 180.0, 0.0, 0.0, False),
-        90.0: LongPeriodExpectation('roll', 90.0, 1.0, 90.0, True),    # Beam from starboard (ISO = -Orcina)
-        270.0: LongPeriodExpectation('roll', 270.0, 1.0, -90.0, True), # Beam from port
-    },
-    'pitch': {
-        0.0: LongPeriodExpectation('pitch', 0.0, 1.0, -90.0, True),    # Head seas (ISO = -Orcina)
-        180.0: LongPeriodExpectation('pitch', 180.0, 1.0, 90.0, True), # Following seas
-        90.0: LongPeriodExpectation('pitch', 90.0, 0.0, 0.0, False),
-        270.0: LongPeriodExpectation('pitch', 270.0, 0.0, 0.0, False),
-    },
-    'yaw': {
-        0.0: LongPeriodExpectation('yaw', 0.0, 0.0, 0.0, False),
-        180.0: LongPeriodExpectation('yaw', 180.0, 0.0, 0.0, False),
-        90.0: LongPeriodExpectation('yaw', 90.0, 0.0, 0.0, False),
-        270.0: LongPeriodExpectation('yaw', 270.0, 0.0, 0.0, False),
-    },
+# A lead has the opposite sign to a lag for the same axes and wave heading.
+LONG_PERIOD_EXPECTATIONS_ISO = {
+    dof: {
+        heading: replace(check, expected_phase=-check.expected_phase)
+        for heading, check in by_heading.items()
+    }
+    for dof, by_heading in LONG_PERIOD_EXPECTATIONS_ORCINA.items()
 }
+
+# Very long waves: the hull follows the water surface. With wave travel direction
+# beta from the bow towards port, horizontal motion projects on the hull axes as
+# (cos beta, sin beta) of the unit amplitude, and the surface slope as
+# (cos beta, sin beta) of k a. At the cardinal headings these reduce to the table
+# above. Crest-relative lag when the projection is positive; a negative projection
+# reverses the phase by 180 degrees.
+_OBLIQUE_PROJECTION = {
+    'surge': (np.cos, 90.0),
+    'sway': (np.sin, 90.0),
+    'roll': (np.sin, 90.0),
+    'pitch': (np.cos, -90.0),
+}
+
+
+def _oblique_expectation(
+    dof: str, heading: float, convention: PhaseConvention = PhaseConvention.ORCINA
+) -> LongPeriodExpectation:
+    """Project surge, sway, roll or pitch at a finite real oblique heading in degrees.
+
+    Accept Orcina lags or ISO_6954 leads. The caller uses the cardinal table
+    for exact multiples of 90 degrees. Every oblique projection is active.
+    """
+    if not isinstance(dof, str) or dof not in _OBLIQUE_PROJECTION:
+        raise ValueError(f"No long-wave projection for {dof!r}")
+    if convention is not PhaseConvention.ORCINA and convention is not PhaseConvention.ISO_6954:
+        raise ValueError(f"Unsupported phase convention {convention!r}")
+    heading = validate.finite("heading", heading)
+    project, lag = _OBLIQUE_PROJECTION[dof]
+    projection = float(project(np.deg2rad(heading)))
+    phase = lag if projection > 0 else -lag
+    if convention is PhaseConvention.ISO_6954:
+        phase = -phase
+    return LongPeriodExpectation(dof, heading, abs(projection), phase, is_active=True)
+
 
 # Default for backward compatibility (Orcina/OrcaFlex)
 LONG_PERIOD_EXPECTATIONS = LONG_PERIOD_EXPECTATIONS_ORCINA
@@ -644,13 +656,14 @@ class RAODataValidators:
             timestamp=datetime.now()
         )
 
-        # Auto-detect phase convention from data or source file if not specified
-        if phase_convention is None:
-            phase_convention = self._detect_phase_convention(source_file, rao_data)
-        report.phase_convention = phase_convention
-
         # Extract RAO data from OrcaFlex structure
         try:
+            # Auto-detect phase convention from data or source file if not
+            # specified. An explicit but unreadable declaration is refused.
+            if phase_convention is None:
+                phase_convention = self._detect_phase_convention(source_file, rao_data)
+            report.phase_convention = phase_convention
+
             extracted = self._extract_orcaflex_raos(rao_data)
             if extracted is None:
                 report.validation.add_error("Could not extract RAO data from input structure")
@@ -707,26 +720,41 @@ class RAODataValidators:
         """Auto-detect phase convention from RAO data or source file.
 
         Priority:
-        1. Explicit RAOPhaseConvention field in data (if present)
+        1. Explicit RAOPhaseConvention field in data (if present). It must be
+           a string naming leads or lags (lead, leading, lag, lagging; case
+           and surrounding spaces ignored). Any other value, including null,
+           raises ValueError rather than falling back to a default.
         2. File extension heuristics
         3. Default to Orcina
 
         Args:
-            source_file: Path to the source file.
-            rao_data: Optional RAO data dictionary to check for explicit convention.
+            source_file: Source path as text, or an empty string.
+            rao_data: Optional OrcaFlex dictionary with one vessel type.
+                Only that vessel's own declaration sets its phase sense.
 
         Returns:
             Detected phase convention.
         """
-        # Priority 1: Check for explicit RAOPhaseConvention in data
-        if rao_data:
-            convention_str = self._find_phase_convention_in_data(rao_data)
-            if convention_str:
-                convention_lower = convention_str.lower().strip()
-                if convention_lower in ('leads', 'lead', 'leading'):
+        if not isinstance(source_file, str):
+            raise TypeError("Expected a source path string")
+        if rao_data is not None:
+            vessels = rao_data["VesselTypes"]
+            if not isinstance(vessels, list) or len(vessels) != 1:
+                raise ValueError("Expected exactly one vessel type")
+            vessel = vessels[0]
+            if not isinstance(vessel, dict):
+                raise ValueError("Expected a vessel type mapping")
+            if "RAOPhaseConvention" in vessel:
+                declared = vessel["RAOPhaseConvention"]
+                # Orcina, Vessel types: Conventions. The phase sense reverses
+                # the reading, so an unreadable declaration is not a default.
+                sense = declared.lower().strip() if isinstance(declared, str) else None
+                if sense in ('leads', 'lead', 'leading'):
                     return PhaseConvention.ISO_6954
-                elif convention_lower in ('lags', 'lag', 'lagging'):
+                if sense in ('lags', 'lag', 'lagging'):
                     return PhaseConvention.ORCINA
+                raise ValueError(
+                    f"RAOPhaseConvention={declared!r} is not converted; expected leads or lags")
 
         # Priority 2: File extension heuristics
         if not source_file:
@@ -758,123 +786,183 @@ class RAODataValidators:
         # Default to Orcina for unknown sources
         return PhaseConvention.ORCINA
 
-    def _find_phase_convention_in_data(self, data: Dict[str, Any]) -> Optional[str]:
-        """Recursively search for RAOPhaseConvention field in data.
-
-        Args:
-            data: Dictionary to search.
-
-        Returns:
-            Convention string if found, None otherwise.
-        """
-        if not isinstance(data, dict):
-            return None
-
-        # Check direct keys
-        if 'RAOPhaseConvention' in data:
-            return str(data['RAOPhaseConvention'])
-
-        # Check VesselTypes
-        if 'VesselTypes' in data and isinstance(data['VesselTypes'], list):
-            for vessel_type in data['VesselTypes']:
-                if isinstance(vessel_type, dict) and 'RAOPhaseConvention' in vessel_type:
-                    return str(vessel_type['RAOPhaseConvention'])
-
-        # Recurse into nested dictionaries
-        for key, value in data.items():
-            if isinstance(value, dict):
-                result = self._find_phase_convention_in_data(value)
-                if result:
-                    return result
-            elif isinstance(value, list):
-                for item in value:
-                    if isinstance(item, dict):
-                        result = self._find_phase_convention_in_data(item)
-                        if result:
-                            return result
-
-        return None
-
     def _extract_orcaflex_raos(
         self,
         rao_data: Dict[str, Any]
     ) -> Optional[Tuple[np.ndarray, np.ndarray, Dict[str, Dict[float, Tuple[np.ndarray, np.ndarray]]]]]:
         """Extract RAO arrays from OrcaFlex YAML structure.
 
-        Supports two OrcaFlex formats:
-        1. Standard format: RAODirection, RAOPeriodOrFrequency, RAOSurgeAmp, RAOSurgePhase, ...
-           where data rows are: [period, surge_amp, surge_phase, sway_amp, ...]
-        2. Alternative format: Direction, Period, Amplitude (nested), Phase (nested)
+        Accept a dictionary with exactly one vessel type and one draught.
+        Combined rows must name RAOPeriodOrFrequency (or RAOPeriodOrFreq)
+        and all six RAO motion Amp and Phase pairs exactly once, in any
+        order. The alternate layout uses Period, Amplitude and Phase.
+
+        Each table must give RAODirection or Direction. Accept finite real
+        headings in degrees, unique modulo 360, and
+        matching grids of unique positive periods (s) or nonnegative
+        frequencies (Hz or rad/s). Zero frequency means infinite period.
+        Require finite nonnegative amplitudes and finite phases for all six
+        motions, or flat heave vectors. Numeric fields reject booleans, nulls,
+        masks, time values, complex values and text via common.validate.
+
+        General.UnitsSystem supports SI (metres, default) and US (feet).
+        RAOOrigin and PhaseOrigin are finite real (x, y, z) vectors in
+        model length units. An omitted RAOOrigin defaults to (0, 0, 0)
+        and an omitted PhaseOrigin to RAOOrigin. Horizontal coordinates
+        must match because the phase checks assume no wave travel time.
+        Only an absent RAOWaveUnit assumes rotations per unit maximum slope.
+        "amplitude" requires finite periods and uses the deep-water slope
+        k = omega^2 / g per metre. Rotation and phase angles accept degrees
+        (default) or radians. RAOPhaseRelativeToConvention can be "crest"
+        (default) or "trough". A trough or a reversed Orcina positive axis
+        adds 180 degrees to the corresponding phase.
 
         Returns:
             Tuple of (periods, headings, rao_arrays) where rao_arrays is:
             {dof: {heading: (amplitude_array, phase_array)}}
         """
         try:
-            # Navigate to DisplacementRAOs
-            vessel_types = rao_data.get('VesselTypes', [])
-            if not vessel_types:
-                return None
+            # Conventions belong to a vessel type and RAOs to one draught.
+            # A single report cannot describe a choice between several sets.
+            vessel_types = rao_data["VesselTypes"]
+            if not isinstance(vessel_types, list) or len(vessel_types) != 1:
+                raise ValueError("Expected exactly one vessel type")
+            vessel = vessel_types[0]
+            draughts = vessel["Draughts"]
+            if not isinstance(draughts, list) or len(draughts) != 1:
+                raise ValueError("Expected exactly one draught")
+            disp_raos = draughts[0]["DisplacementRAOs"]
+            raos_list = disp_raos["RAOs"]
+            if not isinstance(raos_list, list) or not raos_list:
+                raise ValueError("Expected displacement RAO tables")
 
-            draughts = vessel_types[0].get('Draughts', [])
-            if not draughts:
-                return None
-
-            disp_raos = draughts[0].get('DisplacementRAOs', {})
-            raos_list = disp_raos.get('RAOs', [])
-            if not raos_list:
-                return None
-
-            # DOF mapping (OrcaFlex order)
-            dof_names = ['surge', 'sway', 'heave', 'roll', 'pitch', 'yaw']
+            # Orcina, Vessel types: RAOs, RAO phase origin. The crest reaches
+            # horizontally displaced origins at different times in general.
+            origin = validate.finite_values("RAOOrigin", disp_raos.get("RAOOrigin", (0, 0, 0)))
+            phase_origin = validate.finite_values("PhaseOrigin", disp_raos.get("PhaseOrigin", origin))
+            if origin.shape != (3,) or phase_origin.shape != (3,):
+                raise ValueError("RAOOrigin and PhaseOrigin must each have three coordinates")
+            if not np.array_equal(origin[:2], phase_origin[:2]):
+                raise ValueError("Horizontal offsets between RAOOrigin and PhaseOrigin are unsupported")
 
             # Build RAO arrays by DOF and heading
             rao_arrays: Dict[str, Dict[float, Tuple[np.ndarray, np.ndarray]]] = {
-                dof: {} for dof in dof_names
+                dof: {} for dof in _MOTIONS
             }
 
-            # OrcaFlex vessel conventions apply to both table layouts.
-            axis = vessel_types[0].get("WavesReferredToBy", "period (s)")
-            angles = vessel_types[0].get("RAOPhaseUnitsConvention", "degrees")
-            if angles not in ("degrees", "radians"):
-                raise ValueError(f"Unknown RAOPhaseUnitsConvention {angles!r}")
+            # OrcaFlex vessel conventions apply to both table layouts. An absent
+            # key keeps the earlier reading: rotations per unit maximum wave
+            # slope, degrees, phases relative to the crest, Orcina positive axes.
+            def convention(key, default, allowed):
+                value = vessel.get(key, default)
+                if not isinstance(value, str) or value.strip() not in allowed:
+                    raise ValueError(f"{key}={value!r} is not converted; expected one of {allowed}")
+                return value.strip()
+
+            axis = convention("WavesReferredToBy", "period (s)",
+                              ("period (s)", "frequency (Hz)", "frequency (rad/s)"))
+            angles = convention("RAOPhaseUnitsConvention", "degrees", ("degrees", "radians"))
+            # Orcina vessel type conventions: rotations per unit wave amplitude
+            # are dimensional. The long-period limits are per unit maximum slope
+            # k a, with the deep-water wavelength (omega^2 = g k).
+            per_amplitude = "RAOWaveUnit" in vessel
+            if per_amplitude:
+                convention("RAOWaveUnit", None, ("amplitude",))
+            system = rao_data.get("General", {}).get("UnitsSystem", "SI")
+            if not isinstance(system, str) or system not in _METRES_PER_UNIT:
+                raise ValueError(f"Unsupported General.UnitsSystem {system!r}")
+            rotation_units = convention("RAOResponseUnits", "degrees", ("degrees", "radians"))
+            # A trough reference or a reversed positive direction shifts the
+            # phase by 180 degrees; zero-crossing references are not converted.
+            shift = {dof: 0.0 for dof in _MOTIONS}
+            if convention("RAOPhaseRelativeToConvention", "crest", ("crest", "trough")) == "trough":
+                shift = {dof: 180.0 for dof in _MOTIONS}
+            for key, dof, used, opposite in (
+                ("SurgePositive", "surge", "forward", "aft"),
+                ("SwayPositive", "sway", "port", "starboard"),
+                ("HeavePositive", "heave", "up", "down"),
+                ("RollPositiveStarboard", "roll", "down", "up"),
+                ("PitchPositiveBow", "pitch", "down", "up"),
+                ("YawPositiveBow", "yaw", "port", "starboard"),
+            ):
+                if convention(key, used, (used, opposite)) == opposite:
+                    shift[dof] += 180.0
 
             periods = None
             headings = set()
             for entry in raos_list:
-                heading = float(entry.get("RAODirection", entry.get("Direction", 0)))
-                headings.add(heading)
-                key = next((k for k in entry if "RAOPeriodOrFreq" in k), None)
-                if key:
-                    rows = np.asarray(entry[key], dtype=float)
-                    if rows.ndim != 2 or rows.shape[1] < 13:
-                        raise ValueError("Incomplete displacement RAO row")
-                    grid = rows[:, 0]
-                    amplitudes = rows[:, 1:13:2].T
-                    phases = rows[:, 2:13:2].T
-                    names = dof_names
+                if not isinstance(entry, dict):
+                    raise ValueError("Expected a displacement RAO table mapping")
+                # Orcina, RAO quality checks: the long-wave limits depend on
+                # the wave direction, so a table without one is not checked.
+                if "RAODirection" in entry:
+                    direction = entry["RAODirection"]
+                elif "Direction" in entry:
+                    direction = entry["Direction"]
                 else:
-                    grid = np.asarray(entry["Period"], dtype=float)
-                    amplitudes = np.asarray(entry["Amplitude"], dtype=float)
-                    names = ["heave"] if amplitudes.ndim == 1 else dof_names
+                    raise ValueError("Each displacement RAO table needs RAODirection or Direction")
+                degrees = validate.finite("RAODirection", direction)
+                # Reduce the decimal input before rounding the remainder to float.
+                # Binary 360.1 % 360 would otherwise differ from 0.1.
+                heading = float(Fraction(str(degrees)) % 360)
+                if heading in headings:
+                    raise ValueError(f"Direction {heading:g} given twice")
+                headings.add(heading)
+                fields = entry.keys() - {"RAODirection", "Direction"}
+                if len(fields) == 1:
+                    # Orcina text data files assign columns in header order.
+                    (header,) = fields
+                    if not isinstance(header, str):
+                        raise ValueError("Expected a text displacement RAO header")
+                    columns = [name.strip() for name in header.split(",")]
+                    if "RAOPeriodOrFreq" in columns:
+                        columns[columns.index("RAOPeriodOrFreq")] = "RAOPeriodOrFrequency"
+                    if sorted(columns) != sorted(_RAO_COLUMNS):
+                        raise ValueError("Expected one wave coordinate and six RAO amplitude/phase pairs")
+                    rows = validate.finite_values("displacement RAO rows", entry[header])
+                    if rows.ndim != 2 or rows.shape[1] != len(columns):
+                        raise ValueError("Displacement RAO row does not match its header")
+                    rows = rows[:, [columns.index(name) for name in _RAO_COLUMNS]]
+                    grid = rows[:, 0]
+                    amplitudes = validate.non_negative_values("RAO amplitudes", rows[:, 1::2].T)
+                    phases = rows[:, 2::2].T
+                    names = _MOTIONS
+                elif fields == {"Period", "Amplitude", "Phase"}:
+                    grid = validate.finite_values("Period", entry["Period"])
+                    amplitudes = validate.non_negative_values("Amplitude", entry["Amplitude"])
+                    names = ["heave"] if amplitudes.ndim == 1 else _MOTIONS
                     amplitudes = np.atleast_2d(amplitudes)
-                    phases = np.atleast_2d(np.asarray(entry["Phase"], dtype=float))
+                    phases = np.atleast_2d(validate.finite_values("Phase", entry["Phase"]))
+                else:
+                    raise ValueError("Expected a single displacement RAO table per direction")
 
                 if (grid.ndim != 1 or not grid.size or amplitudes.shape != phases.shape
-                        or amplitudes.shape[1:] != grid.shape or not np.isfinite(amplitudes).all()
-                        or not np.isfinite(phases).all()):
+                        or amplitudes.shape != (len(names), grid.size)):
                     raise ValueError("Expected matching samples with finite amplitudes and phases")
                 if angles == "radians":
                     phases = np.rad2deg(phases)
-                if axis in ("frequency (Hz)", "frequency (rad/s)"):
-                    if not np.isfinite(grid).all() or (grid < 0).any():
-                        raise ValueError("Expected finite nonnegative wave frequencies")
+                if axis != "period (s)":
+                    validate.non_negative_values("wave frequencies", grid)
                     scale = 1 if axis == "frequency (Hz)" else 2 * np.pi
                     grid = np.divide(scale, grid, out=np.full_like(grid, np.inf), where=grid != 0)
-                elif axis != "period (s)":
-                    raise ValueError(f"Unknown WavesReferredToBy {axis!r}")
                 if not (grid > 0).all():
                     raise ValueError("Expected positive wave periods")
+                # Repeated coordinates make peak detection depend on sort order.
+                if np.unique(grid).size != grid.size:
+                    raise ValueError("Repeated wave period or frequency in one direction")
+                if per_amplitude:
+                    if not np.isfinite(grid).all():
+                        raise ValueError(
+                            "Rotations per unit amplitude at an infinite period have no slope value")
+                    # k is in rad/m. Use one model length unit of wave amplitude.
+                    slope = (2 * np.pi / grid) ** 2 / _G_N * _METRES_PER_UNIT[system]
+                    if rotation_units == "degrees":
+                        slope = np.rad2deg(slope)
+                    amplitudes = amplitudes.copy()
+                    for row, dof in enumerate(names):
+                        if dof in ("roll", "pitch", "yaw"):
+                            amplitudes[row] = amplitudes[row] / slope
+                phases = phases + np.array([shift[dof] for dof in names])[:, None]
 
                 # All checks index a shared period axis. Sort each heading's
                 # observations with its own coordinates before comparing grids.
@@ -1004,6 +1092,8 @@ class RAODataValidators:
                     continue
 
                 expectation = dof_expectations[nearest_cardinal]
+                if dof in _OBLIQUE_PROJECTION and heading % 90:
+                    expectation = _oblique_expectation(dof, heading, phase_convention)
                 if dof == "yaw" and heading % 90:
                     # Orcina RAO quality checks, slender hulls with rotations
                     # normalized by wave slope. Other hulls have no such limit.

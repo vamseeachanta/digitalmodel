@@ -266,11 +266,14 @@ def main():
                     quiet=args.quiet,
                 )
 
-                # Check status
-                if report.overall_status == "FAIL":
-                    all_passed = False
-                    failed_files += 1
-                elif report.overall_status == "WARNING" and args.fail_on_warning:
+                # Only PASS (or WARNING without --fail-on-warning) passes.
+                # UNKNOWN means the data could not be checked, e.g. a
+                # rejected extraction, so it fails like FAIL does.
+                passed = report.overall_status == "PASS" or (
+                    report.overall_status == "WARNING" and not args.fail_on_warning)
+                if not passed:
+                    if not args.quiet and report.overall_status == "UNKNOWN":
+                        print(f"NOT EVALUATED: {rao_file} produced no valid checks")
                     all_passed = False
                     failed_files += 1
 
