@@ -306,6 +306,7 @@
   "flexibility": {
     "findings": {
       "f15_subnormal_leg": "ValueError: leg_length_m squared underflows a float",
+      "f16_cube_overflow": "ValueError: leg_length_m cubed overflows a float",
       "f16_huge_leg": "ValueError: leg_length_m squared overflows a float",
       "f17_bool_leg": "ValueError: leg_lengths_m must be a finite positive number",
       "f17_string_legs": "ValueError: leg_lengths_m must be a sequence of numbers, not a string"
@@ -341,7 +342,7 @@
       "nominal_wall_adequate": true,
       "notes": [
         "Assumed ASME B31.3 319.4.1 criterion with the caller's constant K1 = 213.2 and resultant movement 37.44 mm under uniform temperature change between fixed anchors. The screen assumes a two-anchor layout with no intermediate restraint.",
-        "Guided-cantilever utilisation 2.56 > 1 on the 3 m leg: at least 4.80 m is required, or an expansion loop or joint.",
+        "Guided-cantilever utilisation 2.56 > 1 on the 3 m leg: at least 4.802 m is required, or an expansion loop or joint.",
         "Every leg is screened against the whole free growth of the run; growth shared between legs is not credited."
       ],
       "pressure_design_thickness_mm": 1.212536023055,

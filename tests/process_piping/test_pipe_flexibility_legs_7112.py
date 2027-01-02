@@ -60,7 +60,7 @@ def test_underflowing_leg_is_a_value_error(leg):
 
 
 @pytest.mark.parametrize("leg", [
-    1e300,  # F16: L^3 raised OverflowError in the anchor force.
+    1e300,  # F16: L^2 raised OverflowError before the force calculation.
     1e200,  # L^2 overflows in the bending stress.
 ])
 def test_overflowing_leg_is_a_value_error(leg):

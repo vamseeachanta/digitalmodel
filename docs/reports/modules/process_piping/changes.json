@@ -85,12 +85,12 @@
     "revision": "Q"
   },
   {
-    "change": "Adds pipe_flexibility.py: one synthetic NPS 6 run of developed length 30 m, worked by hand through the B31.3 eq. (3a) wall and its inverse MAWP, free thermal growth, the 302.3.5(d) eq. (1a) allowable stress range, the guided-cantilever stress, required leg and anchor force of a 6 m and a 3 m leg, and the 319.4.1 criterion with a caller K1 (H18). Binds main commit e7a6106e, which holds every bound byte. The review found three defects, left open here (F15 to F17): a subnormal leg raises ZeroDivisionError, a 1e300 m leg raises OverflowError, and a string or bool leg list is accepted. No earlier reported value changes.",
+    "change": "Adds pipe_flexibility.py: one synthetic NPS 6 run of developed length 30 m, worked by hand through the B31.3 eq. (3a) wall and its inverse MAWP, free thermal growth, the 302.3.5(d) eq. (1a) allowable stress range, the guided-cantilever stress, required leg and anchor force of a 6 m and a 3 m leg, and the 319.4.1 criterion with a caller K1 (H18). Binds main commit e7a6106e, which holds every bound byte. The review left F15 to F17 open. A leg of 1e-200 m is a normal float whose square rounds to zero, causing ZeroDivisionError. Squaring a 1e300 m leg raises OverflowError. A string or bool leg list is accepted. No earlier reported value changes.",
     "date": "2026-12-26",
     "revision": "R"
   },
   {
-    "change": "Fix F15 to F17: guided_cantilever_leg raised ZeroDivisionError for a leg of 1e-200 m, whose square underflowed to 0.0, and OverflowError for a leg of 1e300 m, whose cube overflowed; a subnormal square lost precision. screen_flexibility iterated the string \"6\" into one 6 m leg and read [True] as a 1 m leg. Each is now refused with ValueError. Binds branch commit 4580f74a, which holds the new pipe_flexibility.py. No reported value changes.",
+    "change": "Fixes F15 to F17. In guided_cantilever_leg the square of 1e-200 m rounded to zero and caused ZeroDivisionError. The square of 1e-160 m was subnormal. A leg of 1e300 m overflowed L² in the stress calculation. A separate leg of 1e110 m overflowed L³ in the anchor force. Both raised OverflowError. screen_flexibility iterated the string \"6\" into one 6 m leg and read [True] as a 1 m leg. Each is now refused with ValueError. Binds branch commit 4580f74a, which holds the new pipe_flexibility.py. No reported value changes.",
     "date": "2026-12-26",
     "revision": "S"
   },
@@ -158,5 +158,10 @@
     "change": "Records the floater input checks for pump supply categories, node elevations and malformed ring or pump inputs. The manifest lists the changes to floater_screen.py and the report test since the reviewed revision. The worked results are unchanged.",
     "date": "2027-01-01",
     "revision": "AF"
+  },
+  {
+    "change": "Corrects the H18 method to use fixed-anchor movement for the assumed criterion and developed growth for leg loads. At three decimal places the ordered wall must be at least 3.101 mm and the leg at least 4.802 m. The screen note now rounds the leg up. The 3 m leg still fails. Clarifies the first failing powers in F15 and F16.",
+    "date": "2027-01-01",
+    "revision": "AG"
   }
 ]
