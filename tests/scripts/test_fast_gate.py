@@ -859,6 +859,65 @@ def test_pr_runner_rejects_invalid_partition(select_for, runner, count):
         select_for(["README.md"], "--runner", str(runner), "--runner-count", str(count))
 
 
+def test_runner_split_gathers_files_that_share_a_setup_step():
+    # Before #5509 the three short history readers went to three runners, and each
+    # paid the fetch of main's history (88 file seconds here). Charged once per
+    # runner, they share one runner beside the 100 s file: 100 s, not 109 s.
+    times = {"a": 100, "b": 20, "c": 20, "d": 20, "h1": 1, "h2": 1, "h3": 1}
+    setup = {"history": ({"h1", "h2", "h3"}, 88.0)}
+    assert fast_gate.split_tests(list(times), times, 4, setup) == (
+        {"a"}, {"h1", "h2", "h3"}, {"b", "d"}, {"c"})
+    # Without set-up costs the split is unchanged.
+    assert fast_gate.split_tests(list(times), times, 4) == (
+        {"a"}, {"b", "h1"}, {"c", "h2"}, {"d", "h3"})
+    # Where paying twice finishes sooner (189 s against 191 s), the plain split stays.
+    times.update(b=100, c=100, d=100)
+    assert fast_gate.split_tests(list(times), times, 4, setup) == fast_gate.split_tests(list(times), times, 4)
+
+
+def test_runner_split_pays_a_setup_twice_when_that_is_shorter():
+    # 400 + 88 = 488 is more than the even share (244), so the files go one by one.
+    times = {"h1": 200, "h2": 200}
+    setup = {"history": ({"h1", "h2"}, 88.0)}
+    assert fast_gate.split_tests(["h1", "h2"], times, 2, setup) == ({"h1"}, {"h2"})
+    # A node id counts as its file.
+    setup = {"history": ({"h"}, 88.0)}
+    assert fast_gate.split_tests(["a", "h::one", "h::two", "b"], {"a": 5, "b": 5, "h": 1}, 2, setup) == (
+        {"h::one", "h::two"}, {"a", "b"})
+
+
+def test_runner_split_bundles_a_setup_group_exactly_on_the_even_share():
+    # Three 1 s readers (each 10 steps of 0.1 s) and 88 s of set-up make 91 s;
+    # with four 68.25 s files the even share is (273 + 3 + 88) / 4 = 91 s.
+    step = sum([0.1] * 10)
+    times = {"a": 68.25, "b": 68.25, "c": 68.25, "d": 68.25, "h1": step, "h2": step, "h3": step}
+    setup = {"history": ({"h1", "h2", "h3"}, 88.0)}
+    assert fast_gate.split_tests(list(times), times, 4, setup) == (
+        {"h1", "h2", "h3"}, {"a", "d"}, {"b"}, {"c"})
+    # Just past the share the readers go one by one, and each pays the fetch.
+    times.update(a=68.0, b=68.0, c=68.0, d=68.0)
+    assert fast_gate.split_tests(list(times), times, 4, setup) == (
+        {"h1", "c"}, {"h2", "d"}, {"h3"}, {"a", "b"})
+
+
+def test_setup_needs_name_the_files_of_each_setup_step(tmp_path):
+    reader = tmp_path / "tests/test_reader.py"
+    reader.parent.mkdir()
+    reader.write_text("from x import legacy_evidence\n", encoding="utf-8")
+    (tmp_path / "tests/test_plain.py").write_text("# legacy_evidence in a comment\n", encoding="utf-8")
+    selected = ["tests/test_reader.py::one", "tests/test_plain.py", "tests/cfd.py",
+                "tests/report_pack/test_pdf.py", "tests/docs/test_source_locators.py"]
+    owners = {"shards": {"solver-smoke": {"tests": ["tests/cfd.py"], "extras": ["cfd"]}}}
+    needs = fast_gate.setup_needs(selected, owners, tmp_path)
+    assert {kind: files for kind, (files, _) in needs.items()} == {
+        "history": {"tests/test_reader.py"}, "gmsh": {"tests/cfd.py"},
+        "browser": {"tests/report_pack/test_pdf.py"}}
+    assert {kind: cost for kind, (_, cost) in needs.items()} == {
+        kind: seconds * fast_gate.SETUP_WORKERS for kind, seconds in fast_gate.SETUP_SECONDS.items()}
+    assert fast_gate.setup_needs([], owners, tmp_path) == {
+        kind: (set(), seconds * fast_gate.SETUP_WORKERS) for kind, seconds in fast_gate.SETUP_SECONDS.items()}
+
+
 def test_four_runner_split_keeps_nodes_and_empty_shards():
     assert fast_gate.split_tests(["a::one", "a::two", "b"], {}, 4) == (
         {"a::one", "a::two"}, {"b"}, set(), set())

@@ -79,6 +79,7 @@ import ast
 from functools import lru_cache
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -106,6 +107,15 @@ TEST_NAME = re.compile(r"(?:^|/)(?:test_[^/]*|[^/]*_test)\.py$")
 NODE_TESTS = {"tests/docs/test_source_locators.py"}
 # Tests that print a report to PDF in a browser; the workflow opens it once before them.
 BROWSER_TESTS = "tests/report_pack/"
+# Shards whose tests need the Gmsh runtime libraries.
+GMSH_SHARDS = {"solver-smoke", "specialized"}
+# Wall seconds of the per-runner set-up steps of pr-fast.yml: medians of 160 PR
+# runner jobs on 31 Dec 2026 ("Fetch the history of main", "Install Gmsh runtime
+# libraries", "Open the browser once before the report tests"). The runner splits
+# files by nightly file time, which pytest-xdist spreads over the runner's cores
+# (4 on a hosted Linux runner), so one wall second costs SETUP_WORKERS file seconds.
+SETUP_SECONDS = {"history": 22.0, "gmsh": 8.0, "browser": 29.0}
+SETUP_WORKERS = 4
 SERIAL_MAX_FILES = 8  # run up to this many selected files in one process
 CI_PATHS = (".github/", "scripts/ci/", "tests/DOMAINS.md", "tests/OWNERS.toml", ".claude/quality-gates.yaml")
 LISTED = 200  # paths listed in the JSON record; counts are always complete
@@ -388,15 +398,44 @@ def needs(selected: set[str], owners: dict) -> dict:
         "shards": involved,
         "extras": extras,
         "node": bool(NODE_TESTS & files),
-        "gmsh": bool({"solver-smoke", "specialized"} & set(involved)),
+        "gmsh": bool(GMSH_SHARDS & set(involved)),
         "browser": any(path.startswith(BROWSER_TESTS) for path in selected),
     }
 
 
-def split_tests(selected: list[str], durations: dict[str, float], runner_count: int = 2) -> tuple[set[str], ...]:
-    """Assign longest files first, keeping all node IDs of a file on one runner."""
+def setup_needs(selected: list[str], owners: dict, root: Path = ROOT) -> dict[str, tuple[set[str], float]]:
+    """The files that need each per-runner set-up step, with its cost in file seconds.
+
+    The same tests as the ``history``, ``gmsh`` and ``browser`` outputs of a runner."""
+    files = sorted({test.partition("::")[0] for test in selected})
+    # Code that uses a reader names it, so only files whose text does are parsed.
+    named = [path for path in files if (root / path).is_file() and any(map(
+        (root / path).read_text(encoding="utf-8", errors="replace").__contains__, HISTORY_READERS))]
+    gmsh = {path for name in GMSH_SHARDS for path in owners["shards"].get(name, {}).get("tests", [])}
+    kinds = {
+        "history": {path for path in named if needs_history([path], root)},
+        "gmsh": gmsh.intersection(files),
+        "browser": {path for path in files if path.startswith(BROWSER_TESTS)},
+    }
+    return {kind: (kinds[kind], seconds * SETUP_WORKERS) for kind, seconds in SETUP_SECONDS.items()}
+
+
+def split_tests(selected: list[str], durations: dict[str, float], runner_count: int = 2,
+                setup: dict[str, tuple[set[str], float]] | None = None) -> tuple[set[str], ...]:
+    """Assign longest files first, keeping all node IDs of a file on one runner.
+
+    ``setup`` maps a set-up step to the files that need it and its cost. A runner
+    pays a step's cost once, before its first file that needs it. Files that need
+    the same steps move as one bundle when the bundle with its set-up is no longer
+    than the shortest possible slowest runner: an even share of the work, or the
+    longest file with its set-up (a bundle on that limit counts as within it); otherwise
+    they go one by one and each runner counts the steps it has not yet paid.
+    The split whose slowest runner finishes first, set-up included, is kept; on
+    a tie, the one that counts set-up. Within a split, ties go to the runner with
+    fewer files, then the lower runner number."""
     if runner_count < 1:
         raise ValueError("runner_count must be positive")
+    setup = setup or {}
     by_file: dict[str, set[str]] = {}
     for test in selected:
         by_file.setdefault(test.partition("::")[0], set()).add(test)
@@ -405,15 +444,51 @@ def split_tests(selected: list[str], durations: dict[str, float], runner_count: 
     known = [durations[path] for path in by_file if durations.get(path, 0) > 0]
     fallback = median(known) if known else 0
     costs = {path: durations.get(path, fallback) for path in by_file}
-    runners = tuple(set() for _ in range(runner_count))
+    steps = {path: frozenset(kind for kind, (files, _) in setup.items() if path in files) for path in by_file}
+    aware, slowest = assign_files(costs, steps, setup, runner_count, bundle=True)
+    if setup:
+        plain, _ = assign_files(costs, {path: frozenset() for path in costs}, {}, runner_count, bundle=False)
+        charged = max(sum(costs[path] for path in part) +
+                      sum(setup[kind][1] for kind in set().union(*(steps[path] for path in part)))
+                      for part in plain)
+        if charged < slowest and not math.isclose(charged, slowest, rel_tol=1e-9):
+            aware = plain
+    return tuple({test for path in part for test in by_file[path]} for part in aware)
+
+
+def assign_files(costs: dict[str, float], steps: dict[str, frozenset], setup: dict[str, tuple[set[str], float]],
+                 runner_count: int, bundle: bool) -> tuple[list[set[str]], float]:
+    """Files per runner, longest first, and the slowest runner's file seconds."""
+    # No split finishes before an even share or before its longest file with its set-up.
+    used = set().union(*steps.values())
+    share = max([(sum(costs.values()) + sum(setup[kind][1] for kind in used)) / runner_count,
+                 *(costs[path] + sum(setup[kind][1] for kind in steps[path]) for path in costs)])
+    groups: dict[frozenset, list[str]] = {}
+    for path in costs:
+        groups.setdefault(steps[path], []).append(path)
+    items = []  # (files, file seconds, set-up steps)
+    for kinds, paths in groups.items():
+        whole = sum(costs[path] for path in paths) + sum(setup[kind][1] for kind in kinds)
+        if bundle and kinds and (whole < share or math.isclose(whole, share, rel_tol=1e-9)):
+            items.append((sorted(paths), sum(costs[path] for path in paths), kinds))
+        else:
+            items.extend(([path], costs[path], kinds) for path in paths)
+    runners: list[set[str]] = [set() for _ in range(runner_count)]
     seconds = [0.0] * runner_count
     counts = [0] * runner_count
-    for path in sorted(by_file, key=lambda path: (-costs[path], path)):
-        index = min(range(runner_count), key=lambda i: (seconds[i], counts[i]))
-        runners[index].update(by_file[path])
-        seconds[index] += costs[path]
-        counts[index] += 1
-    return runners
+    paid: list[set[str]] = [set() for _ in range(runner_count)]
+
+    def finish(i: int, cost: float, kinds: frozenset) -> float:
+        return seconds[i] + cost + sum(setup[kind][1] for kind in kinds - paid[i])
+
+    alone = {kinds: sum(setup[kind][1] for kind in kinds) for kinds in groups}
+    for paths, cost, kinds in sorted(items, key=lambda item: (-(item[1] + alone[item[2]]), item[0])):
+        index = min(range(runner_count), key=lambda i: (finish(i, cost, kinds), counts[i]))
+        seconds[index] = finish(index, cost, kinds)
+        runners[index].update(paths)
+        paid[index] |= kinds
+        counts[index] += len(paths)
+    return runners, max(seconds)
 
 
 def run_groups(selected: list[str], owners: dict, serial: list[str],
@@ -737,7 +812,8 @@ def command_select(args: argparse.Namespace) -> int:
         if args.runner is not None:
             if not 1 <= args.runner <= args.runner_count:
                 raise ValueError("--runner must be between 1 and --runner-count")
-            selected = split_tests(result["selected"], durations, args.runner_count)[args.runner - 1]
+            selected = split_tests(result["selected"], durations, args.runner_count,
+                                   setup_needs(result["selected"], owners))[args.runner - 1]
             result.update(all_selected=result["selected"], **needs(selected, owners))
             result["workflow_nodes"] = [node for node in nodes if node in selected]
             # Page comparisons are independent of pytest and run once per pull request.

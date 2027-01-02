@@ -21,7 +21,8 @@ name: PR fast gate
 #      Contracts and explicitly selected reference cases include slow tests.
 #
 # Each runner selects from the same merge commit, then takes its share by
-# file duration. The required check verifies all four results and exact coverage
+# file duration, counting each set-up step it runs (main's history, Gmsh, the
+# browser) once, so files that need one gather where that is faster. The required check verifies all four results and exact coverage
 # without another repository checkout.
 
 on:
