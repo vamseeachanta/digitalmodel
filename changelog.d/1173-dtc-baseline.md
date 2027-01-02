@@ -1,0 +1,1 @@
+- Check the DTC and KCS force accounting and prepare a staged resistance comparison with a fitted DTC control and a mesh check before each solve.

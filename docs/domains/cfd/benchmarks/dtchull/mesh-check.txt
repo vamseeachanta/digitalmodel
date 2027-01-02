@@ -1,0 +1,60 @@
+# OpenFOAM v2606 DTCHull serial mesh excerpts, 2027-01-01
+# log.blockMesh
+Build  : _481094f-20260618 OPENFOAM=2606 version=2606
+  nCells: 134064
+# log.refineMesh.6, final edge statistics
+    x aligned :  number:1022284	minLen:0.015625	maxLen:1
+    y aligned :  number:994463	minLen:0.015625	maxLen:1
+    z aligned :  number:1009296	minLen:0.014	maxLen:0.933497
+# log.snappyHexMesh
+Initial mesh : cells:968112  faces:2964798  points:1029358
+Snapped mesh : cells:766876  faces:2368071  points:836024
+patch faces        layers        overall thickness
+              target   mesh     [m]       [%]
+hull 27438    3        2.87     0.0196    95.6
+Layer mesh : cells:845539  faces:2608507  points:919139
+Finished meshing without any errors
+    faces with skewness > 4   (internal) or 20  (boundary) : 0
+# log.checkMesh
+    points:           919139
+    faces:            2608507
+    cells:            845539
+    hexahedra:     788132
+                    hull    27438    28830  ok (non-closed singly connected)
+    Mesh non-orthogonality Max: 69.9552 average: 6.61865
+ ***Max skewness = 5.23784, 1 highly skew faces detected which may impair the quality of the results
+Failed 1 mesh checks.
+# constant/polyMesh/boundary
+    hull
+    {
+        type            wall;
+        inGroups        1(wall);
+        nFaces          27438;
+        startFace       2581069;
+    }
+# constant/polyMesh/sets/skewFaces
+1(2581191)
+# checkMesh -writeSets obj, skewFaces.obj (m)
+v 5.35844 -0.413382 0.56451
+v 5.34411 -0.414994 0.564535
+v 5.34485 -0.415529 0.572289
+v 5.35955 -0.413934 0.572259
+# constant/polyMesh/points, nearest to (3, -0.5, z) for z = 0.22925, 0.244, 0.258 m
+494054 2.999999845 -0.494300857 0.229348393
+494070 2.999999908 -0.494318820 0.244140090
+494086 2.999999945 -0.494335486 0.258197828
+# log.setFields
+    Selected 500278/845539 cells
+    On patch hull set 11268 values
+# driver.log and log.redistributePar.decompose
+Running redistributePar (8 processes)
+pmix_ifinit: socket() failed with errno=1
+The PMIx server's listener thread failed to start. We cannot
+continue.
+# SHA-256
+7fbb7c4441506587cab1fc7464ae6765dfc1df56322668fb208db54e56675f7a  constant/triSurface/DTC-scaled.stl.gz
+1e5b1e2519f16cf4a3290640a5662b1747a4565828a7517c08f72d6cec1efd1a  constant/polyMesh/points
+1300d35ab63eff464c35b09452ec7311a4980d0bdf4604ed7f59be9d80f4b00d  constant/polyMesh/faces
+a3bfc093ce0e67e4014c9f7588d385c4fe3e51b0a9b01422f7a42b088897f432  constant/polyMesh/owner
+95943fdc41017b5080db3a38c75f64010bae3a871e24150dfae37ad5e5a3dc38  constant/polyMesh/neighbour
+671a045e9c64773d68359810b31ecdefb4ee06d9df5746e93a425ad4cb7b4d9e  constant/polyMesh/boundary

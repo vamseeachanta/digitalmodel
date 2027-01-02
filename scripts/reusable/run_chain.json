@@ -1,0 +1,9 @@
+{
+  "name": "run_chain",
+  "need": "Prepare the public DTCHull to KCS OpenFOAM v2606 resistance chain and reduce its force histories.",
+  "replaces": "Editing tutorial inputs, fitting separate hulls and comparing force windows by hand.",
+  "input": "A new case root for build, or one case directory for scripts/cfd/run_chain.sh and read.",
+  "output": "Hashed case inputs and resource estimates, then whole-model resistance and diagnostics.",
+  "example": "python scripts/reusable/run_chain.py build \"$TMPDIR/chain\"",
+  "minutes_saved_per_use": 0
+}

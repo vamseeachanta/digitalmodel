@@ -173,20 +173,18 @@ done
 
 tstage snappyHexMesh runApplication snappyHexMesh -overwrite
 
-# checkMesh is NOT in the tutorial Allrun; added as a Stage-1 acceptance probe
-# only. It does not gate the run -- the point of the baseline is to reproduce
-# the tutorial, including any mesh the tutorial happens to produce.
+# checkMesh is NOT in the tutorial Allrun; added as a Stage-1 acceptance probe.
+# The verdict rule is cfd_mesh_verdict, shared with run_chain.sh so the DTC
+# control and every chain case are judged alike. The unchanged tutorial mesh
+# is expected to read WAIVED (one hull face at skewness 5.24).
 cfd_say "BEGIN checkMesh (acceptance probe, not part of Allrun)"
 runApplication checkMesh >> "$DRIVER_LOG" 2>&1 < /dev/null
-# STRICT verdict rule: read the OUTPUT TEXT, not the exit code. checkMesh
-# returns 0 even when it reports failed checks, so an exit-code gate would
-# certify a mesh it had just been told was bad.
-if grep -q "^Mesh OK" log.checkMesh 2>/dev/null \
-   && ! grep -q "Failed .* mesh checks" log.checkMesh; then
-  cfd_say "CHECKMESH VERDICT: PASS (Mesh OK, zero failed checks)"
-else
-  cfd_say "CHECKMESH VERDICT: FAIL -- $(grep -c 'Failed' log.checkMesh 2>/dev/null || echo 0) failure line(s)"
+VERDICT=$(cfd_mesh_verdict log.checkMesh log.snappyHexMesh)
+VERDICT_RC=$?
+cfd_say "CHECKMESH VERDICT: $VERDICT"
+if [ "$VERDICT_RC" -ne 0 ]; then
   grep -E "\*\*\*|Failed" log.checkMesh >> "$CFD_LOG" 2>/dev/null
+  cfd_die "mesh rejected: $VERDICT"
 fi
 cfd_say "CELLS: $(cfd_mesh_cells "$CASE" || echo unknown)"
 cfd_say "END   checkMesh"
