@@ -233,6 +233,11 @@ def check_report_revisions(root):
             if not isinstance(listed, list) or not all(isinstance(p, str) for p in listed):
                 invalid.append(f"{path} changed_since_review must list paths")
                 continue
+            if name not in EXACT_REPORTS and isinstance(reviewed, dict):
+                # A kit package report also records its style files and test;
+                # the gate checks only the src/ part, like current.
+                reviewed = package_sources({"sources": reviewed})
+                listed = [p for p in listed if p.startswith("src/")]
             # Only a path added since the review may lack a reviewed digest.
             if not isinstance(reviewed, dict) or not set(reviewed) <= set(current) or any(
                     source not in reviewed and (source not in listed or holds_path(root, revision, source))
@@ -271,8 +276,11 @@ def check_report_revisions(root):
         "of an origin/main commit holding the reviewed sources, then rebuild these reports. "
         "A pull request that changes a bound source keeps the reviewed revision and rebuilds: "
         "the manifest then records reviewed_sources, the digests at that revision, and lists "
-        "the changed paths in changed_since_review. After the merge, rebind to the squash "
-        "commit and rebuild to clear both. " + ", ".join(invalid)
+        "the changed paths in changed_since_review. Declare the reviewed digests in review_baseline "
+        "(kit SPEC or config YAML), REVIEW_BASELINE (jacket_topside, subsea_pipeline), "
+        "REVIEWED_PACKAGE_DIGESTS (structural_analysis) or REVIEWED_TREE_DIGESTS "
+        "(subsea_trees_connectors). capping_stack and parachute have no such declaration yet. "
+        "After the merge, rebind to the squash commit and rebuild to clear both. " + ", ".join(invalid)
     )
 
 
@@ -613,10 +621,10 @@ def test_reviewed_revision_is_on_main_and_holds_the_package_bytes(report):
         pytest.skip("origin/main is unavailable, cannot prove ancestry")
     assert git("merge-base", "--is-ancestor", revision, MAIN).returncode == 0, \
         f"{revision} is not an ancestor of {MAIN}"
-    reviewed = manifest.get("reviewed_sources", sources)
+    reviewed = package_sources({"sources": manifest.get("reviewed_sources", sources)})
     assert reviewed.keys() == sources.keys(), "review must cover every package source"
     changed = {path for path in sources if sources[path] != reviewed[path]}
-    assert changed == set(manifest.get("changed_since_review", []))
+    assert changed == {p for p in manifest.get("changed_since_review", []) if p.startswith("src/")}
     assert holds(git, revision, reviewed), f"{revision} does not hold the reviewed package bytes"
 
 
@@ -821,6 +829,13 @@ A, B, B2 = _digest(b"a = 1\n"), _digest(b"b = 1\n"), _digest(b"b = 2\n")
     pytest.param(["src/pkg/a.py"], ["src/pkg/b.py"], "cover every package source", id="review-not-a-map"),
     pytest.param({"src/pkg/a.py": A, "src/pkg/b.py": B, "src/pkg/c.py": A}, ["src/pkg/b.py"],
                  "cover every package source", id="extra-source"),
+    # Non-src/ entries are ignored for package reports, so they cannot stand in for src/ ones.
+    pytest.param({"docs/style.css": A, "tests/t.py": B}, ["src/pkg/b.py"], "cover every package source",
+                 id="only-non-src-review"),
+    pytest.param({"src/pkg/a.py": float("nan"), "src/pkg/b.py": B}, ["src/pkg/b.py"],
+                 "changed_since_review must list", id="nan-digest"),
+    pytest.param({"src/pkg/a.py": A, "src/pkg/b.py": B, "tests/t.py": B}, ["tests/t.py"],
+                 "changed_since_review must list", id="non-src-listed-only"),
 ])
 def test_gate_requires_full_review_coverage(tmp_path, reviewed, changed, match):
     """The fast gate applies the full test's coverage and change rules."""
@@ -941,7 +956,7 @@ def _commit(tmp_path, message):
     return head
 
 
-@pytest.mark.parametrize("report", ["jacket_topside", "drilling", "subsea_pipeline", "well_access", "capping_stack"])
+@pytest.mark.parametrize("report", ["jacket_topside", "drilling", "subsea_pipeline", "well_access"])
 def test_code_change_with_rebuild_passes_then_rebinds(tmp_path, report):
     """One PR changes a bound source and rebuilds; a later rebind clears the baseline (#9788)."""
     declared = ("src/pkg/a.py", "src/pkg/b.py")
@@ -1077,3 +1092,62 @@ def test_kit_checks_the_reviewed_baseline_at_the_revision(tmp_path, monkeypatch)
     for sources in (None, float("nan"), [], "text"):
         with pytest.raises(AssertionError, match="manifest sources must map"):
             module.reviewed_digests({"sources": sources})
+
+
+def test_code_change_route_through_the_real_tug_spec(tmp_path, monkeypatch):
+    """The real tug SPEC and kit build pass the gate for a src/ and a tests/ change (#9788).
+
+    A package report binds style files and its reporting test besides src/.
+    The kit records reviewed digests for all of them; the gate checks src/ only.
+    """
+    import dataclasses
+    builder_path = "scripts/reports/build_tug_module_report.py"
+    kit_path = "scripts/reports/module_report_kit.py"
+    real = kit()
+    tug = importlib.util.spec_from_file_location("revision_on_main_tug", ROOT / builder_path)
+    # Load the real builder against a fresh kit so no cached module is reused.
+    monkeypatch.setitem(sys.modules, "module_report_kit", real)
+    module = importlib.util.module_from_spec(tug)
+    tug.loader.exec_module(module)
+    bound = real.all_sources(module.SPEC)
+    for path in (*bound, builder_path, kit_path):
+        target = tmp_path / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes((ROOT / path).read_bytes())
+    subprocess.check_call(["git", "init", "-q", "-b", "main"], cwd=tmp_path)
+    revision = _commit(tmp_path, "tug sources")
+
+    builder = tmp_path / builder_path
+    text = builder.read_text(encoding="utf-8")
+    text, count = re.subn(r'^REVIEWED_REVISION = "[0-9a-f]{40}"$', f'REVIEWED_REVISION = "{revision}"',
+                          text, flags=re.M)
+    assert count == 1
+    builder.write_text(text, encoding="utf-8")
+    changed = ("src/digitalmodel/tug/towline.py", "tests/reporting/test_tug_module_report.py")
+    baseline = {path: _digest((tmp_path / path).read_bytes()) for path in changed}
+    for path in changed:
+        with (tmp_path / path).open("ab") as handle:
+            handle.write(b"\n# changed by the pull request\n")
+
+    # Build the manifest with the temporary checkout's kit and the real spec.
+    local = importlib.util.spec_from_file_location("revision_on_main_tmp_kit", tmp_path / kit_path)
+    local_kit = importlib.util.module_from_spec(local)
+    local.loader.exec_module(local_kit)
+    monkeypatch.setattr(local_kit, "ROOT", tmp_path)
+    monkeypatch.setattr(local_kit, "render", lambda *args: "")
+    monkeypatch.setattr(local_kit, "readme", lambda *args: "")
+    spec = dataclasses.replace(module.SPEC, reviewed_revision=revision, review_baseline=baseline)
+    output = tmp_path / "docs/reports/modules/tug"
+    local_kit.build(spec, {}, [], output)
+    manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
+    assert set(manifest["reviewed_sources"]) == set(bound)
+    assert [p for p in manifest["reviewed_sources"] if not p.startswith("src/")], "expected non-src sources"
+    assert manifest["changed_since_review"] == sorted(changed)
+    subprocess.check_call(["git", "add", "docs"], cwd=tmp_path)
+    check_report_revisions(tmp_path)
+
+    # The gate still refuses the kept pin without the declaration.
+    del manifest["reviewed_sources"], manifest["changed_since_review"]
+    (output / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(AssertionError, match="does not hold src/digitalmodel/tug/towline.py"):
+        check_report_revisions(tmp_path)

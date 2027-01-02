@@ -169,7 +169,12 @@ reviewed main commit, because the new bytes are on no main commit yet. Declare
 each changed path with its SHA-256 at that commit, copied from the manifest on
 main, in `review_baseline`: `SPEC` for kit builders, `REVIEW_BASELINE` for the
 jacket and subsea pipeline builders, or the configuration YAML. A path new
-since the review takes `None` (YAML `null`). Rebuild. The manifest then records
+since the review takes `None` (YAML `null`). Structural analysis keeps its
+reviewed package digests in `REVIEWED_PACKAGE_DIGESTS` and subsea trees and
+connectors in `REVIEWED_TREE_DIGESTS`; a changed path keeps its entry there.
+The capping stack and parachute builders have no such declaration yet, so a
+change to their sources still needs a separate review. For package reports the
+gate checks only the `src/` part of the record. Rebuild. The manifest then records
 `reviewed_sources` and lists the paths in `changed_since_review`. The PR gate
 checks the reviewed digests at the commit and accepts a listed path only when
 the same change modifies it. After the squash merge, rebind to the squash
