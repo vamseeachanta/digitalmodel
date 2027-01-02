@@ -1,0 +1,1 @@
+- SW-01 (#7225) compares switchboard temperatures with IEC TR 60890 using both grid refinement ratios. A roof correlation outside its range leaves the suggested coefficient unavailable and preserves the integrated heat balance.
