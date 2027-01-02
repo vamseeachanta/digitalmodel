@@ -3,5 +3,10 @@
     "change": "Initial module report for field_development/stranded_barrels.py: public API review of FieldRecovery, StrandedBarrels, aggregate_stranded_barrels, load_field_recoveries, ResourceCheck and reconcile_with_resource, worked by hand on two synthetic fields (stranded 25 to 85 MMbbl, 1.25 to 6.8 billion USD at 50 to 80 USD/bbl, 0.027778 to 0.2125 of a 400 to 900 MMboe resource). One fix: finite inputs whose stranded volume, value or share overflows a float returned inf (F1) and now raise ValueError.",
     "date": "2026-12-28",
     "revision": "A"
+  },
+  {
+    "change": "Added the fleet intervention deferral range to the API inventory. Its volumes can overlap the field recovery gap and are reported separately.",
+    "date": "2027-01-01",
+    "revision": "B"
   }
 ]

@@ -10,7 +10,7 @@ Imports from report_data_models and report_computations.
 
 Units contract (#1550)
 ----------------------
-This module is OrcFxAPI-NATIVE. Values read from the Diffraction object are
+This module requires OrcaWave SI. Values read from the Diffraction object are
 kept in the units Orcina reports them in and are NOT converted:
 
     addedMass / infiniteFrequencyAddedMass   te, te.m, te.m^2
@@ -187,6 +187,9 @@ def extract_report_data_from_owr(
         )
     d = api.Diffraction()
     d.LoadResults(str(Path(owr_path).resolve()))
+    # Both the standalone and benchmark reports use native SI throughout.
+    if getattr(d, "UnitsSystem", None) != "SI":
+        raise ValueError("OrcaWave report requires UnitsSystem = SI (te, kN, m, s).")
 
     # --- Frequency/heading grids ---
     # CRITICAL: frequencies from OrcFxAPI are in Hz descending

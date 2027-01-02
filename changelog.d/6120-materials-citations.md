@@ -1,0 +1,1 @@
+- The materials knowledge pack now distinguishes the assigned source revision from historical citations and documents the API 5L grade check in `LinePipe` (#6120).

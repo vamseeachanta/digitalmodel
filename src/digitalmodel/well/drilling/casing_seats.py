@@ -449,6 +449,11 @@ class BottomUpSeat:
     reason: str
 
 
+_TopDownCriterion = Literal[
+    "td", "pore_side", "fracture_side", "window_closed", "interval_infeasible",
+]
+
+
 @dataclass(frozen=True)
 class TopDownSeat:
     """One top-down seat (shallowest first) and the criterion that set it.
@@ -456,14 +461,15 @@ class TopDownSeat:
     ``criterion`` is ``"td"`` (section reaches TD), ``"pore_side"`` (pore EMW
     plus overbalance at the next grid depth exceeds the lowest fracture limit
     of the open section), ``"fracture_side"`` (the fracture limit at the next
-    grid depth is below the section mud weight), or ``"window_closed"`` (no
-    mud weight fits even one grid depth).
+    grid depth is below the section mud weight), ``"window_closed"`` (no
+    weight fits at a particular depth), or ``"interval_infeasible"`` (open
+    local windows have no common weight across the section).
     """
 
     seat_ft: float
     section_top_ft: float
     mud_weight_ppg: float
-    criterion: Literal["td", "pore_side", "fracture_side", "window_closed"]
+    criterion: _TopDownCriterion
     reason: str
 
 
@@ -505,6 +511,8 @@ def _bottom_up_rows(selection: SeatSelection) -> tuple[BottomUpSeat, ...]:
 def _top_down_rows(
     screen: DualGradientScreen, step_ft: float,
 ) -> tuple[TopDownSeat, ...]:
+    """Explain conventional seats for a validated screen and positive finite step (ft)."""
+    step_ft = positive("grid step", step_ft)
     design = screen.casing_design("conventional", step_ft=step_ft)
     # Same grid as casing_design; the screen does not expose it publicly.
     grid = screen._open_hole_grid(step_ft)
@@ -512,20 +520,29 @@ def _top_down_rows(
     start = 0
     for seat, mud in zip(design.seat_depths_ft, design.section_mud_weights_ppg):
         j = grid.index(seat)
-        section = grid[start: j + 1]
+        # casing_design also holds each later weight at the shoe above it.
+        section = grid[start - 1 if rows else start: j + 1]
         bounds = [screen.mud_weight_bounds("conventional", d) for d in section]
-        max_lo = max(b[0] for b in bounds)
+        max_lo, pore_depth = max((b[0], d) for b, d in zip(bounds, section))
         min_hi, weakest = min((b[1], d) for b, d in zip(bounds, section))
-        criterion: Literal["td", "pore_side", "fracture_side", "window_closed"]
-        if max_lo > min_hi:
-            criterion = "window_closed"
+        criterion: _TopDownCriterion
+        if not within_limit(max_lo, min_hi):
+            closed = next((d for d, (lo, hi) in zip(section, bounds)
+                           if not within_limit(lo, hi)), None)
+            if closed is None:
+                criterion = "interval_infeasible"
+                failure = "no single mud weight spans the interval"
+            else:
+                criterion = "window_closed"
+                failure = f"no mud weight fits at {closed:,.0f} ft"
             reason = (
-                f"no mud weight fits at {seat:,.0f} ft: pore + overbalance "
-                f"{max_lo:.2f} ppg exceeds fracture limit {min_hi:.2f} ppg"
+                f"{failure} because pore + overbalance of {max_lo:.2f} ppg "
+                f"at {pore_depth:,.0f} ft exceeds the fracture limit of "
+                f"{min_hi:.2f} ppg at {weakest:,.0f} ft"
             )
         elif j == len(grid) - 1:
             criterion = "td"
-            reason = f"open section from {section[0]:,.0f} ft reaches TD"
+            reason = f"open section from {grid[start]:,.0f} ft reaches TD"
         else:
             nxt = grid[j + 1]
             lo_n, hi_n = screen.mud_weight_bounds("conventional", nxt)
@@ -544,7 +561,7 @@ def _top_down_rows(
                     f"{nxt:,.0f} ft ({hi_n:.2f} ppg) is below the section mud "
                     f"weight {max_lo:.2f} ppg"
                 )
-        rows.append(TopDownSeat(seat, section[0], mud, criterion, reason))
+        rows.append(TopDownSeat(seat, grid[start], mud, criterion, reason))
         start = j + 1
     return tuple(rows)
 
@@ -555,8 +572,21 @@ def _differences(
     td_ft: float,
     step_ft: float,
 ) -> tuple[str, ...]:
+    """Compare generated seat rows at a positive finite TD and grid step (ft).
+
+    A failed top-down interval is diagnostic only. Report its cause before
+    comparing seat counts or locations, which require complete programmes.
+    """
+    td_ft = positive("TD", td_ft)
+    step_ft = positive("grid step", step_ft)
+    for rows, kind in ((bottom_up, BottomUpSeat), (top_down, TopDownSeat)):
+        if not isinstance(rows, tuple) or not all(isinstance(r, kind) for r in rows):
+            raise TypeError(f"expected a tuple of {kind.__name__} rows")
+    for row in top_down:
+        if row.criterion in ("interval_infeasible", "window_closed"):
+            return (f"top-down design is infeasible ({row.reason})",)
     bu = [r.seat_ft for r in bottom_up if r.criterion == "fracture_gradient"]
-    td_seats = [r for r in top_down if r.criterion != "td"]
+    td_seats = [r for r in top_down if r.criterion in ("pore_side", "fracture_side")]
     notes: list[str] = []
     if len(bu) != len(td_seats):
         notes.append(
