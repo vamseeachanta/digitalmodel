@@ -1,0 +1,9 @@
+{
+  "name": "shallow_water_comparison",
+  "need": "Compare shallow-water resistance and speed loss with published inland ship tank tests.",
+  "replaces": "Transcribing resistance and sinkage tables and repeating power inversions by hand.",
+  "input": "Zeng model data embedded with table references.",
+  "output": "Markdown comparison in docs/domains/naval_architecture/shallow-water-resistance.md.",
+  "example": "python scripts/reusable/shallow_water_comparison.py",
+  "minutes_saved_per_use": 0
+}

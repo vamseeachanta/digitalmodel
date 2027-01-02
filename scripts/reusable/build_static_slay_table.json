@@ -1,0 +1,9 @@
+{
+  "name": "build_static_slay_table",
+  "need": "Rebuild or check the static S-lay overbend and sagbend strain table for common pipe sizes.",
+  "replaces": "Running the S-lay beam solver case by case to tabulate strain against tension and depth.",
+  "input": "Sizes, depths and tension factors in installation.pipelay.static_slay. Use --check to detect drift.",
+  "output": "data/static_slay/strain_table.csv, row count and build time.",
+  "example": "python scripts/reusable/build_static_slay_table.py",
+  "minutes_saved_per_use": 5
+}
