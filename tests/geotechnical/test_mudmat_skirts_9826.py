@@ -2,6 +2,7 @@
 
 The invariants below reuse dimensions, loads and stresses from those two
 problems in different combinations. They are algebra checks only.
+Page, equation and printed-value citations are assumed (publisher copy unconfirmed).
 """
 
 import math
@@ -322,7 +323,7 @@ def test_weak_layer_just_below_tips_governs(cut):
     assert b["block_sliding_kn"] == pytest.approx(expected)
     assert b["sliding_plane"] == "lower"
     assert b["sliding_plane_depth_m"] == pytest.approx(float(cut))
-    assert b["keys"]["minimum_spacing_m"] == pytest.approx(float(cut))
+    assert b["keys"]["minimum_spacing_m"] == pytest.approx(0.5)  # floor at the tips
     assert r["governing_holding"]["skirted"]["utilisation"] == pytest.approx(140 / expected)
     assert r["governing_holding"]["skirted"]["mode"] == "sliding"
 
@@ -387,3 +388,39 @@ def test_spacing_clearly_below_floor_is_refused():
 def test_profile_refuses_bad_interface(bad):
     with pytest.raises((TypeError, ValueError)):
         Profile(Clay(8, 10, 0), bad, Clay(6, 3, 0))
+
+
+def test_bare_mat_on_thin_crust_under_load_is_decided():
+    # No skirts, so no soil plug or key check: the crust plane must still decide.
+    crust = Profile(Clay(8, 10, 0), 0.001, Clay(6, 3, 0))
+    r = sliding(
+        span_m=5, cross_m=5, depth_m=0, profile=crust,
+        internal_normal=0, normal_kn=475, horizontal_kn=20,
+    )
+    assert r["keys"] is None
+    assert r["sliding_kn"] == pytest.approx(75.1)
+    grid = Layout(5, 5, 0.5, 0.02, 2, 2)
+    loads = dict(along_b=Load(200, 20, 0), along_l=Load(200, 0, 0))
+    s = skirted_mudmat(layout=grid, low=crust, high=crust, submerged_weight_kn=475, **loads)
+    bare = s["governing_holding"]["bare"]
+    # 20 / 75.1 = 0.2663; edge uplift and compression are zero or not supplied.
+    assert bare["mode"] == "sliding"
+    assert bare["utilisation"] == pytest.approx(20 / 75.1)
+
+
+@pytest.mark.parametrize("cut, expected, plane", [(2.0, 25 + 200, "lower"), (3.0, 300.0, "top")])
+def test_interface_deeper_than_key_spacing_is_decided(cut, expected, plane):
+    # Spacing 5 / 3 = 1.667 m passes the 0.5 m tip floor. Keys end at the tips,
+    # so the floor is not re-applied at a deeper interface plane.
+    # cut 2.0: 25 m2 x 1 kPa + 2 x 10 kPa x 2.0 m x 5 m = 225 kN (lower plane).
+    # cut 3.0: 25 m2 x 10 kPa + 2 x 10 x 0.5 x 5 = 300 kN against 75 + 300 = 375 kN.
+    soil = Clay(6, 1 if cut == 2.0 else 3, 0)
+    r = sliding(
+        span_m=5, cross_m=5, depth_m=0.5, profile=Profile(Clay(8, 10, 0), cut, soil),
+        internal_normal=np.int32(2), normal_kn=475, horizontal_kn=140,
+    )
+    assert r["block_sliding_kn"] == pytest.approx(expected)
+    assert r["sliding_plane"] == plane
+    assert r["keys"]["minimum_spacing_m"] == pytest.approx(0.5)
+    assert r["keys"]["block_established"]
+    assert r["sliding_kn"] == pytest.approx(expected)

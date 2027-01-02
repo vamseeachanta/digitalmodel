@@ -351,7 +351,8 @@ def sliding(
     With an interface at or below the tips, a second plane on the top of the
     lower layer is also checked (block depth interface_m, same friction normal
     force, no credit for soil between tips and interface). The weaker plane
-    governs, and the key check must pass on every plane checked.
+    governs. The key check, with its floor at the tip depth, must pass for
+    each tip material; it is not applied below the tips or to a bare mat.
     """
     span = positive("span_m", span_m)
     cross = positive("cross_m", cross_m)
@@ -375,7 +376,8 @@ def sliding(
     planes = []
     for z, below in sides:
         a = _actions(profile, z, below)
-        keys = _keys(span, cross, z, internal, a, horizontal) if z else None
+        # Keys end at the tips: check them on the tip planes only, never bare.
+        keys = _keys(span, cross, z, internal, a, horizontal) if depth and z == depth else None
         if isinstance(a.layer, Clay):
             base = span * cross * a.layer.strength(a.local_depth_m)
         else:
@@ -383,6 +385,7 @@ def sliding(
             base = friction_normal * math.tan(math.radians(angle))
         planes.append((base + cross * a.net_kn_m, below, base, cross * a.net_kn_m, keys, z))
     total, below, base, side, keys, plane_depth = min(planes, key=lambda plane: plane[0])
+    keys = keys or planes[0][4]
     failed = [plane[4] for plane in planes if plane[4] and not plane[4]["block_established"]]
     if failed:
         keys = failed[0]

@@ -155,10 +155,10 @@ governs at target depth unless a missing check prevents a decision.
   its base uses the lower layer's top strength (or friction angle), and its
   skirt thrust integrates over the full depth to the interface. Soil between
   the tips and that interface adds no friction weight. The weaker plane
-  governs, and the key check, with its spacing floor taken at the depth of each
-  plane, must pass for every plane checked. The bare mat checks the same
-  interface plane. A spacing equal to the floor within a relative 1e-9
-  passes. Sand
+  governs. The keys end at the tips, so the key check, with its spacing floor
+  at the tip depth, must pass for each tip material but is not repeated on a
+  deeper plane. The bare mat checks the same interface plane, with no key
+  check. A spacing equal to the floor within a relative 1e-9 passes. Sand
   base friction counts plug weight only when internal walls normal to the load
   act as shear keys; perimeter-only skirts get no plug credit. If the count or
   spacing fails, only the conditional block value is shown. The demand check
