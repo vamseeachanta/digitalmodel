@@ -6,6 +6,7 @@ works `pump_redundancy` on a synthetic four-system set and
 `criteria_library` on a synthetic library. Revision L runs `workflow.router`
 and checks the demand, run and terminal CSVs against H8 and H9. Four hoses
 exceed the pump and proportioner flow ratings. F1 to F13 are recorded.
+Revision M binds the report to main commit 7d4f22b0 (#8673).
 All rates are synthetic (assumed) and
 values from NFPA 11, the FSS Code or class rules are `NOT_EVALUATED`.
 

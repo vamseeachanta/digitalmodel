@@ -144,8 +144,6 @@ class TabulatedProfile(CurrentProfile):
                 f"speeds must be finite and >= 0 (unidirectional current): {exc}") from exc
         if z.ndim != 1 or z.size < 2 or z.size != v.size or v.ndim != 1:
             raise ValueError("depths and speeds must be 1-D, equal length, at least 2 points")
-        if not np.all(np.isfinite(z)):
-            raise ValueError("depths must be finite")
         if np.any(np.diff(z) <= 0):
             raise ValueError("depths must be finite and increase strictly")
         if abs(z[0]) > 1e-9 or abs(z[-1] - self.water_depth) > 1e-9:

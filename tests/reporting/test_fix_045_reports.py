@@ -60,7 +60,7 @@ def test_harmonic_workbook_attribution():
 def test_density_applies_to_every_load():
     text = page("current_loads")
     assert "Profile and Cd clause status" in text
-    assert "Density 1025 kg/m³ to verify for all loads" in text
+    assert "All calculated loads assume a sea water density of 1025 kg/m³ (to verify)" in text
 
 
 def test_current_dnv_sources_and_applicability():

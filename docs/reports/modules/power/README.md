@@ -113,6 +113,13 @@ later-generation paths of `cash_flows` on the same block, all worked by hand.
 F27 is open: with one IT generation the later-contracts row equals the base
 case. F28 is open: a one-year IT life makes `sensitivity` refuse the case.
 
+Revision Y reviews `load_inputs`, `base_case`, `run` and `main` of
+`datacenter/campus_economics` on a synthetic table: the landlord, LNG terminal and late-2026
+cases and the revenue scan, all worked by hand. It repeats the arithmetic in
+the notes of the cited table copy and the LNG pre-tax NPV of that copy in
+closed form. It fixes F29: a non-numeric value or a list for a single-valued
+input is now refused by name.
+
 Rebuild from the repository root:
 
 ```sh

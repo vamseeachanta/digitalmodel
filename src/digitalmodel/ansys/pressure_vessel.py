@@ -17,6 +17,14 @@ Capabilities:
     - Wind and seismic load application
     - ASME stress classification line paths
 
+Results export (#6787): ``generate_pv_apdl`` takes ``export_load_case`` to
+append the :mod:`digitalmodel.ansys.results_export` block (reactions, applied
+nodal forces and nodal rotation angles) after the deck. The deck applies no
+``F`` command and rotates no node; its one pressure reaches
+:func:`~digitalmodel.ansys.results_export.equilibrium_gate` as
+``distributed_loads`` from :func:`pv_distributed_loads`. The option is off by
+default, so the default deck is unchanged.
+
 Design basis defaults are for typical offshore pressure vessels:
 
     - Material: SA-516 Grade 70 (carbon steel)
@@ -34,6 +42,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Optional
 
+from digitalmodel.ansys.results_export import append_results_export
 from digitalmodel.common.limits import within_limit
 
 
@@ -666,6 +675,7 @@ class PressureVesselGenerator:
     def generate_pv_apdl(
         self, geom: VesselGeometry, conditions: DesignConditions,
         include_thermal: bool = True, include_hydrotest: bool = False,
+        *, export_load_case: str | None = None, export_mesh_level: int = 0,
     ) -> str:
         """Generate a complete, runnable APDL deck for pressure-vessel screening.
 
@@ -695,6 +705,14 @@ class PressureVesselGenerator:
         include_hydrotest : bool
             Use hydrotest pressure (1.3 x design unless overridden) instead of
             design pressure, and the UG-99 test allowable (yield / 1.5).
+        export_load_case : str, optional
+            Append the results-export block of #6787 for this load case; without
+            it the deck is unchanged. The deck's load is a line pressure, so its
+            ``applied_loads`` table holds no force: pass
+            :func:`pv_distributed_loads` to
+            :func:`~digitalmodel.ansys.results_export.equilibrium_gate`.
+        export_mesh_level : int
+            Mesh level written to the export metadata (default 0).
 
         Returns
         -------
@@ -835,7 +853,10 @@ class PressureVesselGenerator:
             ]
         )
 
-        return "\n".join(lines)
+        deck = "\n".join(lines)
+        if export_load_case is None:
+            return deck
+        return append_results_export(deck, export_load_case, export_mesh_level)
 
     def generate_hydrotest_load(
         self, conditions: DesignConditions
@@ -857,3 +878,29 @@ class PressureVesselGenerator:
             "",
         ]
         return "\n".join(lines)
+
+
+def pv_distributed_loads(
+    geom: VesselGeometry, conditions: DesignConditions, include_hydrotest: bool = False,
+) -> dict[str, tuple[float, float, float]]:
+    """Global resultant (N) of the screening deck's pressure, for ``equilibrium_gate``.
+
+    ``generate_pv_apdl`` applies the pressure with ``SFL`` on the inner wall
+    line (X = r_inner) of an axisymmetric r-z slice (X radial, Y axial). The
+    pressure acts normal to that line, so it has no axial (Y) component, and
+    its radial ring load sums to zero over the full circumference. The slice
+    has no end cap, so no axial thrust is applied either: the resultant is
+    zero in every component and the UY restraints on Y = 0 shall carry no net
+    force (the #2094 check). The uniform temperature load is a free expansion
+    with no external resultant. A non-zero reaction sum therefore flags an
+    unintended load or restraint.
+    """
+    pressure = conditions.design_pressure_mpa
+    if include_hydrotest:
+        pressure = (conditions.hydrotest_pressure_mpa
+                    if conditions.hydrotest_pressure_mpa is not None else 1.3 * pressure)
+    if not (isinstance(pressure, (int, float)) and math.isfinite(pressure) and pressure > 0):
+        raise ValueError(f"pressure must be finite and > 0 MPa, got {pressure!r}")
+    if not geom.inner_diameter_mm > 0 or not geom.wall_thickness_mm > 0:
+        raise ValueError("inner diameter and wall thickness must be > 0 mm")
+    return {"internal_pressure": (0.0, 0.0, 0.0)}

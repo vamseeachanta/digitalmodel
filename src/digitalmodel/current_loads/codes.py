@@ -204,14 +204,18 @@ def reference_spread(cd_2sk: float | None = None, **case: float) -> list[SpreadR
 
 
 def spread_summary(rows: list[SpreadRow]) -> dict[str, float]:
-    """Max/min over total-current rows with a numerical load."""
+    """Max/min over total-current rows with a numerical load.
+
+    Each counted force and moment must be a finite positive real (NumPy
+    integers and floats included); NaN, infinity, None, booleans, time
+    values, complex values, masked entries and text raise ValueError.
+    """
     loads = [r.load for r in rows if not r.basis.component_only and r.load is not None]
     if not loads:
         raise ValueError("no total-current loads with a drag coefficient")
-    forces = [load.force for load in loads]
-    moments = [load.moment_seabed for load in loads]
-    if not all(math.isfinite(value) for value in forces + moments):
-        raise ValueError("total-current force and moment must be finite")
+    # Loads are real and finite; booleans, time values and masked entries are refused.
+    forces = validate.finite_values("total-current force", [load.force for load in loads]).tolist()
+    moments = validate.finite_values("total-current moment", [load.moment_seabed for load in loads]).tolist()
     if min(forces) <= 0.0 or min(moments) <= 0.0:
         raise ValueError("a total-current load is zero, so the max/min ratio is undefined")
     return {

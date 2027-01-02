@@ -10,8 +10,8 @@ Revisions F to H check `project_rig_days`, `compare_recovery`, `field_ooip` and
 Revision J checks `wed_calibration` (H9) and fixes F6 and F7. Revision K checks
 `router` on the shipped example (H10), fixes F8 and F9 and closes F5.
 Revision L applies the after-merge review of #8669. Revision M updates H8
-for the 870-well yearly inventory. Revision N names the revision M merge
-as the reviewed source. Calibration against field history is
+for the 870-well yearly inventory. Revision N names the #7331 merge as the
+reviewed source. Calibration against field history is
 `NOT_EVALUATED`.
 
 ## Rebuild

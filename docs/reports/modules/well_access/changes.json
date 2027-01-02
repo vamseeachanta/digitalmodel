@@ -65,8 +65,8 @@
     "revision": "M"
   },
   {
-    "change": "The reviewed source now points to the revision M merge on main (e4c792a6). It contains every bound source file. Reported values are unchanged.",
-    "date": "2027-01-01",
+    "change": "The reviewed source revision moves from the revision D merge (dd571f0c) to the #7331 merge on main (e4c792a6), which holds every bound source byte for byte. Between the two, intervention_rates, lifecycle_summary, resource_queue, router, wed_calibration, test_well_access.py and the scenario YAML changed in four merges: #9092 (revision J), #9101 (revision K), #8898 (revision L) and #7331 (revision M). Each change is recorded in its revision. Values are unchanged.",
+    "date": "2027-01-02",
     "revision": "N"
   }
 ]

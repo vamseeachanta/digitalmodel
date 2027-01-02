@@ -24,16 +24,32 @@ def _git(repo, *args):
     subprocess.run(command, cwd=repo, env=env, check=True, capture_output=True)
 
 
-def _checkout(repo, attributes, autocrlf="true"):
+def _checkout(repo, attributes, autocrlf="true", paths=INPUTS):
     """Check out the staged files into a fresh directory using the selected policy."""
     _git(repo, "init", "-q")
     (repo / ".gitattributes").write_bytes(attributes)
-    for relative in INPUTS:
+    for relative in paths:
         (repo / relative).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / relative, repo / relative)
     _git(repo, "add", ".")
     _git(repo, "-c", f"core.autocrlf={autocrlf}", "checkout-index", "--all", "--prefix=out/")
     return repo / "out"
+
+
+def test_bundle_sources_pin_lf_checkout(tmp_path):
+    paths = (*INPUTS,
+             "docs/benchmarks/mooring_buoy/qualification.yml",
+             "docs/plans/evidence/issue-2082-native.ps1",
+             "scripts/orcaflex_native_model_probe.py",
+             "scripts/prepare_mooring_qualification.py",
+             *(f"src/digitalmodel/solvers/smoke/{name}.py" for name in (
+                 "model_probe", "model_manifest", "model_data_readback", "model_proof", "model_results",
+             )))
+    checkout = _checkout(tmp_path, (ROOT / ".gitattributes").read_bytes(), paths=paths)
+    for path in paths:
+        expected = (ROOT / path).read_bytes()
+        assert b"\r\n" not in expected, path
+        assert (checkout / path).read_bytes() == expected, path
 
 
 def _checked_out_bytes(repo, attributes):

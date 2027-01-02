@@ -67,7 +67,7 @@ def test_pressure_window_summary(tmp_path, window, status, flags, reason_words):
     result = saved["result"]
     assert result == returned["result"]
     if flags is None:
-        assert set(result) == {"at_trip_speed"}
+        assert set(result) == {"at_trip_speed", "flow_regime"}
     else:
         assert (result["kick_at_trip_speed"], result["loss_at_trip_speed"]) == flags
 
@@ -163,7 +163,7 @@ def test_partial_window_ignores_supplied_nonfinite_limit(tmp_path, field, value)
     )
     assert output["screening_status"] == saved["screening_status"] == "warning"
     assert "not evaluated" in saved["screening_reason"]
-    assert set(saved["result"]) == {"at_trip_speed"}
+    assert set(saved["result"]) == {"at_trip_speed", "flow_regime"}
     assert "window" not in saved
 
 
