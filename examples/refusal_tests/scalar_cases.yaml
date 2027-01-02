@@ -1,0 +1,38 @@
+# Baselines from test_coaxial.py and test_after_merge_7417.py.
+cases:
+  - callable: digitalmodel.solvers.elmer.coaxial.coaxial_current_per_length
+    kwargs: {r_inner: 0.1, r_outer: 1.0, v_inner: 1.0, v_outer: 0.0, conductivity: 4.0}
+    fields:
+      - paths: [r_inner, r_outer, conductivity]
+        accepts: [float, int]
+        nonfinite: {raises: ValueError, match: "must be finite"}
+        booleans: {raises: TypeError, match: "real scalar"}
+        nonnumeric: {raises: TypeError, match: "real scalar"}
+        extra:
+          - {values: [0.0], raises: ValueError, match: positive}
+      - paths: [v_inner, v_outer]
+        accepts: [float, int]
+        nonfinite: {raises: ValueError, match: "must be finite"}
+        booleans: {raises: TypeError, match: "real scalar"}
+        nonnumeric: {raises: TypeError, match: "real scalar"}
+  - callable: digitalmodel.subsea.on_bottom_stability.stability_cases.expand_cases
+    kwargs:
+      pipes: [{name: p324, od_m: 0.3239, wt_m: 0.0127}]
+      coating_thicknesses_m: [0.04]
+      soils: [sand_rock]
+      peak_load_sets: [{name: l1, peak_horizontal_n_per_m: 500.0, peak_lift_n_per_m: 200.0}]
+      friction_coefficients: {sand_rock: 0.6, clay: 0.4}
+      table: "3-6"
+      steel_density_kgm3: 7850.0
+      coating_density_kgm3: 3040.0
+      content_density_kgm3: 0.0
+      water_density_kgm3: 1025.0
+    fields:
+      - paths: [pipes.0.od_m, pipes.0.wt_m]
+        accepts: [float, int]
+        nonfinite: {raises: ValueError, match: "pipe od_m, wt_m"}
+        booleans: {raises: TypeError, match: "pipe od_m, wt_m"}
+        nonnumeric: {raises: TypeError, match: "pipe od_m, wt_m"}
+      - paths: [steel_density_kgm3]
+        nonfinite: {raises: ValueError, match: densities}
+        booleans: {raises: TypeError, match: densities}
