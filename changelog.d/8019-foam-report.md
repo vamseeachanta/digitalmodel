@@ -1,0 +1,1 @@
+- The foam system report now shows 6.782 m for the J1 → HOSE loss throughout H4 and explains why a NaN discharge time affected volume while demand stayed finite (#8019).
