@@ -180,3 +180,75 @@ def test_scenario_missing_column_and_reversed_decade_refused():
     s["inventory"][0].update(first_year=1999, last_year=1990)
     with pytest.raises(ValueError):
         scenario_rig_days(s, "central")
+
+
+# --- water-depth band cases (#891 item 1) -----------------------------------
+
+BAND_TOTALS = {1500: 704, 5000: 296, 7000: 101}  # BSEE borehole WATER_DEPTH floors
+
+
+def test_depth_band_inventories_match_meta_counts():
+    s = _scenario()
+    counts = s["meta"]["wells_by_min_water_depth_ft"]["counts"]
+    for floor, total in BAND_TOTALS.items():
+        rows = s["depth_bands"][floor]["inventory"]
+        assert sum(r["wells"] for r in rows) == total == counts[floor]
+
+
+def test_depth_band_curves_match_committed():
+    s = _scenario()
+    committed = s["outputs"]["rig_days_per_yr_by_min_water_depth_ft"]
+    assert sorted(committed) == sorted(BAND_TOTALS)
+    for floor, by_case in committed.items():
+        for case, curve in by_case.items():
+            rows = scenario_rig_days(s, case, min_water_depth_ft=floor)
+            assert [r.year for r in rows] == list(range(2026, 2036))
+            assert [r.rig_days for r in rows] == pytest.approx(curve, abs=0.051)
+
+
+def test_depth_band_5000_central_2026_by_hand():
+    # >= 5,000 ft wells by age in 2026: first year <= 2006 (15) at 0.20;
+    # 2007-2016 (83) at 0.15; 2017-2025 (198) plus 12.5 new wells at 0.10.
+    events = 15 * 0.20 + 83 * 0.15 + (198 + 12.5) * 0.10  # 36.5 events
+    row = scenario_rig_days(case="central", min_water_depth_ft=5000)[0]
+    assert row.wells_in_service == pytest.approx(296 + 12.5)
+    assert row.rig_days == pytest.approx(events * 55)  # 2007.5
+
+
+def test_depth_floor_zero_or_none_is_all_depths():
+    base = scenario_rig_days(case="high")
+    assert scenario_rig_days(case="high", min_water_depth_ft=0) == base
+    assert scenario_rig_days(case="high", min_water_depth_ft=None) == base
+
+
+@pytest.mark.parametrize("floor", [np.int32(7000), 7000.0, 0.1 * 70000, 5000 * (1 + 1e-12)])
+def test_depth_floor_numpy_and_float_on_edge_accepted(floor):
+    want = scenario_rig_days(case="low", min_water_depth_ft=int(round(float(floor))))
+    assert scenario_rig_days(case="low", min_water_depth_ft=floor) == want
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [True, np.bool_(True), math.nan, math.inf, "5000", 1 + 0j, -1.0, 2000, 5001,
+     datetime.timedelta(days=1), datetime.datetime(2025, 1, 1), np.ma.masked],
+)
+def test_depth_floor_bad_or_unknown_refused(bad):
+    s = _scenario()
+    s["depth_bands"][1] = s["depth_bands"][1500]  # True or 1+0j must not reach this key
+    with pytest.raises((TypeError, ValueError)):
+        scenario_rig_days(s, "central", min_water_depth_ft=bad)
+
+
+def test_depth_band_missing_section_or_case_refused():
+    s = _scenario()
+    del s["depth_bands"]
+    with pytest.raises(ValueError, match="depth_bands"):
+        scenario_rig_days(s, "central", min_water_depth_ft=1500)
+    s = _scenario()
+    del s["depth_bands"][1500]["new_wells_per_year"]["high"]
+    with pytest.raises(ValueError, match="high"):
+        scenario_rig_days(s, "high", min_water_depth_ft=1500)
+    s = _scenario()
+    s["depth_bands"][1500]["inventory"][0]["wells"] = math.nan
+    with pytest.raises(ValueError):
+        scenario_rig_days(s, "central", min_water_depth_ft=1500)

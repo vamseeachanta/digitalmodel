@@ -5,7 +5,7 @@
 # years are a reporting-lag undercount and must not be read as falling demand.
 # Scope: GoM federal OCS only, deepwater planning-area proxy (MC GC GB WR AC AT
 # KC DC EW VK). HPHT is not resolved (it is not in OGOR). Water depth is tagged for
-# every inventory well; meta gives the counts, the cases do not yet split by depth.
+# every inventory well; depth_bands runs the cases on wells at or below a depth floor.
 
 meta:
   basis: scenario
@@ -27,7 +27,7 @@ meta:
   wells_by_min_water_depth_ft:
     note: >-
       Same wells with BSEE borehole WATER_DEPTH (BoreholeRawData.zip, retrieved
-      2026-12-19), all 870 tagged; not yet split into cases.
+      2026-12-19), all 870 tagged; the depth_bands section below carries these wells.
     counts: {0: 870, 1500: 704, 5000: 296, 7000: 101}
   assumptions_source: wed_intervention_snapshot.yml (worldenergydata#638 snapshot)
 
@@ -99,6 +99,65 @@ cases:
     duration_days: 74
     new_wells_per_year: 55
 
+# Water-depth bands (#891 item 1): the same 870 wells cut at BSEE borehole
+# WATER_DEPTH floors (a well counts when its depth is >= the floor), built by
+# python -m digitalmodel.well_access.bsee_inventory <ogora> <boreholes> <floor>.
+# Files re-fetched 2027-01-01: ogora2025delimit.zip sha256
+# 976ef677976a3b8683ae66959b3f57dde21faac233cc667b27df7052e52208ed (it gives
+# the all-depth rows above unchanged) and
+# https://www.data.bsee.gov/Well/Files/BoreholeRawData.zip sha256
+# ea5857ad578577979342d45fd45ec940283ad40a9cfad86cb0ff352376fadc03.
+# Each band keeps the case rates and durations above; the duration is the
+# 5,000-10,000 ft value for every band [assumed]. New wells/yr use the same rule
+# as the all-depth cases on the band's own rows: low none, central the
+# 2010-2019 mean, high the 2020-2025 mean (rounded to 0.01).
+depth_bands:
+  1500:
+    new_wells_per_year: {low: 0, central: 28.8, high: 48.67}  # 288/10, 292/6
+    inventory: [
+      {first_year: 1996, last_year: 1996, wells: 1}, {first_year: 1997, last_year: 1997, wells: 1},
+      {first_year: 1998, last_year: 1998, wells: 2}, {first_year: 1999, last_year: 1999, wells: 4},
+      {first_year: 2000, last_year: 2000, wells: 6}, {first_year: 2001, last_year: 2001, wells: 5},
+      {first_year: 2002, last_year: 2002, wells: 5}, {first_year: 2003, last_year: 2003, wells: 9},
+      {first_year: 2004, last_year: 2004, wells: 15}, {first_year: 2005, last_year: 2005, wells: 7},
+      {first_year: 2006, last_year: 2006, wells: 11}, {first_year: 2007, last_year: 2007, wells: 15},
+      {first_year: 2008, last_year: 2008, wells: 18}, {first_year: 2009, last_year: 2009, wells: 25},
+      {first_year: 2010, last_year: 2010, wells: 12}, {first_year: 2011, last_year: 2011, wells: 11},
+      {first_year: 2012, last_year: 2012, wells: 20}, {first_year: 2013, last_year: 2013, wells: 19},
+      {first_year: 2014, last_year: 2014, wells: 29}, {first_year: 2015, last_year: 2015, wells: 30},
+      {first_year: 2016, last_year: 2016, wells: 40}, {first_year: 2017, last_year: 2017, wells: 35},
+      {first_year: 2018, last_year: 2018, wells: 45}, {first_year: 2019, last_year: 2019, wells: 47},
+      {first_year: 2020, last_year: 2020, wells: 36}, {first_year: 2021, last_year: 2021, wells: 39},
+      {first_year: 2022, last_year: 2022, wells: 45}, {first_year: 2023, last_year: 2023, wells: 57},
+      {first_year: 2024, last_year: 2024, wells: 52}, {first_year: 2025, last_year: 2025, wells: 63}]
+  5000:
+    new_wells_per_year: {low: 0, central: 12.5, high: 22.67}  # 125/10, 136/6
+    inventory: [
+      {first_year: 2002, last_year: 2002, wells: 1}, {first_year: 2003, last_year: 2003, wells: 5},
+      {first_year: 2004, last_year: 2004, wells: 7}, {first_year: 2005, last_year: 2005, wells: 1},
+      {first_year: 2006, last_year: 2006, wells: 1}, {first_year: 2007, last_year: 2007, wells: 5},
+      {first_year: 2008, last_year: 2008, wells: 11}, {first_year: 2009, last_year: 2009, wells: 4},
+      {first_year: 2010, last_year: 2010, wells: 5}, {first_year: 2011, last_year: 2011, wells: 3},
+      {first_year: 2012, last_year: 2012, wells: 5}, {first_year: 2013, last_year: 2013, wells: 2},
+      {first_year: 2014, last_year: 2014, wells: 13}, {first_year: 2015, last_year: 2015, wells: 14},
+      {first_year: 2016, last_year: 2016, wells: 21}, {first_year: 2017, last_year: 2017, wells: 24},
+      {first_year: 2018, last_year: 2018, wells: 16}, {first_year: 2019, last_year: 2019, wells: 22},
+      {first_year: 2020, last_year: 2020, wells: 19}, {first_year: 2021, last_year: 2021, wells: 22},
+      {first_year: 2022, last_year: 2022, wells: 14}, {first_year: 2023, last_year: 2023, wells: 22},
+      {first_year: 2024, last_year: 2024, wells: 26}, {first_year: 2025, last_year: 2025, wells: 33}]
+  7000:
+    new_wells_per_year: {low: 0, central: 4.6, high: 9.0}  # 46/10, 54/6
+    inventory: [
+      {first_year: 2004, last_year: 2004, wells: 1}, {first_year: 2010, last_year: 2010, wells: 2},
+      {first_year: 2011, last_year: 2011, wells: 2}, {first_year: 2012, last_year: 2012, wells: 3},
+      {first_year: 2013, last_year: 2013, wells: 1}, {first_year: 2014, last_year: 2014, wells: 4},
+      {first_year: 2015, last_year: 2015, wells: 2}, {first_year: 2016, last_year: 2016, wells: 6},
+      {first_year: 2017, last_year: 2017, wells: 10}, {first_year: 2018, last_year: 2018, wells: 5},
+      {first_year: 2019, last_year: 2019, wells: 11}, {first_year: 2020, last_year: 2020, wells: 9},
+      {first_year: 2021, last_year: 2021, wells: 14}, {first_year: 2022, last_year: 2022, wells: 6},
+      {first_year: 2023, last_year: 2023, wells: 6}, {first_year: 2024, last_year: 2024, wells: 6},
+      {first_year: 2025, last_year: 2025, wells: 13}]
+
 # Committed output (rig-days per year, 2026..2035), rebuilt by scenario_rig_days;
 # a test checks these against a fresh run.
 outputs:
@@ -106,3 +165,16 @@ outputs:
     low: [3219.0, 3219.0, 3219.0, 3219.0, 3219.0, 3219.0, 3219.0, 3219.0, 3219.0, 3219.0]
     central: [6400.4, 6748.0, 7139.6, 7564.1, 7925.5, 8295.1, 8695.0, 9111.3, 9552.4, 10021.0]
     high: [13690.0, 14504.0, 15318.0, 16132.0, 16946.0, 17760.0, 18574.0, 19388.0, 20202.0, 21016.0]
+  rig_days_per_yr_by_min_water_depth_ft:
+    1500:
+      low: [2604.8, 2604.8, 2604.8, 2604.8, 2604.8, 2604.8, 2604.8, 2604.8, 2604.8, 2604.8]
+      central: [4995.6, 5291.6, 5623.2, 5979.6, 6270.0, 6565.9, 6903.1, 7270.4, 7651.6, 8065.8]
+      high: [11139.5, 11859.8, 12580.1, 13300.5, 14020.8, 14741.1, 15461.4, 16181.7, 16902.0, 17622.4]
+    5000:
+      low: [1095.2, 1095.2, 1095.2, 1095.2, 1095.2, 1095.2, 1095.2, 1095.2, 1095.2, 1095.2]
+      central: [2007.5, 2156.0, 2299.0, 2439.2, 2574.0, 2711.5, 2832.5, 2967.2, 3143.2, 3341.2]
+      high: [4716.3, 5051.8, 5387.3, 5722.9, 6058.4, 6393.9, 6729.4, 7064.9, 7400.4, 7736.0]
+    7000:
+      low: [373.7, 373.7, 373.7, 373.7, 373.7, 373.7, 373.7, 373.7, 373.7, 373.7]
+      central: [641.3, 694.1, 733.1, 788.7, 844.2, 913.5, 963.6, 1008.1, 1061.0, 1127.5]
+      high: [1628.0, 1761.2, 1894.4, 2027.6, 2160.8, 2294.0, 2427.2, 2560.4, 2693.6, 2826.8]

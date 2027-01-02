@@ -24,6 +24,7 @@ demand.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -150,7 +151,9 @@ def _need(table: Mapping[str, Any], key: str, where: str) -> Any:
 
 
 def scenario_rig_days(
-    scenario: Mapping[str, Any] | None = None, case: str = "central"
+    scenario: Mapping[str, Any] | None = None,
+    case: str = "central",
+    min_water_depth_ft: object = None,
 ) -> list[YearDemand]:
     """Run one case of a demand scenario through :func:`project_rig_days`.
 
@@ -160,15 +163,41 @@ def scenario_rig_days(
     ``duration_days`` and ``new_wells_per_year`` with the domains of
     :func:`project_rig_days`. ``None`` loads the shipped YAML. ``case`` must be
     a text key of ``cases``. Missing sections or columns raise ValueError.
+
+    ``min_water_depth_ft`` ``None`` or 0 runs the all-depth ``inventory``. Any
+    other value must be finite > 0 and equal (rel 1e-9) a key of
+    ``depth_bands``; that band's ``inventory`` and its ``new_wells_per_year``
+    for ``case`` then replace the all-depth ones, while the case keeps its
+    ``age_curve`` and ``duration_days``. Booleans, NaN, complex, time values,
+    masked values and text are refused.
     """
     s = load_demand_scenario() if scenario is None else scenario
     cases = _need(s, "cases", "scenario")
     if not isinstance(case, str) or isinstance(case, bool) or case not in cases:
         raise ValueError(f"case must be one of {sorted(cases)}, got {case!r}")
     spec = cases[case]
+    inventory = _need(s, "inventory", "scenario")
+    new_wells = _need(spec, "new_wells_per_year", f"case {case!r}")
+    prefix = ""
+    floor = 0.0 if min_water_depth_ft is None else non_negative(
+        "min_water_depth_ft", min_water_depth_ft
+    )
+    if floor > 0:
+        bands = _need(s, "depth_bands", "scenario")
+        key = next(
+            (k for k in bands if math.isclose(finite("depth_bands key", k), floor, rel_tol=1e-9)),
+            None,
+        )
+        if key is None:
+            raise ValueError(f"min_water_depth_ft must be one of {sorted(bands)}, got {floor!r}")
+        prefix = f"depth_bands[{key}]."
+        inventory = _need(bands[key], "inventory", prefix[:-1])
+        new_wells = _need(
+            _need(bands[key], "new_wells_per_year", prefix[:-1]), case, f"{prefix}new_wells_per_year"
+        )
     cohorts: dict[int, float] = {}
-    for i, row in enumerate(_need(s, "inventory", "scenario")):
-        where = f"inventory[{i}]"
+    for i, row in enumerate(inventory):
+        where = f"{prefix}inventory[{i}]"
         lo = _year(f"{where}.first_year", _need(row, "first_year", where))
         hi = _year(f"{where}.last_year", _need(row, "last_year", where))
         wells = non_negative(f"{where}.wells", _need(row, "wells", where))
@@ -190,7 +219,7 @@ def scenario_rig_days(
         _need(spec, "duration_days", f"case {case!r}"),
         _need(s, "start_year", "scenario"),
         _need(s, "end_year", "scenario"),
-        _need(spec, "new_wells_per_year", f"case {case!r}"),
+        new_wells,
     )
 
 
