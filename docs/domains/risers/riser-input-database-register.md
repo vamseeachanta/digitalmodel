@@ -100,6 +100,7 @@ Table 1. Register revision history.
 | Stack-ups and rig interface | `data/drilling_riser_stackups/data.json` | json | 1 | records | populated | citation_id per row resolved in sources.yml | none |
 | Landing strings and completion/workover strings | `data/landing_strings/data.json` | json | 1 | records | populated | citation_id per row resolved in sources.yml | none |
 | Landing strings and completion/workover strings | `data/landing_string_joints/data.json` | json | 2 | joint records | populated | citation_id per row resolved in sources.yml | none |
+| Landing strings and completion/workover strings | `data/cwo_riser_joints/data.json` | json | 1 | open-water riser joint records | populated | citation_id per row resolved in sources.yml | none |
 | Pipelay installation | `data/pipelay_installation/data.json` | json | 5 | records | populated | citation_id per row resolved in sources.yml | none |
 | Pipeline free spans | `data/free_span/data.json` | json | 20 | safety factor records | populated | citation_id per row resolved in sources.yml | none |
 | Pipeline lateral buckling | `data/f110_friction_bounds/data.json` | json | 6 | friction bound pairs | populated | citation_id per row resolved in sources.yml | none |

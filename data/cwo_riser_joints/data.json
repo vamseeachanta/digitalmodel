@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "database": "cwo_riser_joints",
+  "units": {
+    "diameter": "in",
+    "weight": "lb/ft (approximate, as printed)",
+    "length": "m (effective joint length)",
+    "pressure": "psi",
+    "temperature": "degC"
+  },
+  "records": [
+    {
+      "id": "aquaterra-aqc-cw-7375-bore",
+      "status": "cited",
+      "citation_id": "aquaterra-aqc-cw",
+      "part_number": "02517",
+      "description": "Open-water completion and workover riser joint, AQC-CW connector, 7-3/8 in bore system, Tenaris pipe with factory-installed connector",
+      "connector": "AQC-CW",
+      "design_code": "BS EN ISO 13628-7 2006",
+      "pipe_od_in": 8.625,
+      "box_od_in": 13.78,
+      "drift_in": 7.375,
+      "weight_lb_ft_approx": 50.0,
+      "effective_joint_length_m": 12.0,
+      "pressure_rating_psi": 10000.0,
+      "temperature_min_c": -18.0,
+      "temperature_max_c": 121.0,
+      "gaps": {
+        "wall_thickness_and_grade": "not established: the brochure gives no pipe wall thickness, material grade or yield strength",
+        "tension_and_bending_capacity": "not established: the brochure gives no tensile, bending or combined-load capacity",
+        "weight_in_water_and_displacement": "not established: the brochure gives only an approximate weight per foot in air",
+        "pup_joint_lengths": "not established: the brochure names various pup joint lengths without values",
+        "edp_lrp_surface_tree_tensioning": "not established: no public free source with EDP, LRP, surface tree or tension-frame masses and dimensions has been found"
+      }
+    }
+  ]
+}

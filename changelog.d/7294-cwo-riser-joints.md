@@ -1,0 +1,1 @@
+- Added `data/cwo_riser_joints` with one cited open-water completion/workover riser joint (Aquaterra Energy AQC-CW brochure, 7-3/8 in bore, 10,000 psi), the loader `riser_database.cwo_riser_joints` with `si_joint`, and its row in the input-database register (#7294).
