@@ -1247,6 +1247,76 @@ def api_propagating_buckle_check(
     }
 
 
+def api_propagation_required_wall(
+    depth: float,
+    D: float,
+    SMYS: float,
+    t_corr: float = 0.0,
+    rho_sw: float = _RHO_SW,
+) -> dict[str, object]:
+    """Limit wall of :func:`api_propagating_buckle_check` (website #1007).
+
+    Solves ``p_water = f_p p_p`` with ``p_p = 24 SMYS (t/D)^2.4`` (API RP 1111
+    2009, 4.3.2.3.2, Eq. (18); ``f_p = FP_ARRESTOR = 0.80``)::
+
+        t_limit = D (p_water / (f_p 24 SMYS))^(1 / 2.4)
+
+    The check passes only for a wall strictly above ``t_limit``: Eq. (18)
+    includes equality in the arrestor condition, so the limit wall itself
+    fails. The nominal limit adds the corrosion allowance; no rounding to a
+    listed wall is done. Internal pressure is zero (empty pipe), as in the
+    check. The collapse flag of the check at ``t_limit`` (issue #6357) is
+    carried, and a ``PropagationValidityWarning`` is issued when it is set.
+
+    Args:
+        depth:  Water depth [m], finite and positive (no pressure, no wall).
+        D:      Outside diameter [m].
+        SMYS:   SMYS at temperature [MPa].
+        t_corr: Corrosion allowance [m], finite and nonnegative. Default 0.
+        rho_sw: Seawater density [kg/m3]. Default 1025 kg/m3.
+
+    Returns:
+        Dict with ``t_limit``, ``nominal_wall_limit``, ``t_corr``,
+        ``D_over_t``, ``p_water``, ``p_p``, ``p_p_allowable``, ``p_c``,
+        ``p_p_above_collapse`` and ``validity`` at ``t_limit``.
+
+    Raises:
+        ValueError: depth is not positive, an input is out of its domain, or
+            the limit wall reaches D/2.
+    """
+    depth = _v.positive("depth", depth)
+    D = _v.positive("D", D)
+    SMYS = _v.positive("SMYS", SMYS)
+    t_corr = _v.non_negative("t_corr", t_corr)
+    p_water = api_water_pressure(depth=depth, rho_sw=rho_sw)
+    t_limit = D * (p_water / (FP_ARRESTOR * 24.0 * SMYS)) ** (1.0 / 2.4)
+    if not t_limit < D / 2.0:
+        raise ValueError(
+            f"the propagation limit wall {t_limit:.6g} m reaches D/2 "
+            f"({D / 2.0:.6g} m) at depth {depth:g} m"
+        )
+    p_p = api_propagating_buckle_pressure(D=D, t=t_limit, SMYS=SMYS)
+    p_c = api_collapse_pressure(D=D, t=t_limit, SMYS=SMYS)
+    above_collapse = p_p >= p_c
+    return {
+        "t_limit": t_limit,
+        "nominal_wall_limit": t_limit + t_corr,
+        "t_corr": t_corr,
+        "D_over_t": D / t_limit,
+        "p_water": p_water,
+        "p_p": p_p,
+        "p_p_allowable": FP_ARRESTOR * p_p,
+        "p_c": p_c,
+        "p_p_above_collapse": above_collapse,
+        "validity": (
+            f"p_p = {p_p:.6g} MPa >= p_c = {p_c:.6g} MPa at D/t = {D / t_limit:.4g} "
+            "(p_c > p_p required); p_p extrapolated"
+            if above_collapse
+            else "in_range"
+        ),
+    }
+
+
 # ---------------------------------------------------------------------------
 # Extended checks — re-exported for backward compatibility
 # ---------------------------------------------------------------------------
