@@ -433,17 +433,20 @@ def homogeneous_line_properties(row: dict[str, Any], kind: str) -> dict[str, flo
     }
 
 
+_REL_TOL = 1e-9  # values within this relative tolerance count as equal
+
+
 def _positive(values: Iterable[float], name: str) -> list[float]:
-    values = list(values)
+    """Finite, positive real scalars (``validate.positive``), none equal within ``_REL_TOL``."""
+    if isinstance(values, (str, bytes)) or not isinstance(values, Iterable):
+        raise TypeError(f"{name} must be a sequence of real scalars")
+    values = [_v.positive(name, value) for value in values]
     if not values:
         raise ValueError(f"{name} must not be empty")
-    for value in values:
-        if (isinstance(value, bool) or not isinstance(value, (int, float))
-                or not math.isfinite(value) or value <= 0):
-            raise ValueError(f"{name} must be finite and positive")
-    if len(set(values)) != len(values):
-        raise ValueError(f"{name} must be unique")
-    return [float(value) for value in values]
+    for index, value in enumerate(values):
+        if any(math.isclose(value, other, rel_tol=_REL_TOL) for other in values[:index]):
+            raise ValueError(f"{name} must be unique")
+    return values
 
 
 def _tag(value: float) -> str:
@@ -504,19 +507,33 @@ def expand_cases(rows: list[dict[str, Any]], *, water_depths_m: Iterable[float],
     row's wave direction). ``contents`` items: ``name`` and ``density_kg_m3``:
     ``None`` keeps the row's cited contents, ``"seawater"`` uses the row's
     water density (flooded), a number is a parametric input.
+
+    Accepted domain: depths, wave heights, wave periods and numeric contents
+    densities are finite, positive Python or NumPy real scalars
+    (``validate.positive``), stored as ``float``; depths are unique within
+    rel_tol 1e-9. Booleans, NaN, None, complex, masked, timedelta, datetime
+    and text values are refused. A depth or wave equal to the row's cited one
+    within rel_tol 1e-9 (for example 2950 ft built as ``2950 * 0.3048``)
+    counts as the cited one.
+
+    Raises:
+        KeyError: a wave or contents item lacks a field.
+        TypeError: a value is not a real scalar.
+        ValueError: a value is outside the domain or a case_id repeats.
     """
     depths = _positive(water_depths_m, "water_depths_m")
     if not waves or not contents:
         raise ValueError("waves and contents must not be empty")
-    for wave in waves:
-        _positive([wave["height_m"]], "wave height_m")
-        _positive([wave["period_s"]], "wave period_s")
+    waves = [{**wave, "height_m": _v.positive("wave height_m", wave["height_m"]),
+              "period_s": _v.positive("wave period_s", wave["period_s"])}
+             for wave in waves]
     cases = []
     identifiers = set()
     for row in rows:
         env = row["source_environment"]
         for depth in depths:
-            scale = depth / row["water_depth_m"]
+            cited_depth = math.isclose(depth, row["water_depth_m"], rel_tol=_REL_TOL)
+            scale = 1.0 if cited_depth else depth / row["water_depth_m"]
             sections = []
             for index, section in enumerate(row["sections"]):
                 factor = 1.0 if index == 0 and section["line_type"] == "flex_joint" else scale
@@ -538,9 +555,9 @@ def expand_cases(rows: list[dict[str, Any]], *, water_depths_m: Iterable[float],
                     elif density == "seawater":
                         density = env["water_density_kg_m3"]
                     else:
-                        density = _positive([density], "contents density_kg_m3")[0]
-                    cited_wave = (wave["height_m"] == env["wave"]["height_m"]
-                                  and wave["period_s"] == env["wave"]["period_s"])
+                        density = _v.positive("contents density_kg_m3", density)
+                    cited_wave = all(math.isclose(wave[key], env["wave"][key], rel_tol=_REL_TOL)
+                                     for key in ("height_m", "period_s"))
                     case_id = f"{row['id']}_d{_tag(depth)}_{wave['name']}_{condition['name']}"
                     if case_id in identifiers:
                         raise ValueError(f"duplicate case_id {case_id}")
