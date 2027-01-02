@@ -321,6 +321,59 @@ def validate_seadrill_statistics(block, sources):
     assert quarters == ["2026-09-30", "2026-06-30"]
 
 
+NOBLE_FLOATER_FIELDS = {
+    "rig", "rig_type", "section", "make", "year_built", "water_depth_rating_ft",
+    "drilling_depth_capacity_ft", "location", "status",
+}
+NOBLE_SECTIONS = {"Drillships": "drillship", "Semisubmersibles": "semisubmersible"}
+NOBLE_STATUSES = {"Active", "Available", "Held for sale"}
+
+
+def printed_text(name, value):
+    assert isinstance(value, str) and value.strip() == value and value, name
+
+
+def validate_noble_floaters(block, sources):
+    """S11 Noble 10-K fleet table, floater rows; no BOP rating is printed."""
+    assert set(block) == {
+        "contractor", "source_key", "as_published_on", "table_as_of", "checked",
+        "page", "scope", "definitions", "rows",
+    }
+    assert block["contractor"] == "Noble" and block["source_key"] == "S11"
+    assert "Noble" in sources["S11"]["title"]
+    assert block["as_published_on"] == sources["S11"]["published"]
+    iso_date(block["table_as_of"])
+    iso_date(block["checked"])
+    assert sources["S11"]["checked"] == block["checked"]
+    positive_integer(block["page"])
+    assert block["page"] == 9
+    assert "not a census" in block["scope"]
+    assert set(block["definitions"]) == {
+        "water_depth_rating_ft", "drilling_depth_capacity_ft", "status"}
+    report_year = date.fromisoformat(block["as_published_on"]).year
+    names, counts = [], {"Drillships": 0, "Semisubmersibles": 0}
+    for row in block["rows"]:
+        assert set(row) == NOBLE_FLOATER_FIELDS
+        for field in ("rig", "make", "location"):
+            printed_text(field, row[field])
+        assert row["rig"].startswith(("Noble ", "Ocean "))
+        assert NOBLE_SECTIONS.get(row["section"]) == row["rig_type"]
+        assert row["status"] in NOBLE_STATUSES
+        printed_text("year_built", row["year_built"])
+        match = re.fullmatch(r"(\d{4})(?:/(\d{4}))?", row["year_built"])
+        assert match, row["year_built"]
+        years = [int(y) for y in match.groups() if y]
+        for year in years:
+            in_range("year_built", year, 1950, report_year)
+        assert years == sorted(set(years))
+        for field in ("water_depth_rating_ft", "drilling_depth_capacity_ft"):
+            whole_number(field, row[field])
+        counts[row["section"]] += 1
+        names.append(row["rig"])
+    assert len(names) == len(set(names))
+    assert counts == {"Drillships": 17, "Semisubmersibles": 8}
+
+
 def validate_data(data):
     assert list(data)[:5] == [
         "schema_version", "data_class", "source_of_entries", "checked", "limits",
@@ -344,7 +397,7 @@ def validate_data(data):
     assert "must not be read as a census" in limits
     assert "no trend or forecast is implied" in limits
     keys = [source["key"] for source in data["sources"]]
-    assert keys == [f"S{i}" for i in range(1, 11)]
+    assert keys == [f"S{i}" for i in range(1, 12)]
     sources = {source["key"]: source for source in data["sources"]}
     for source in sources.values():
         parsed = urlparse(source["url"])
@@ -352,13 +405,14 @@ def validate_data(data):
         assert not re.search(r"\s", source["url"])
         if source["key"] == "S8":
             assert source["checked"] == data["fleet_operating_statistics"]["checked"]
-        elif source["key"] not in {"S9", "S10"}:
+        elif source["key"] not in {"S9", "S10", "S11"}:
             assert source["checked"] == data["checked"]
     validate_fleet_statistics(data["fleet_operating_statistics"], sources)
     validate_noble_statistics(data["other_contractor_operating_statistics"], sources)
     validate_seadrill_statistics(
         data["other_contractor_contract_revenue_statistics"], sources)
     validate_rigs(data["rigs"], sources)
+    validate_noble_floaters(data["noble_floaters"], sources)
     validate_other_contractor_floaters(data["other_contractor_floaters"], sources)
     drillships = {row["rig"] for row in data["other_contractor_floaters"]["rows"]
                   if row["section"] == "Drillships"}
@@ -956,3 +1010,148 @@ def test_seadrill_statistic_edges_accepted(data, utilization, rigs, dayrate):
                              average_contractual_dayrate_usd_thousands=dayrate)
     sources = {source["key"]: source for source in data["sources"]}
     validate_seadrill_statistics(block, sources)
+
+
+# S11 Noble 10-K 2025, Item 1 fleet table (printed page 9), floater rows as
+# printed: rig -> (make, year built, water depth rating ft, drilling depth ft,
+# location, status).
+S11_DRILLSHIPS = {
+    "Noble Bob Douglas": ("GustoMSC P10000", "2013", 12000, 40000, "Guyana", "Active"),
+    "Noble Don Taylor": ("GustoMSC P10000", "2013", 12000, 40000, "Guyana", "Active"),
+    "Noble Faye Kozack": ("Samsung 96000", "2013", 12000, 40000, "Brazil", "Active"),
+    "Noble Gerry de Souza": ("Samsung 120000 Double Hull", "2011", 12000, 40000, "Nigeria", "Active"),
+    "Noble Globetrotter I": ("Globetrotter Class", "2011", 10000, 30000, "Bulgaria", "Active"),
+    "Noble Globetrotter II": ("Globetrotter Class", "2013", 10000, 30000, "US Gulf", "Held for sale"),
+    "Noble Sam Croft": ("GustoMSC P10000", "2014", 12000, 40000, "Guyana", "Active"),
+    "Noble Stanley Lafosse": ("Samsung 96000", "2014", 12000, 40000, "US Gulf", "Active"),
+    "Noble Tom Madden": ("GustoMSC P10000", "2014", 12000, 40000, "Guyana", "Active"),
+    "Noble Valiant": ("Samsung 96000", "2014", 12000, 40000, "Suriname", "Active"),
+    "Noble Venturer": ("Samsung 96000", "2014", 12000, 40000, "Ghana", "Active"),
+    "Noble Viking": ("Samsung 96000", "2014", 12000, 40000, "Philippines", "Active"),
+    "Noble Voyager": ("Samsung 96000", "2015", 12000, 40000, "US Gulf", "Active"),
+    "Noble BlackRhino": ("Gusto P10000", "2014", 12000, 40000, "US Gulf", "Active"),
+    "Noble BlackHawk": ("Gusto P10000", "2014", 12000, 40000, "US Gulf", "Active"),
+    "Noble BlackHornet": ("Gusto P10000", "2014", 12000, 40000, "US Gulf", "Active"),
+    "Noble BlackLion": ("Gusto P10000", "2015", 12000, 40000, "US Gulf", "Active"),
+}
+S11_SEMISUBMERSIBLES = {
+    "Noble Deliverer": ("DSS21-DPS2", "2010", 10000, 40000, "Malaysia", "Available"),
+    "Noble Developer": ("DSS21-DPS2", "2009", 10000, 40000, "Suriname", "Active"),
+    "Noble Discoverer": ("DSS21-DPS2", "2009", 10000, 40000, "Colombia", "Active"),
+    "Noble Patriot": ("Bingo 3000", "1983", 1500, 20000, "UK", "Active"),
+    "Ocean Apex": ("Enhanced Victory", "1976/2014", 6000, 30000, "Australia", "Available"),
+    "Noble Courage": ("F&G ExD Millennium", "2009", 10000, 40000, "Brazil", "Active"),
+    "Noble Endeavor": ("Enhanced Victory", "1975/2006", 10000, 35000, "South America", "Active"),
+    "Ocean GreatWhite": ("Moss CS-60E", "2016", 10000, 35000, "Norway", "Active"),
+}
+NOBLE_FLOATERS = "noble_floaters"
+
+
+def test_noble_floater_rows_as_printed(data):
+    block = data[NOBLE_FLOATERS]
+    printed = {
+        section: {row["rig"]: (
+            row["make"], row["year_built"], row["water_depth_rating_ft"],
+            row["drilling_depth_capacity_ft"], row["location"], row["status"])
+            for row in block["rows"] if row["section"] == section}
+        for section in ("Drillships", "Semisubmersibles")}
+    assert printed == {"Drillships": S11_DRILLSHIPS,
+                       "Semisubmersibles": S11_SEMISUBMERSIBLES}
+    assert [row["rig"] for row in block["rows"]] == [
+        *S11_DRILLSHIPS, *S11_SEMISUBMERSIBLES]
+    source = next(s for s in data["sources"] if s["key"] == "S11")
+    assert source["published"] == "2026-02-12"
+    assert source["url"].endswith("/1895262/000189526226000076/ne-20251231.htm")
+
+
+@pytest.mark.parametrize("field, bad", [
+    ("water_depth_rating_ft", float("nan")),
+    ("water_depth_rating_ft", float("inf")),
+    ("water_depth_rating_ft", None),
+    ("water_depth_rating_ft", True),
+    ("water_depth_rating_ft", np.bool_(True)),
+    ("water_depth_rating_ft", "12,000"),
+    ("water_depth_rating_ft", 12000.5),
+    ("water_depth_rating_ft", 0),
+    ("water_depth_rating_ft", np.int32(-12000)),
+    ("water_depth_rating_ft", complex(12000, 0)),
+    ("drilling_depth_capacity_ft", None),
+    ("drilling_depth_capacity_ft", float("nan")),
+    ("drilling_depth_capacity_ft", True),
+    ("year_built", 2013),
+    ("year_built", np.int32(2013)),
+    ("year_built", None),
+    ("year_built", "2013 "),
+    ("year_built", "2027"),
+    ("year_built", "1949"),
+    ("year_built", "2014/1976"),
+    ("year_built", "2013/2013"),
+    ("year_built", "13"),
+    ("status", "Idle"),
+    ("status", None),
+    ("location", ""),
+    ("location", " "),
+    ("location", float("nan")),
+    ("make", None),
+    ("make", 96000),
+    ("rig", "VALARIS DS-8"),
+    ("rig_type", "jackup"),
+    ("section", "Jackups"),
+])
+def test_invalid_noble_floater_rejected(data, field, bad):
+    validate_data(deepcopy(data))  # the unbroken file passes first
+    broken = deepcopy(data)
+    broken[NOBLE_FLOATERS]["rows"][0][field] = bad
+    with pytest.raises((AssertionError, ValueError, TypeError)):
+        validate_data(broken)
+
+
+@pytest.mark.parametrize("defect", [
+    "missing_column", "missing_block", "census_scope", "wrong_source",
+    "checked_mismatch", "duplicate_rig", "extra_field", "missing_source",
+    "page", "bop_rating_added", "last_row_dropped",
+])
+def test_noble_floater_layout_rejected(data, defect):
+    validate_data(deepcopy(data))  # the unbroken file passes first
+    broken = deepcopy(data)
+    block = broken[NOBLE_FLOATERS]
+    if defect == "missing_column":
+        for row in block["rows"]:
+            row.pop("water_depth_rating_ft")
+    elif defect == "missing_block":
+        broken.pop(NOBLE_FLOATERS)
+    elif defect == "census_scope":
+        block["scope"] = "Census of the floater market."
+    elif defect == "wrong_source":
+        block["source_key"] = "S9"
+    elif defect == "checked_mismatch":
+        block["checked"] = "2026-12-27"
+    elif defect == "duplicate_rig":
+        block["rows"][-1]["rig"] = block["rows"][0]["rig"]
+    elif defect == "extra_field":
+        block["rows"][0]["bop_rating_psi"] = 15000
+    elif defect == "missing_source":
+        broken["sources"] = [s for s in broken["sources"] if s["key"] != "S11"]
+    elif defect == "page":
+        block["page"] = True
+    elif defect == "bop_rating_added":
+        block["bop_rating_psi"] = 15000
+    else:
+        block["rows"].pop()
+    with pytest.raises((AssertionError, KeyError, ValueError, TypeError)):
+        validate_data(broken)
+
+
+@pytest.mark.parametrize("index, depth, drilling, year", [
+    (0, 1, 1, "1950"),
+    (0, np.int32(12000), np.int64(40000), "2026"),
+    (-1, 1500, 20000, "1950/2026"),
+    (20, int(15 * 100.0), 20000, "1983"),
+])
+def test_noble_floater_edges_accepted(data, index, depth, drilling, year):
+    block = deepcopy(data[NOBLE_FLOATERS])
+    block["rows"][index].update(water_depth_rating_ft=depth,
+                                drilling_depth_capacity_ft=drilling,
+                                year_built=year)
+    sources = {source["key"]: source for source in data["sources"]}
+    validate_noble_floaters(block, sources)

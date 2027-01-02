@@ -79,6 +79,13 @@ sources:
   published: '2026-11-03'
   checked: '2026-12-26'
   note: Not from the research note; read from the filing for the other_contractor_contract_revenue_statistics block only.
+- key: S11
+  type: Primary, securities filing (Form 10-K)
+  title: Noble Corporation plc Annual Report on Form 10-K for the fiscal year ended December 31, 2025
+  url: https://www.sec.gov/Archives/edgar/data/1895262/000189526226000076/ne-20251231.htm
+  published: '2026-02-12'
+  checked: '2027-01-01'
+  note: Not from the research note; read from the filing for the noble_floaters block only.
 rigs:
 - name: {value: Deepwater Titan, source_key: S4, as_published_on: file dated 2023-12-14}
   owner_manager: {value: Transocean, source_key: S4, as_published_on: file dated 2023-12-14}
@@ -312,6 +319,49 @@ other_contractor_contract_revenue_statistics:
   rows:
   - {quarter_ended: '2026-09-30', average_rigs_on_contract: 9, average_contractual_dayrate_usd_thousands: 376, economic_utilization_pct: 94.5}
   - {quarter_ended: '2026-06-30', average_rigs_on_contract: 10, average_contractual_dayrate_usd_thousands: 360, economic_utilization_pct: 95.5}
+noble_floaters:
+  contractor: Noble
+  source_key: S11
+  as_published_on: '2026-02-12'
+  table_as_of: '2026-02-12'
+  checked: '2027-01-01'
+  page: 9
+  scope: Noble floater rows of the offshore fleet table in Item 1 (Business) of the S11 annual report, printed page 9, at February 12, 2026, in print order, under
+    Floaters—25 (Drillships—17, Semisubmersibles—8). The six jackup rows are not transcribed. The table excludes certain rigs operating under a bareboat charter agreement.
+    S11 prints no BOP pressure rating, so these rows do not bear on 15K or 20K capability. Noble Patriot (1,500 ft) and Ocean Apex (6,000 ft) are printed under
+    Semisubmersibles although the report text calls all 8 ultra-deepwater. One contractor only; not a census of the floater market.
+  definitions:
+    water_depth_rating_ft: Footnote (1). Rated water depth for drillships and semisubmersibles reflects the maximum water depth for which a floating rig has been designed
+      for drilling operations. Feet, as printed.
+    drilling_depth_capacity_ft: Drilling Depth Capacity (feet) column, as printed. The report prints no definition.
+    status: Footnote (2). Active rigs are operating, preparing to operate, or under contract; available rigs are actively seeking contracts and may include idle or warm
+      stacked rigs. Held for sale is printed without a footnote.
+  rows:
+  - {rig: 'Noble Bob Douglas', rig_type: drillship, section: Drillships, make: 'GustoMSC P10000', year_built: '2013', water_depth_rating_ft: 12000, drilling_depth_capacity_ft: 40000, location: 'Guyana', status: 'Active'}
+  - {rig: 'Noble Don Taylor', rig_type: drillship, section: Drillships, make: 'GustoMSC P10000', year_built: '2013', water_depth_rating_ft: 12000, drilling_depth_capacity_ft: 40000, location: 'Guyana', status: 'Active'}
+  - {rig: 'Noble Faye Kozack', rig_type: drillship, section: Drillships, make: 'Samsung 96000', year_built: '2013', water_depth_rating_ft: 12000, drilling_depth_capacity_ft: 40000, location: 'Brazil', status: 'Active'}
+  - {rig: 'Noble Gerry de Souza', rig_type: drillship, section: Drillships, make: 'Samsung 120000 Double Hull', year_built: '2011', water_depth_rating_ft: 12000, drilling_depth_capacity_ft: 40000, location: 'Nigeria', status: 'Active'}
+  - {rig: 'Noble Globetrotter I', rig_type: drillship, section: Drillships, make: 'Globetrotter Class', year_built: '2011', water_depth_rating_ft: 10000, drilling_depth_capacity_ft: 30000, location: 'Bulgaria', status: 'Active'}
+  - {rig: 'Noble Globetrotter II', rig_type: drillship, section: Drillships, make: 'Globetrotter Class', year_built: '2013', water_depth_rating_ft: 10000, drilling_depth_capacity_ft: 30000, location: 'US Gulf', status: 'Held for sale'}
+  - {rig: 'Noble Sam Croft', rig_type: drillship, section: Drillships, make: 'GustoMSC P10000', year_built: '2014', water_depth_rating_ft: 12000, drilling_depth_capacity_ft: 40000, location: 'Guyana', status: 'Active'}
+  - {rig: 'Noble Stanley Lafosse', rig_type: drillship, section: Drillships, make: 'Samsung 96000', year_built: '2014', water_depth_rating_ft: 12000, drilling_depth_capacity_ft: 40000, location: 'US Gulf', status: 'Active'}
+  - {rig: 'Noble Tom Madden', rig_type: drillship, section: Drillships, make: 'GustoMSC P10000', year_built: '2014', water_depth_rating_ft: 12000, drilling_depth_capacity_ft: 40000, location: 'Guyana', status: 'Active'}
+  - {rig: 'Noble Valiant', rig_type: drillship, section: Drillships, make: 'Samsung 96000', year_built: '2014', water_depth_rating_ft: 12000, drilling_depth_capacity_ft: 40000, location: 'Suriname', status: 'Active'}
+  - {rig: 'Noble Venturer', rig_type: drillship, section: Drillships, make: 'Samsung 96000', year_built: '2014', water_depth_rating_ft: 12000, drilling_depth_capacity_ft: 40000, location: 'Ghana', status: 'Active'}
+  - {rig: 'Noble Viking', rig_type: drillship, section: Drillships, make: 'Samsung 96000', year_built: '2014', water_depth_rating_ft: 12000, drilling_depth_capacity_ft: 40000, location: 'Philippines', status: 'Active'}
+  - {rig: 'Noble Voyager', rig_type: drillship, section: Drillships, make: 'Samsung 96000', year_built: '2015', water_depth_rating_ft: 12000, drilling_depth_capacity_ft: 40000, location: 'US Gulf', status: 'Active'}
+  - {rig: 'Noble BlackRhino', rig_type: drillship, section: Drillships, make: 'Gusto P10000', year_built: '2014', water_depth_rating_ft: 12000, drilling_depth_capacity_ft: 40000, location: 'US Gulf', status: 'Active'}
+  - {rig: 'Noble BlackHawk', rig_type: drillship, section: Drillships, make: 'Gusto P10000', year_built: '2014', water_depth_rating_ft: 12000, drilling_depth_capacity_ft: 40000, location: 'US Gulf', status: 'Active'}
+  - {rig: 'Noble BlackHornet', rig_type: drillship, section: Drillships, make: 'Gusto P10000', year_built: '2014', water_depth_rating_ft: 12000, drilling_depth_capacity_ft: 40000, location: 'US Gulf', status: 'Active'}
+  - {rig: 'Noble BlackLion', rig_type: drillship, section: Drillships, make: 'Gusto P10000', year_built: '2015', water_depth_rating_ft: 12000, drilling_depth_capacity_ft: 40000, location: 'US Gulf', status: 'Active'}
+  - {rig: 'Noble Deliverer', rig_type: semisubmersible, section: Semisubmersibles, make: 'DSS21-DPS2', year_built: '2010', water_depth_rating_ft: 10000, drilling_depth_capacity_ft: 40000, location: 'Malaysia', status: 'Available'}
+  - {rig: 'Noble Developer', rig_type: semisubmersible, section: Semisubmersibles, make: 'DSS21-DPS2', year_built: '2009', water_depth_rating_ft: 10000, drilling_depth_capacity_ft: 40000, location: 'Suriname', status: 'Active'}
+  - {rig: 'Noble Discoverer', rig_type: semisubmersible, section: Semisubmersibles, make: 'DSS21-DPS2', year_built: '2009', water_depth_rating_ft: 10000, drilling_depth_capacity_ft: 40000, location: 'Colombia', status: 'Active'}
+  - {rig: 'Noble Patriot', rig_type: semisubmersible, section: Semisubmersibles, make: 'Bingo 3000', year_built: '1983', water_depth_rating_ft: 1500, drilling_depth_capacity_ft: 20000, location: 'UK', status: 'Active'}
+  - {rig: 'Ocean Apex', rig_type: semisubmersible, section: Semisubmersibles, make: 'Enhanced Victory', year_built: '1976/2014', water_depth_rating_ft: 6000, drilling_depth_capacity_ft: 30000, location: 'Australia', status: 'Available'}
+  - {rig: 'Noble Courage', rig_type: semisubmersible, section: Semisubmersibles, make: 'F&G ExD Millennium', year_built: '2009', water_depth_rating_ft: 10000, drilling_depth_capacity_ft: 40000, location: 'Brazil', status: 'Active'}
+  - {rig: 'Noble Endeavor', rig_type: semisubmersible, section: Semisubmersibles, make: 'Enhanced Victory', year_built: '1975/2006', water_depth_rating_ft: 10000, drilling_depth_capacity_ft: 35000, location: 'South America', status: 'Active'}
+  - {rig: 'Ocean GreatWhite', rig_type: semisubmersible, section: Semisubmersibles, make: 'Moss CS-60E', year_built: '2016', water_depth_rating_ft: 10000, drilling_depth_capacity_ft: 35000, location: 'Norway', status: 'Active'}
 other_contractor_floaters:
   contractor: Valaris
   source_key: S7
