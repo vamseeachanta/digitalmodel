@@ -20,9 +20,10 @@ limits hold. 1/7 applies the IGC criteria when capacity *exceeds* 40 % of
 deadweight, so a capacity equal to 40 % (within float round-off) does not.
 Distance, years on station and age are judged with
 ``digitalmodel.common.limits.within_limit`` (1e-9 relative), so 5 NM built
-from 0.1 NM steps is 5 NM. The UWILD allowance of 4/3.3.2 belongs to the Part 7B route for units meant
-to stay on station five years or longer; other barges follow the Part 7
-surveys of 4/3.1.2 and 4/3.2.2 and get no allowance from this clause.
+from 0.1 NM steps is 5 NM. The UWILD allowance of 4/3.3.2 belongs to the
+Part 7B route for units meant to stay on station five years or longer; other
+barges follow the Part 7 surveys of 4/3.1.2 and 4/3.2.2 and get no
+allowance from this clause.
 """
 
 from __future__ import annotations
