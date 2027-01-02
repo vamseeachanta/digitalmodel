@@ -256,23 +256,23 @@ rows:
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/calculix/fem_chain.py
   calls:
-  - 274
+  - 285
   C1: not-assessed
   C2: absent
   finding: a timeout on subprocess.run kills only the direct child on expiry; no process-group, session
     or job containment found
   evidence:
   - file: src/digitalmodel/solvers/calculix/fem_chain.py
-    line: 279
+    line: 290
   C3: not-assessed
   C4: present
   C4_note: 'FRD fields follow the CalculiX 2.22 labels and refuse a malformed header; each DAT total force header needs one following line of three finite reals or is refused'
-  C4_evidence: [{file: src/digitalmodel/solvers/calculix/result_parser.py, line: 381}]
+  C4_evidence: [{file: src/digitalmodel/solvers/calculix/result_parser.py, line: 387}]
   C5: not-applicable
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/calculix/nozzle.py
   calls:
-  - 46
+  - 48
   C1: not-assessed
   C2: absent
   finding: 'on POSIX the ccx launch goes through run_owned, which kills the whole process group on
@@ -281,15 +281,15 @@ rows:
     for a later slice of #2096'
   evidence:
   - file: src/digitalmodel/solvers/calculix/nozzle.py
-    line: 44
-  - file: src/digitalmodel/solvers/calculix/nozzle.py
     line: 46
+  - file: src/digitalmodel/solvers/calculix/nozzle.py
+    line: 48
   - file: src/digitalmodel/solvers/owned_process.py
     line: 66
   C3: not-assessed
   C4: present
   C4_note: 'exactly one full-load RF table for ALL with the expected header, else refused'
-  C4_evidence: [{file: src/digitalmodel/solvers/calculix/nozzle.py, line: 77}]
+  C4_evidence: [{file: src/digitalmodel/solvers/calculix/nozzle.py, line: 79}]
   C5: not-applicable
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/elmer/coaxial.py
@@ -336,14 +336,14 @@ rows:
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/mystran/fem_chain.py
   calls:
-  - 302
+  - 310
   C1: not-assessed
   C2: absent
   finding: a timeout on subprocess.run kills only the direct child on expiry; no process-group, session
     or job containment found
   evidence:
   - file: src/digitalmodel/solvers/mystran/fem_chain.py
-    line: 307
+    line: 315
   C3: not-assessed
   C4: present
   C4_note: 'F06 getters refuse missing blocks as unknown; non-numeric, nonfinite or conflicting rows are refused'
@@ -371,18 +371,18 @@ rows:
   C5_note: 'build_case writes the case and its manifest under the caller destination; docs/ is named only as the cited geometry source; no native header copied'
 - module: src/digitalmodel/solvers/openfoam/prebuilt_mesh.py
   calls:
-  - 294
+  - 295
   C1: not-assessed
   C2: absent
   finding: a timeout on subprocess.run kills only the direct child on expiry; no process-group, session
     or job containment found
   evidence:
   - file: src/digitalmodel/solvers/openfoam/prebuilt_mesh.py
-    line: 296
+    line: 297
   C3: not-assessed
   C4: present
   C4_note: 'a prebuilt mesh is accepted only with manifest schema 1 and the pinned toolchain versions'
-  C4_evidence: [{file: src/digitalmodel/solvers/openfoam/prebuilt_mesh.py, line: 205}]
+  C4_evidence: [{file: src/digitalmodel/solvers/openfoam/prebuilt_mesh.py, line: 206}]
   C5: not-applicable
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/openfoam/runner.py
@@ -461,26 +461,26 @@ rows:
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/openfoam/warm_start/fields.py
   calls:
-  - 21
-  - 216
-  - 320
-  - 335
+  - 23
+  - 218
+  - 322
+  - 337
   C1: not-assessed
   C2: absent
   finding: OpenFOAM utilities run with no timeout; no containment found
   evidence:
   - file: src/digitalmodel/solvers/openfoam/warm_start/fields.py
-    line: 21
+    line: 23
   - file: src/digitalmodel/solvers/openfoam/warm_start/fields.py
-    line: 216
+    line: 218
   - file: src/digitalmodel/solvers/openfoam/warm_start/fields.py
-    line: 320
+    line: 322
   - file: src/digitalmodel/solvers/openfoam/warm_start/fields.py
-    line: 335
+    line: 337
   C3: not-assessed
   C4: present
   C4_note: 'ASCII dictionary header required; internalField values must match their stated count'
-  C4_evidence: [{file: src/digitalmodel/solvers/openfoam/warm_start/fields.py, line: 486}]
+  C4_evidence: [{file: src/digitalmodel/solvers/openfoam/warm_start/fields.py, line: 488}]
   C5: not-applicable
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/openfoam_runtime.py
@@ -536,32 +536,32 @@ rows:
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
   calls:
-  - 245
-  - 415
-  - 489
+  - 246
+  - 424
+  - 502
   C1: absent
   C1_note: 'a batch script runs with the config path as its argument (no shell=True since #6978; on Windows cmd.exe still parses the .bat line); no digest or approved packet binds the inputs, runtime or argv'
   C1_evidence:
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 245
-  - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
     line: 246
+  - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
+    line: 247
   C2: absent
   finding: batch script and Python helper scripts run with no timeout; no containment found
   evidence:
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
     line: 245
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 415
+    line: 424
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 489
+    line: 502
   C3: absent
   C3_note: 'the installation check looks for the executable at fixed paths only; the launched batch script runs orcawave.exe -check-license but offers "Continue anyway? (Y/N)" when it fails, so the check does not fail closed; a licence denial in stdout or stderr is classed as its own failure kind ahead of the exit code (#7050)'
   C3_evidence:
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 360
+    line: 361
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 267
+    line: 268
   - file: src/digitalmodel/solvers/orcawave/diffraction/scripts/run_diffraction_analysis.bat
     line: 55
   - file: src/digitalmodel/solvers/orcawave/diffraction/scripts/run_diffraction_analysis.bat
@@ -633,17 +633,17 @@ rows:
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/hydrodynamics/bemrosetta/core/runner.py
   calls:
-  - 141
-  - 251
+  - 171
+  - 281
   C1: not-assessed
   C2: absent
   finding: a timeout on subprocess.run kills only the direct child on expiry; no process-group, session
     or job containment found
   evidence:
   - file: src/digitalmodel/hydrodynamics/bemrosetta/core/runner.py
-    line: 146
+    line: 176
   - file: src/digitalmodel/hydrodynamics/bemrosetta/core/runner.py
-    line: 255
+    line: 285
   C3: not-assessed
   C4: not-applicable
   C4_note: 'returns the completed process; parses only the version line'
