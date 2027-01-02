@@ -30,7 +30,11 @@ def test_sliding_is_limited_by_soil(tmp_path):
 def test_saturated_stresses():
     layer = dict(depth_m=5, sigma_v_kpa=100, sigma_v_eff_kpa=50, N1_60cs=12)
     result = liquefaction.assess_liquefaction(.25, 7.5, [layer])
-    assert result.governing_factor_of_safety == pytest.approx(.4201, abs=5e-5)
+    # At 5 m, rd = 0.96175 and CSR = 0.65 * 0.25 * 2 * rd = 0.31256875.
+    # CRR = 1/22 + 12/135 + 50/165² - 0.005. Use the unrounded MSF (#9689).
+    crr = 1 / 22 + 12 / 135 + 50 / 165**2 - 0.005
+    expected = crr / 0.31256875 * (10**2.24 / 7.5**2.56)
+    assert result.governing_factor_of_safety == pytest.approx(expected, rel=1e-12)
     with pytest.raises(ValueError, match="sigma_v_eff"):
         liquefaction.assess_liquefaction(.25, 7.5, [
             dict(layer, sigma_v_kpa=50, sigma_v_eff_kpa=100)])
