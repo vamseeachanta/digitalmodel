@@ -45,6 +45,7 @@ from .schematics.renderer import render_figure
 
 _VALID_FORMATS = {"svg", "png"}
 _VALID_HOST_TYPES = {"FPSO", "TLP", "SPAR", "fixed"}
+_VALID_DEVELOPMENT_TYPES = ("subsea_tieback", "platform", "fpso_spread")
 
 # ---------------------------------------------------------------------------
 # Example configs (usable as templates or in tests)
@@ -98,6 +99,13 @@ def generate_field_schematic(config: dict) -> str:
         raise ValueError(
             f"output_format must be one of {sorted(_VALID_FORMATS)}, "
             f"got {output_format!r}"
+        )
+
+    # An unknown override used to fall through to the subsea-tieback drawing (#7104).
+    if development_type is not None and development_type not in _VALID_DEVELOPMENT_TYPES:
+        raise ValueError(
+            f"development_type must be one of {list(_VALID_DEVELOPMENT_TYPES)}, "
+            f"got {development_type!r}"
         )
 
     # --- Determine schematic type ---
