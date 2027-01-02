@@ -78,11 +78,15 @@ geometry's lengths and angle, in m and deg as the source gives them.
 | `e04-articulated-stinger` | Support Type1 (V: 0.20 m; length 1 m; 30 deg) |
 
 Table 2. Support types of each row. The loader refuses duplicate names and a
-support path that names a type the row lacks. Contact stiffness is not recorded:
-its unit basis is not established in this repository. `support_type_blocks`
-gives a row's types as `equipment.support_types` entries, and `slay_stinger`
-returns those of its rollers; the generator then writes each type's U, V or flat
-geometry and diameter, with its default stiffness.
+support path that names a type the row lacks. Each type also records the source
+`NormalStiffness` and `ShearStiffness` unconverted
+(`normal_stiffness_model_units`, `shear_stiffness_model_units`): 10e3 and 100
+in the E01 rows, 1000 and 100 in E02, E03 and E04. The source uses UnitsSystem
+SI, as the generator does, so the numbers carry over unchanged; their
+per-length or per-contact basis is not established in this repository.
+`support_type_blocks` gives a row's types as `equipment.support_types` entries,
+and `slay_stinger` returns those of its rollers; the generator then writes each
+type's U, V or flat geometry, diameter and source stiffness.
 
 The E02 and E03 rows also hold the line type of their tensioner slider section
 (`slider_line_types`, from `05_line_types.yml`): an OrcaFlex General-category

@@ -81,7 +81,7 @@ class SupportsBuilder(BaseBuilder):
                 support_type_names.append(name)
 
         # Support types given a geometry in the spec replace the flat default
-        # shape; stiffness stays at the default (#7300)
+        # shape, and a given stiffness replaces the default (#7300)
         support_types = [self._with_geometry(entry, geometries.get(entry["Name"]))
                          for entry in support_types]
 
@@ -97,6 +97,10 @@ class SupportsBuilder(BaseBuilder):
         out = {k: v for k, v in entry.items() if k != "FlatSupportLength"}
         out["Geometry"] = geometry.geometry
         out["Diameter"] = geometry.diameter
+        if geometry.normal_stiffness is not None:
+            out["NormalStiffness"] = geometry.normal_stiffness
+        if geometry.shear_stiffness is not None:
+            out["ShearStiffness"] = geometry.shear_stiffness
         keys = {
             "Flat": {"FlatSupportLength": geometry.flat_length},
             "U shaped": {"USupportHorizontalLength": geometry.horizontal_length,

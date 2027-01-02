@@ -54,7 +54,7 @@
         "support_path.origin_orientation_deg": "deg (OrcaFlex SupportPathOriginOrientation)",
         "support_path.supports.arc_length_m": "m (from the support path origin)",
         "support_path.supports.z_offset_m": "m (OrcaFlex SupportzOffset)",
-        "support_types": "diameter_m and lengths in m; angle_deg in deg (OrcaFlex support type data); contact stiffness not recorded",
+        "support_types": "diameter_m and lengths in m; angle_deg in deg (OrcaFlex support type data); normal_stiffness_model_units and shear_stiffness_model_units are the source NormalStiffness and ShearStiffness, unconverted, in the source UnitsSystem SI (kN, m); their per-length or per-contact basis is not established",
         "vessel.type_length_m": "m (OrcaFlex vessel type Length)",
         "vessel.mass_kg": "kg (OrcaFlex Draught1 Mass, te x 1000)",
         "vessel.inertia_diagonal_kg_m2": "kg.m^2 (diagonal of the Draught1 moment of inertia tensor about the centre of mass, te.m^2 x 1000)",
@@ -639,7 +639,7 @@
           "support_types": {
             "type": "array",
             "minItems": 1,
-            "description": "support types defined in the source model's SupportTypes (01_general.yml), in source order; contact stiffness is not recorded",
+            "description": "support types defined in the source model's SupportTypes (01_general.yml), in source order; normal and shear stiffness as the source writes them, unconverted (SI units system); their per-length or per-contact basis is not established",
             "items": {
               "oneOf": [
                 {
@@ -650,7 +650,9 @@
                     "geometry",
                     "diameter_m",
                     "horizontal_length_m",
-                    "vertical_length_m"
+                    "vertical_length_m",
+                    "normal_stiffness_model_units",
+                    "shear_stiffness_model_units"
                   ],
                   "properties": {
                     "name": {
@@ -671,6 +673,14 @@
                     "vertical_length_m": {
                       "type": "number",
                       "exclusiveMinimum": 0
+                    },
+                    "normal_stiffness_model_units": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "shear_stiffness_model_units": {
+                      "type": "number",
+                      "minimum": 0
                     }
                   }
                 },
@@ -682,7 +692,9 @@
                     "geometry",
                     "diameter_m",
                     "length_m",
-                    "angle_deg"
+                    "angle_deg",
+                    "normal_stiffness_model_units",
+                    "shear_stiffness_model_units"
                   ],
                   "properties": {
                     "name": {
@@ -703,6 +715,14 @@
                     "angle_deg": {
                       "type": "number",
                       "exclusiveMinimum": 0
+                    },
+                    "normal_stiffness_model_units": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "shear_stiffness_model_units": {
+                      "type": "number",
+                      "minimum": 0
                     }
                   }
                 },
@@ -713,7 +733,9 @@
                     "name",
                     "geometry",
                     "diameter_m",
-                    "length_m"
+                    "length_m",
+                    "normal_stiffness_model_units",
+                    "shear_stiffness_model_units"
                   ],
                   "properties": {
                     "name": {
@@ -730,6 +752,14 @@
                     "length_m": {
                       "type": "number",
                       "exclusiveMinimum": 0
+                    },
+                    "normal_stiffness_model_units": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "shear_stiffness_model_units": {
+                      "type": "number",
+                      "minimum": 0
                     }
                   }
                 }

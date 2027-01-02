@@ -7,6 +7,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from digitalmodel.common import validate
+
 from ._enums import RollerType
 
 
@@ -517,9 +519,12 @@ class SupportTypeGeometry(BaseModel):
     ``vertical_length``; ``V shaped`` takes ``length`` and ``angle``. The
     builder writes these as OrcaFlex ``FlatSupportLength``,
     ``USupportHorizontalLength``/``USupportVerticalLength`` and
-    ``VSupportLength``/``VSupportAngle``. Normal and shear stiffness are not
-    taken: the generator writes its defaults, because the unit basis of the
-    source stiffness values is not established.
+    ``VSupportLength``/``VSupportAngle``. ``normal_stiffness`` (positive) and
+    ``shear_stiffness`` (zero or more) are optional and written unconverted as
+    ``NormalStiffness`` and ``ShearStiffness`` in the model's units system;
+    when unset (None) the generator writes its defaults, 10e3 and 100. Each must
+    be a finite real scalar: booleans, masked values, text, complex numbers,
+    NaN, infinity, dates and time spans are refused.
     """
 
     name: str = Field(..., min_length=1, description="Support type name")
@@ -536,6 +541,22 @@ class SupportTypeGeometry(BaseModel):
         default=None, gt=0, allow_inf_nan=False, description="V support length (m)")
     angle: float | None = Field(
         default=None, gt=0, lt=180, allow_inf_nan=False, description="V support angle (deg)")
+    normal_stiffness: float | None = Field(
+        default=None, description="NormalStiffness, model units system (default 10e3)")
+    shear_stiffness: float | None = Field(
+        default=None, description="ShearStiffness, model units system (default 100)")
+
+    @field_validator("normal_stiffness", "shear_stiffness", mode="before")
+    @classmethod
+    def _stiffness_domain(cls, value, info):
+        if value is None:
+            return None
+        check = validate.positive if info.field_name == "normal_stiffness" else (
+            validate.non_negative)
+        try:
+            return check(f"support type {info.field_name}", value)
+        except TypeError as exc:  # pydantic reports ValueError only
+            raise ValueError(str(exc)) from exc
 
     @model_validator(mode="after")
     def _fields_match_the_geometry(self) -> "SupportTypeGeometry":
