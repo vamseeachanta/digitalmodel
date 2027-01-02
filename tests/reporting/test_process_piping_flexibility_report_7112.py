@@ -280,3 +280,16 @@ def test_h18_sections_require_the_printed_input_basis():
         with pytest.raises((TypeError, ValueError), match=key):
             module.sections(data)
         inputs[key] = original
+
+
+def test_h18_pressure_ratio_is_p_over_se_from_inputs():
+    """P/(SE) = 2.0 MPa/(138 MPa × 1.0) = 0.01449, printed as 0.014."""
+    html = (REPORT / "index.html").read_text(encoding="utf-8")
+    worked = html.split('id="s5"')[1].split('id="s6"')[0].split("[H18]")[1].split("</p>")[0]
+    inputs = json.loads((REPORT / "results.json").read_text())["inputs"]["flexibility"]
+    ratio = (inputs["design_pressure_barg"] / 10) / (
+        inputs["allowable_stress_mpa"] * inputs["quality_factor"])
+    assert ratio == pytest.approx(2.0 / 138, rel=REL)
+    assert f"P/(SE) = 2.0/(138 × 1.0) = {ratio:.3f} ≤ 0.385" in worked
+    assert "0.014 ≤ 0.385" in worked
+    assert "0.057" not in worked

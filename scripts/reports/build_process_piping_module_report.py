@@ -843,6 +843,9 @@ def sections(data):
     # Round up from the calculated limits, never from their displayed approximations.
     wall_min = math.ceil(wall_limit * 1000) / 1000
     leg_min = math.ceil(leg_limit * 1000) / 1000
+    # P/(SE) as pressure_thickness tests it, with P in MPa (1 bar = 0.1 MPa).
+    pse = (inputs["design_pressure_barg"] / 10) / (
+        inputs["allowable_stress_mpa"] * inputs["quality_factor"])
     ofx = data["flexibility"]["findings"]
     fq = data["flexibility_screen"]["screen"]
     fw = data["floater_line"]
@@ -1063,7 +1066,7 @@ def sections(data):
         f"limit (t + 1.500)/0.875 ≈ {wall_limit:.3f} mm. Order at least {wall_min:.3f} mm. "
         "The 7.110 mm wall gives t_a = 7.110 × 0.875 − 1.500 ≈ 4.721 mm. "
         f"MAWP = 2 × 138 × 4.72125/(168.3 − 0.8 × 4.72125) MPa = {fx['mawp_barg']:.2f} bar g, "
-        "with t_a below D/6 = 28.050 mm and P/(SE) = 0.057 ≤ 0.385. "
+        f"with t_a below D/6 = 28.050 mm and P/(SE) = 2.0/(138 × 1.0) = {pse:.3f} ≤ 0.385. "
         f"δ = 30,000 × 1.2 × 10⁻⁵ × 130 = {fx['free_thermal_growth_mm']:.3f} mm. "
         f"S_A = 1.25 × 138 + 0.25 × 130 = {fx['allowable_stress_range_mpa']:.3f} MPa. "
         "3 E D δ = 3 × 200 × 10⁹ × 0.1683 × 0.0468 = 4.725864 × 10⁹ N; "
