@@ -33,13 +33,16 @@ def test_bad_destination_preserves_readme(tmp_path, module, destination):
     assert result.returncode != 0 and "output-dir" in result.stderr
 
 
+@pytest.mark.parametrize("module", ["riser_results", "riser_study"])
 @pytest.mark.parametrize("collision", [
     "unrelated", "missing-parent", "edited", "foreign", "symlink", "manifest-link",
 ])
-def test_riser_destination_checked_before_any_write(tmp_path, collision):
+def test_riser_destination_checked_before_any_write(tmp_path, collision, module):
     from scripts.reports import build_riser_results_module_report as report
     from scripts.reports import build_riser_study_module_report as other
 
+    if module == "riser_study":
+        report, other = other, report
     out = tmp_path / "report"
     if collision in {"unrelated", "missing-parent"}:
         out.mkdir()
@@ -130,6 +133,76 @@ def test_other_directory_still_builds_under_a_linked_cwd(tmp_path, monkeypatch, 
 
 
 ARTIFACTS = ("index.html", "results.json", "changes.json", "README.md", "manifest.json")
+
+
+@pytest.mark.parametrize("module", ["riser_results", "riser_study"])
+@pytest.mark.parametrize("name", ARTIFACTS)
+def test_linked_report_file_preserves_outside_notes(tmp_path, module, name):
+    out = tmp_path / "out"
+    out.mkdir()
+    notes = tmp_path / "notes.md"
+    notes.write_bytes(b"keep")
+    target = out / name
+    target.symlink_to("../notes.md")
+    with pytest.raises(ValueError, match="output-dir"):
+        _build(module, tmp_path, out)
+    assert notes.read_bytes() == b"keep"
+    assert target.is_symlink()
+    assert list(out.iterdir()) == [target]
+
+
+@pytest.mark.parametrize("kind", ["dangling", "hard", "directory"])
+def test_riser_study_rejects_unsafe_manifest_before_first_write(tmp_path, kind):
+    out = tmp_path / "out"
+    out.mkdir()
+    target = out / "manifest.json"
+    notes = tmp_path / "notes.md"
+    if kind == "dangling":
+        target.symlink_to(notes)
+    elif kind == "hard":
+        notes.write_bytes(b"keep")
+        target.hardlink_to(notes)
+    else:
+        target.mkdir()
+    with pytest.raises(ValueError, match="output-dir"):
+        _build("riser_study", tmp_path, out)
+    assert list(out.iterdir()) == [target]
+    if kind == "hard":
+        assert notes.read_bytes() == b"keep"
+    else:
+        assert not notes.exists()
+
+
+def test_riser_study_link_inserted_after_preflight_is_never_written_through(tmp_path, monkeypatch):
+    from scripts.reports import build_riser_study_module_report as report
+
+    out = tmp_path / "out"
+    out.mkdir()
+    notes = tmp_path / "notes.md"
+    notes.write_bytes(b"keep")
+    calculate = report.calculate
+
+    def insert_link():
+        (out / "README.md").symlink_to(notes)
+        return calculate()
+
+    monkeypatch.setattr(report, "calculate", insert_link)
+    report.build(out)
+    assert notes.read_bytes() == b"keep"
+    assert not (out / "README.md").is_symlink()
+    assert (out / "README.md").read_text(encoding="utf-8") == report.README
+
+
+def test_riser_study_refuses_edited_manifest(tmp_path):
+    out = tmp_path / "out"
+    _build("riser_study", tmp_path, out)
+    path = out / "manifest.json"
+    edited = path.read_bytes().replace(b'"schema_version": 1', b'"schema_version": true')
+    path.write_bytes(edited)
+    with pytest.raises(ValueError, match="output-dir"):
+        _build("riser_study", tmp_path, out)
+    assert path.read_bytes() == edited
+
 
 # Accepted domain of output_dir: a nonblank str or os.PathLike naming a directory other than
 # the working directory. Non-path values are refused by Path() before any write.

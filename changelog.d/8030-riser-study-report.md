@@ -1,0 +1,1 @@
+- Protect riser study report files during rebuilds, check all value tokens and effective tension profiles, and clarify the schematic’s use of internal static solvers.
