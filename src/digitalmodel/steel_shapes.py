@@ -19,6 +19,8 @@ import warnings
 from importlib.resources import files
 from pathlib import Path
 
+from digitalmodel.common.validate import positive
+
 _DATA_PACKAGE = "digitalmodel.data_systems.data"
 _CATALOG_CACHE = {}
 _IN_TO_MM = 25.4  # Existing scripts/integrations/aisc_section_lookup.py.
@@ -44,18 +46,17 @@ def _normalize(name: str) -> str:
 
 
 def _check_dimensions(item: dict) -> None:
-    dims = item["dimensions"]
-    for key in _FIELDS[item["family"]]:
-        value = dims.get(key)
-        if (
-            isinstance(value, bool)
-            or not isinstance(value, (int, float))
-            or not math.isfinite(value)
-            or value <= 0
-        ):
-            raise ValueError(f"Invalid dimension {key} for {item['name']}")
+    """Check positive finite inch dimensions and area against the family geometry."""
     family = item["family"]
+    dims = {
+        key: positive(f"dimension {key} for {item['name']}", value)
+        for key, value in item["dimensions"].items()
+    }
+    for key in _FIELDS[family]:
+        if key not in dims:
+            raise ValueError(f"Invalid dimension {key} for {item['name']}")
     if family in {"W", "S", "HP", "C"}:
+        envelope = dims["d"] * dims["bf"]
         r = dims["kdes"] - dims["tf"]
         outstand = dims["bf"] - dims["tw"]
         if family != "C":
@@ -64,43 +65,51 @@ def _check_dimensions(item: dict) -> None:
             r < 0 or 2 * dims["kdes"] >= dims["d"] or outstand <= 0 or r > outstand
         )
     elif family == "L":
+        envelope = dims["d"] * dims["b"]
         r = dims["kdes"] - dims["t"]
         invalid = r < 0 or dims["kdes"] >= min(dims["d"], dims["b"])
+    elif family == "HSS_RECT":
+        envelope = dims["d"] * dims["b"]
+        invalid = 4 * dims["t"] > min(dims["d"], dims["b"]) or dims["t"] > dims["tnom"]
     else:
-        size = min(dims["d"], dims.get("b", dims["d"]))
-        invalid = 2 * dims["t"] >= size or dims["t"] > dims["tnom"]
-        if family == "HSS_RECT":
-            invalid |= 4 * dims["t"] > size
+        envelope = math.pi * (dims["d"] / 2) ** 2
+        invalid = 2 * dims["t"] >= dims["d"] or dims["t"] > dims["tnom"]
     if invalid:
         raise ValueError(f"Impossible geometry dimensions for {item['name']}")
     if family in {"S", "C"}:
         _tapered_radius(family, dims)
+    if positive(f"area for {item['name']}", item["area"]) > envelope:
+        raise ValueError(f"Invalid area for {item['name']}")
 
 
 def validate_catalog(data: dict) -> dict[tuple[str, str], dict]:
-    """Validate schema, finite dimensions, geometry fit and unique aliases.
+    """Validate a catalogue with positive finite dimensions, areas and unique aliases.
 
     Returns an alias index. Input records are never modified. Schema validation
-    and geometry checks also apply to user-imported catalogues.
+    and geometry checks also apply to user-imported catalogues. The solid area
+    uses b for L and rectangular HSS, bf for flanged sections and d for circles.
     """
     from jsonschema import Draft202012Validator, FormatChecker
 
     schema = json.loads(
         files(_DATA_PACKAGE).joinpath("steel_shapes.schema.json").read_text()
     )
-    errors = list(
-        Draft202012Validator(schema, format_checker=FormatChecker()).iter_errors(data)
-    )
-    if errors:
-        error = errors[0]
+    validator = Draft202012Validator(schema, format_checker=FormatChecker())
+    try:
+        error = next(validator.iter_errors(data), None)
+    except TypeError as exc:
+        # The schema's numeric comparison can encounter e.g. a complex scalar.
+        raise ValueError("Invalid catalogue dimension/metadata") from exc
+    if error is not None:
         raise ValueError(
             f"Invalid catalogue dimension/metadata at {list(error.path)}: {error.message}"
         )
     index = {}
     for item in data["sections"]:
-        if not math.isfinite(item["area"]):
-            raise ValueError(f"Invalid area for {item['name']}")
-        _check_dimensions(item)
+        try:
+            _check_dimensions(item)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
         names_by_system = {
             "imperial": [item["name"], *item["aliases"]],
             "metric": [item["metric_name"], *item.get("metric_aliases", [])],

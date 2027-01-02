@@ -256,3 +256,29 @@ def test_unsupported_families_counted_as_skipped(workbook):
     assert data["import_report"]["imported"] == len(expected["sections"])
     assert data["import_report"]["rejected"] == 0
     assert data["import_report"]["skipped"] == 1
+
+
+def test_duplicate_imperial_heading(workbook):
+    from openpyxl import load_workbook
+
+    path, _ = workbook
+    book = load_workbook(path)
+    book.active.insert_cols(17)
+    book.active["Q1"] = "A"
+    book.active["Q2"] = 6451.6
+    book.save(path)
+    with pytest.raises(ValueError, match="Duplicate"):
+        import_workbook(path, source_url="https://www.aisc.org/example.xlsx")
+
+
+def test_import_area_bounded_by_envelope(workbook):
+    from openpyxl import load_workbook
+
+    path, _ = workbook
+    book = load_workbook(path)
+    # The synthetic W profile fits in a 10 by 8 in rectangle.
+    book.active["D2"] = 100
+    book.save(path)
+    data = import_workbook(path, source_url="https://www.aisc.org/example.xlsx")
+    assert data["import_report"]["rejected"] == 1
+    assert "area" in data["import_report"]["rejections"][0]["reason"]

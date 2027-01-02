@@ -19,6 +19,8 @@ from typing import Dict, List, Optional
 
 import numpy as np
 
+from digitalmodel.common.validate import finite_values, in_range, non_negative
+
 from .inventory import ModelCategory
 
 # ---------------------------------------------------------------------------
@@ -67,10 +69,18 @@ def compute_time_domain_stats(
     -------
     TimeDomainStats
 
+    Accepted domain: *signal* is a finite real array (common.validate
+    finite_values). Masked entries, complex values, booleans, NaN, None,
+    time values and text are refused, so an excluded or imaginary sample
+    cannot enter the statistics.
+
     Raises
     ------
-    ValueError: If *signal* is empty.
+    ValueError
+        If *signal* is empty, contains a masked entry or has any value
+        outside the finite real domain.
     """
+    signal = finite_values("signal", signal)
     if signal.size == 0:
         raise ValueError("Cannot compute stats from empty signal")
 
@@ -134,6 +144,8 @@ def check_seed_equivalence(
         )
 
     seeds = [s.seed for s in stats_list]
+    if len(set(seeds)) != len(seeds):
+        raise ValueError("seed statistics require distinct seed IDs")
 
     # Amplitude reference: mean rms across seeds
     rms_arr = np.array([s.rms for s in stats_list])
@@ -209,10 +221,24 @@ def compare_frequency_domain(
     rao_computed:      Computed RAO amplitudes.
     phase_reference, phase_computed: Optional phase arrays in degrees.
 
+    Accepted domain: every array is finite and real (common.validate
+    finite_values); the RAOs are real amplitudes. Masked entries, complex
+    values, booleans, NaN, None, time values and text are refused in the
+    frequency, RAO and phase arrays: a masked entry would otherwise be read
+    as data, and a complex RAO would lose its imaginary part.
+
     Raises
     ------
-    ValueError: If arrays are empty or shapes are incompatible.
+    ValueError
+        If the frequency grid is empty or not one-dimensional, the arrays
+        have different shapes, only one phase array is supplied, or any
+        entry is masked or outside the finite real domain.
     """
+    frequency_hz = finite_values("frequency_hz", frequency_hz)
+    rao_reference = finite_values("rao_reference", rao_reference)
+    rao_computed = finite_values("rao_computed", rao_computed)
+    if frequency_hz.ndim != 1:
+        raise ValueError("frequency_hz must be a one-dimensional grid")
     if len(frequency_hz) == 0:
         raise ValueError(
             f"compare_frequency_domain: frequency array is empty "
@@ -236,7 +262,14 @@ def compare_frequency_domain(
     amp_diff_pct = np.abs(rao_reference - rao_computed) / denom * 100.0
 
     max_phase: Optional[float] = None
-    if phase_reference is not None and phase_computed is not None:
+    if phase_reference is not None or phase_computed is not None:
+        if phase_reference is None or phase_computed is None:
+            raise ValueError("both phase arrays must be supplied together")
+        phase_reference = finite_values("phase_reference", phase_reference)
+        phase_computed = finite_values("phase_computed", phase_computed)
+        for phase in (phase_reference, phase_computed):
+            if phase.shape != frequency_hz.shape:
+                raise ValueError("both phase arrays must be finite and match frequency_hz")
         phase_diff = np.abs(phase_reference - phase_computed)
         phase_diff = np.minimum(
             phase_diff % 360.0, 360.0 - phase_diff % 360.0)
@@ -277,7 +310,14 @@ def classify_benchmark_result(
     tolerance:   The pass threshold.
     warn_factor: PASS when cov < warn_factor * tolerance; WARN when
                  warn_factor * tolerance <= cov <= tolerance; FAIL otherwise.
+
+    Accepted domain (common.validate): *cov* and *tolerance* finite and
+    non-negative real scalars; *warn_factor* a real scalar in [0, 1].
+    Booleans, NaN, None, complex, time values and text are refused.
     """
+    warn_factor = in_range("warn_factor", warn_factor, 0.0, 1.0)
+    cov = non_negative("metric", cov)
+    tolerance = non_negative("tolerance", tolerance)
     if cov < warn_factor * tolerance:
         return BenchmarkPassFail.PASS
     if cov <= tolerance:
@@ -344,6 +384,10 @@ def build_benchmark_summary(
     seed_equiv_result: Output of check_seed_equivalence (None if N/A).
     freq_metrics:      Output of compare_frequency_domain (None if N/A).
     """
+    category = ModelCategory(category)
+    if not isinstance(statics_pass, (bool, np.bool_)):
+        raise ValueError("statics_pass must be boolean")
+    statics_pass = bool(statics_pass)
     if not statics_pass:
         return BenchmarkSummary(
             model_name=model_name,
@@ -379,6 +423,11 @@ def build_benchmark_summary(
                 cov=freq_metrics.max_amp_diff_pct / 100.0,
                 tolerance=RAO_AMP_TOLERANCE_PCT / 100.0,
             )
+            if freq_metrics.max_phase_diff_deg is not None:
+                phase_status = classify_benchmark_result(
+                    freq_metrics.max_phase_diff_deg, RAO_PHASE_TOLERANCE_DEG
+                )
+                fd_status = _worst_status(fd_status, phase_status)
 
     non_skip = [s for s in (td_status, fd_status, seed_status)
                 if s != BenchmarkPassFail.SKIP]

@@ -136,3 +136,28 @@ def test_repository_catalogue_row_computes():
     )
     assert result.label == "W14x90"
     assert result.area == pytest.approx(area_in2 * 25.4**2, rel=1e-3)
+
+
+@pytest.mark.parametrize("function,args", [
+    (sections.compute_chs, (100, 60)),
+    (sections.compute_rhs, (100, 60, 35, 0)),
+])
+def test_hollow_section_needs_positive_bore(function, args):
+    with pytest.raises(ValueError, match="wall"):
+        function(*args)
+
+
+@pytest.mark.parametrize("depth,width", [(4, 2), (3, 4)])
+def test_fillet_must_fit_outstand_and_clear_depth(tmp_path, depth, width):
+    row = dict(d=depth, bf=width, tf=0.4, tw=0.2, k_des=1.6)
+    path = write(tmp_path / "shapes.yaml", {"SYN": row})
+    with pytest.raises(ValueError, match="fillet"):
+        section_catalog.compute_catalog_section("SYN", catalog_path=path)
+
+
+def test_translated_section_weak_axis():
+    pytest.importorskip("sectionproperties")
+    x = 10_000_000
+    result = sections.compute_custom([(x, 0), (x + 3, 0), (x + 3, 100), (x, 100)])
+    assert result.iyy == pytest.approx(100 * 3**3 / 12)
+    assert result.sy == pytest.approx(225 / 1.5)

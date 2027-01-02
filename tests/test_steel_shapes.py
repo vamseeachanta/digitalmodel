@@ -6,6 +6,7 @@ import os
 import socket
 from importlib.resources import files
 
+import numpy as np
 import pytest
 
 import digitalmodel.steel_shapes as shapes
@@ -104,6 +105,53 @@ def test_reject_invalid_dimensions(catalog, value):
     catalog["sections"][0]["dimensions"]["d"] = value
     with pytest.raises(ValueError, match="dimension"):
         validate_catalog(catalog)
+
+
+@pytest.mark.parametrize("family,area", [("HSS_RECT", 80), ("L", 30)])
+def test_area_uses_family_width_even_with_an_extra_flange(catalog, family, area, tmp_path):
+    row = next(r for r in catalog["sections"] if r["family"] == family)
+    # Synthetic solid limits are 10 x 6 = 60 and 5 x 5 = 25 square inches.
+    row["dimensions"]["bf"] = 10
+    valid_area = row["area"]
+    row["area"] = area
+    path = tmp_path / "conflicting-widths.json"
+    path.write_text(json.dumps(catalog))
+    with pytest.raises(ValueError, match="area"):
+        get_section_data(row["name"], catalog_path=path)
+    row["dimensions"]["bf"] = 1
+    row["area"] = valid_area
+    path.write_text(json.dumps(catalog))
+    assert get_section_data(row["name"], catalog_path=path)["area"] == valid_area
+
+
+@pytest.mark.parametrize("family", ["W", "S", "HP", "C", "L", "HSS_RECT"])
+def test_area_requires_the_family_dimension(catalog, family):
+    row = next(r for r in catalog["sections"] if r["family"] == family)
+    width, extra = ("b", "bf") if family in {"L", "HSS_RECT"} else ("bf", "b")
+    dims = row["dimensions"]
+    dims[extra] = 100
+    dims[width] = np.int32(dims[width])
+    row["area"] = np.int32(dims["d"] * dims[width])
+    validate_catalog(catalog)
+    row["area"] += 1
+    with pytest.raises(ValueError, match="area"):
+        validate_catalog(catalog)
+    row["area"] = 1
+    del dims[width]
+    with pytest.raises(ValueError, match="dimension"):
+        validate_catalog(catalog)
+
+
+def test_catalog_rejects_invalid_numbers_even_in_extra_dimensions(catalog):
+    row = catalog["sections"][0]
+    for bad in (np.nan, True, np.bool_(True), np.ma.masked, None, np.timedelta64(1, "ns"),
+                np.datetime64("2026-01-01"), 1j, "bad"):
+        for target, key in ((row, "area"), (row["dimensions"], "bf"), (row["dimensions"], "b")):
+            original = target.get(key, 1)
+            target[key] = bad
+            with pytest.raises(ValueError):
+                validate_catalog(catalog)
+            target[key] = original
 
 
 def test_reject_alias_collision(catalog):

@@ -294,8 +294,19 @@ def test_gci_cannot_skip_a_fully_excluded_third_level():
     assert "not established" in result["gci_note"]
 
 
-def test_gci_overflow_keeps_the_two_mesh_verdict():
-    # The oscillatory GCI iteration overflows, but |1 - 2| / 1 = 100%.
+def test_oscillatory_gci_keeps_the_two_mesh_verdict():
+    # (99**p + 1.2**p) / (1.2**p + 1) = 2. GCI = 125 / (1.2**p - 1).
+    out = assess_stresses([_row(0, h=99), _row(2, h=1.2), _row(1, h=1)], TABLE)
+    result = mesh_convergence(out, "von_mises")
+    assert result["verdict"] == "refine" and result["change_pct"] == 100
+    assert result["gci_fine_pct"] == pytest.approx(2767.11068)
+
+
+def test_gci_overflow_keeps_the_two_mesh_verdict(monkeypatch):
+    def overflow(*args):
+        raise OverflowError("GCI overflow")
+
+    monkeypatch.setattr("digitalmodel.structural.fe.acceptance.grid_convergence", overflow)
     out = assess_stresses([_row(0, h=99), _row(2, h=1.2), _row(1, h=1)], TABLE)
     result = mesh_convergence(out, "von_mises")
     assert result["verdict"] == "refine" and result["change_pct"] == 100

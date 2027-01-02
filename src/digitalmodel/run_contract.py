@@ -95,7 +95,9 @@ class RunVerdict:
         # SKIPPED is exempt: an explicitly requested dry run legitimately
         # produces no solve artifacts, and D4 keeps unlicensed development
         # possible.
-        if self.verdict != VERDICT_SKIPPED and not self.artifacts:
+        if self.verdict != VERDICT_SKIPPED and not any(
+            isinstance(path, str) and path.strip() for path in self.artifacts
+        ):
             return True
         return False
 
@@ -139,18 +141,20 @@ def from_cfg(cfg: Any) -> RunVerdict | None:
     if section is None:
         return None
 
-    raw = section.get("validation_verdict")
+    raw = section["validation_verdict"]
     if raw is None:
-        return None
+        return RunVerdict(
+            verdict=VERDICT_ERROR, workflow=str(cfg.get("basename", "unknown")),
+            issues=["validation_verdict cannot be null"],
+            output_dir=section.get("output_directory"),
+        )
 
     outputs = section.get("outputs") or {}
     artifacts: list[str] = []
     if isinstance(outputs, dict):
         for value in outputs.values():
-            if isinstance(value, str) and value:
-                artifacts.append(value)
-            elif isinstance(value, list):
-                artifacts.extend(str(item) for item in value if item)
+            paths = value if isinstance(value, list) else [value]
+            artifacts.extend(p for p in paths if isinstance(p, str) and p.strip())
 
     return RunVerdict(
         verdict=str(raw),

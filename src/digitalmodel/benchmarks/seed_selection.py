@@ -88,6 +88,10 @@ def select_seeds(
     stats_list: optional per-seed statistics for ``check_seed_equivalence``.
     max_combinations: cap on C(N, k) for the exhaustive subset search.
     """
+    if any(isinstance(v, (bool, np.bool_)) for v in seed_maxima.values()):
+        raise ValueError("seed maxima cannot be booleans")
+    if stats_list is not None and {s.seed for s in stats_list} != set(seed_maxima):
+        raise ValueError("statistics must cover exactly the fitted seeds")
     seeds = sorted(seed_maxima)
     values = [float(seed_maxima[s]) for s in seeds]
     n = len(values)
@@ -137,8 +141,9 @@ def linear_seed_signals(
     x(t) = sum_j sqrt(2 S(w_j) dw_j) cos(w_j t + phi_j), phi_j uniform on
     [0, 2 pi) from ``numpy.random.default_rng(seed)``. Synthetic irregular
     runs for testing seed selection; not a substitute for a dynamic analysis.
-    The record repeats after 2 pi / dw, so a uniform grid with dw = 0.01 rad/s
-    gives only about 628 s of independent signal per seed.
+    When all frequencies are integer multiples of the grid spacing dw,
+    the signal repeats after 2 pi / dw (about 628 s for dw = 0.01 rad/s).
+    A half-step offset reverses the sign after that interval.
     """
     omega = np.asarray(frequencies, dtype=float)
     s = np.asarray(response_spectrum, dtype=float)

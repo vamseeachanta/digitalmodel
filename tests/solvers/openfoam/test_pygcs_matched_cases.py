@@ -85,7 +85,7 @@ CASES = {
     "equal_coarse_pair": ((1.0, 2.0, 4.0), (1.1, 1.0, 1.0), True, "no order"),
     "equal_fine_pair": ((1.0, 2.0, 4.0), (1.0, 1.0, 1.1), True, "no order"),
     "divergent_monotone": ((1.0, 2.0, 4.0), (1.0, 1.1, 1.15), False, "no order"),
-    "divergent_oscillatory": ((1.0, 2.0, 4.0), (1.0, 1.1, 1.05), True, "Celik Eq. 3 literal"),
+    "divergent_oscillatory": ((1.0, 2.0, 4.0), (1.0, 1.1, 1.05), False, "no positive order"),
     "equal_differences": ((1.0, 2.0, 4.0), (1.0, 1.1, 1.2), False, "p = 0, no order"),
     "nan_value": ((1.0, 2.0, 4.0), (1.0, NAN, 0.9), True, "no order"),
     "zero_fine_value": ((1.0, 2.0, 4.0), (0.0, 0.01, 0.04), False, "relative GCI undefined"),
@@ -94,18 +94,17 @@ CASES = {
 # name: (digitalmodel outcome, pyGCS 1.1.1 outcome); see outcome_ours and outcome_theirs.
 _SAME = "refused: two meshes gave identical values"
 _ORDER = "refused: observed order is not positive/finite"
-# A NaN value makes the ratio e21/e32 NaN; observed_order refuses it with this message.
-_FINITE = "refused: need finite ratios and refinement ratios > 1"
+_FINITE = "refused: f must be finite"
 _ITER = " in __find_apparent_order_iteratively"
 EXPECTED_OUTCOME = {
     **{k: ("value", "value") for k in (
         "celik_t1_col1", "celik_t1_col2", "celik_t1_col3", "nparc", "monotone_constant_ratio",
-        "monotone_varying_ratio", "oscillatory_constant_ratio", "oscillatory_varying_ratio",
-        "divergent_oscillatory")},
+        "monotone_varying_ratio", "oscillatory_constant_ratio", "oscillatory_varying_ratio")},
     "equal_all": (_SAME, "ZeroDivisionError" + _ITER),
     "equal_coarse_pair": (_SAME, "ValueError" + _ITER),
     "equal_fine_pair": (_SAME, "ZeroDivisionError" + _ITER),
     "divergent_monotone": (_ORDER, "value"),
+    "divergent_oscillatory": ("refused: no positive observed order for these spacings", "value"),
     "equal_differences": (_ORDER, "value"),
     "nan_value": (_FINITE, "TypeError" + _ITER),
     "zero_fine_value": ("value, non-finite gci", "ZeroDivisionError in __calculate_relative_normalised_error"),
@@ -224,14 +223,26 @@ def test_unusual_inputs():
     assert (outcome_ours(h, nan3), outcome_theirs(h, nan3)) == (_FINITE, "TypeError" + _ITER)
     h_nan = (1.0, NAN, 4.0)
     assert (outcome_ours(h_nan, f), outcome_theirs(h_nan, f)) == (
-        "refused: sizes must increase fine -> coarse",
+        "refused: h must be finite",
         "AssertionError in __calculate_refinement_ratio")
 
 
-def test_match_count_is_nine_of_sixteen():
-    outcome = {k: agree(ours(h, f), theirs(h, f)) for k, (h, f, _, _) in CASES.items()}
-    assert outcome == {k: v[2] for k, v in CASES.items()}
-    assert (sum(outcome.values()), len(outcome)) == (9, 16)
+def test_match_count_includes_finite_results_and_shared_refusals():
+    # Table 2 counts shared refusals separately from matching numerical results.
+    finite_matches = []
+    shared_refusals = []
+    for number, (h, f, expected, _) in enumerate(CASES.values(), start=1):
+        dm, pygcs = ours(h, f), theirs(h, f)
+        matched = agree(dm, pygcs)
+        assert matched is expected, number
+        if matched and dm is None:
+            shared_refusals.append(number)
+        elif matched:
+            finite_matches.append(number)
+
+    assert finite_matches == [1, 4, 5, 7]
+    assert shared_refusals == [9, 10, 11, 15]
+    assert (len(finite_matches) + len(shared_refusals), len(CASES)) == (8, 16)
 
 
 @pytest.mark.parametrize("name", [k for k, v in CASES.items() if v[2]])
@@ -354,6 +365,10 @@ def test_divergence_and_degenerate_inputs():
     assert theirs(*CASES["divergent_monotone"][:2])["gci"] == pytest.approx(12.5)
     assert ours(*CASES["equal_differences"][:2]) is None
     assert theirs(*CASES["equal_differences"][:2])["gci"] > 1e12
-    # Growing oscillation: both return p = 1 (Celik Eq. 3 as printed); digitalmodel flags it oscillatory.
-    out = ours(*CASES["divergent_oscillatory"][:2])
-    assert out["oscillatory"] and out["p"] == pytest.approx(1.0)
+
+
+def test_growing_oscillation_has_no_positive_order():
+    # Equal ratios give 2**p = |e32/e21| = 0.05/0.10, so p = -1.
+    h, f, _, _ = CASES["divergent_oscillatory"]
+    assert ours(h, f) is None
+    assert theirs(h, f) == pytest.approx({"p": 1, "f_ext": 0.9, "gci": 12.5})

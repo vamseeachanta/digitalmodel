@@ -306,6 +306,33 @@ def test_grid_uncertainty_non_finite_value_two_levels_is_not_a_result():
     assert out["classification"] == "non_finite_input"
 
 
+@pytest.mark.parametrize("h", [[3, 4, 8], [5, 6, 12]])
+def test_alternating_quadratic_order(h):
+    a, b, c = h
+    f = [1000 + a*a, 1000 - b*b, 1000 + c*c]
+    result = verification.grid_convergence(h, f)
+    assert result.p == pytest.approx(2)
+    assert result.gci_fine_pct == pytest.approx(125 * (a*a + b*b) / f[0] / ((b/a)**2 - 1))
+    with pytest.raises(GridConvergenceError):
+        verification.grid_convergence(h, f, max_iter=1)
+
+
+@pytest.mark.parametrize("h,f,fs", [
+    ([True, 2, 4], [1, 2, 4], 1.25),
+    ([1, 2, 4], [np.bool_(True), 2, 4], 1.25),
+    ([1, 2, 4], [1, 2, 4], True),
+])
+def test_grid_refuses_boolean(h, f, fs):
+    with pytest.raises((TypeError, ValueError)):
+        verification.grid_convergence(h, f, fs=fs)
+
+
+@pytest.mark.parametrize("first,target", [(True, 1), (1, True)])
+def test_recommendation_refuses_boolean(first, target):
+    with pytest.raises((TypeError, ValueError)):
+        verification.mesh_independence([1, 2, 4], [first, 1.005, 1.015], target_gci_pct=target)
+
+
 # Refinement ratio exactly on the 1.1 limit, built from decimal sizes (#9059).
 
 # 1.21 / 1.1 = 1.0999999999999999 in floating point: on the limit, not below.

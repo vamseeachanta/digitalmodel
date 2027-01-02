@@ -49,6 +49,7 @@ Config schema (YAML basename ``alt_fuel_ship_sizing``)::
         enabled: true
         propulsive_efficiency: 0.70
         thrust_matrix:
+          # ship_speed_mps: required for sail tables, omit for generic tables
           tws_mps: [4.0, 8.0, 12.0, 16.0]
           twa_deg: [0.0, 45.0, 90.0, 135.0, 180.0]
           thrust_kn:                   # rows = tws, columns = twa
@@ -543,6 +544,16 @@ def _tank_parameters(tank_settings: dict[str, Any]) -> TankParameters:
 
 
 def _wind_inputs(wind_settings: dict[str, Any]) -> WindAssistInputs:
+    """Parse a wind mapping with a rectangular thrust grid and a nonempty rose.
+
+    Each increasing axis has at least two points (speed >= 0, angle 0..180).
+    Thrust is signed. A supplied ship speed must be finite and nonnegative.
+    Rose bins take nonnegative speeds, finite angles and probabilities in [0, 1].
+    Efficiency must be positive. The saving calculation rejects efficiencies
+    above unity and checks total probability.
+    """
+    if not isinstance(wind_settings, dict):
+        raise ValueError(f"{_LABEL} wind_assist must be a mapping")
     matrix_settings = _mapping(wind_settings, "thrust_matrix")
     rows = matrix_settings.get("thrust_kn")
     if not isinstance(rows, (list, tuple)) or not all(
@@ -553,7 +564,10 @@ def _wind_inputs(wind_settings: dict[str, Any]) -> WindAssistInputs:
         _float_list(matrix_settings, "tws_mps", "wind_assist.thrust_matrix.tws_mps"),
         _float_list(matrix_settings, "twa_deg", "wind_assist.thrust_matrix.twa_deg"),
         [[_number("thrust_kn", v) for v in row] for row in rows],
-        ship_speed_mps=matrix_settings.get("ship_speed_mps"),
+        ship_speed_mps=(
+            _non_negative(matrix_settings, "ship_speed_mps")
+            if "ship_speed_mps" in matrix_settings else None
+        ),
     )
     rose_raw = wind_settings.get("wind_rose")
     if not isinstance(rose_raw, list) or not rose_raw:

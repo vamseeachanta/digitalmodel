@@ -91,8 +91,12 @@ def validate_document(data):
         require(row['component_id'] not in component_ids, 'duplicate component_id')
         identities.add(identity)
         component_ids.add(row['component_id'])
-        require(row['id']['value'] < row['od']['value'], 'bore must be below OD')
-        require(row['bevel_diameter']['value'] < row['od']['value'], 'bevel must be below OD')
+        bore, od = row['id']['value'], row['od']['value']
+        require(bore < od, 'bore must be below OD')
+        require(bore < row['bevel_diameter']['value'] < od, 'bevel must lie between bore and OD')
+        expected = 2.67 * ((od / 25.4) ** 2 - (bore / 25.4) ** 2)
+        require(math.isclose(row['weight_per_length']['value'], expected, rel_tol=0, abs_tol=1e-9),
+                'computed weight does not match dimensions')
 
 
 def load_table14(path: Path | str = DEFAULT_PATH):

@@ -66,7 +66,7 @@ def shaft_power_at_speed(inputs: TradeStudyInputs, speed_kn: float) -> float:
     """
     speed_kn = positive("speed_kn", speed_kn)
     curve = inputs.speed_power_curve
-    if curve:
+    if curve is not None:
         by_speed: dict[float, float] = {}
         for i, (s, p) in enumerate(curve):
             s = positive(f"speed_power_curve[{i}] speed_kn", s)
@@ -105,6 +105,8 @@ def run_trade_study(
         raise ValueError("speeds_kn must be a non-empty list")
     if not wind_assist_options:
         raise ValueError("wind_assist_options must be a non-empty list")
+    if not all(isinstance(opt, bool) for opt in wind_assist_options):
+        raise ValueError("wind_assist_options must contain booleans")
     if any(opt for opt in wind_assist_options) and inputs.wind is None:
         raise ValueError(
             "wind_assist_options includes True but no wind-assist inputs given"

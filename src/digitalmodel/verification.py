@@ -20,8 +20,8 @@ range independently. Use a fourth mesh or compare with the scheme's formal
 order before relying on the recommendation. An unusually high observed
 order can understate uncertainty; the order is not capped here.
 
-The diagnostic estimate for oscillatory triplets retains the fixed-point
-procedure attributed to Celik et al. (2008), Journal of Fluids Engineering.
+The diagnostic estimate for oscillatory triplets solves the alternating
+error equation of Celik et al. (2008), Journal of Fluids Engineering.
 The NPARC reference above covers the monotone calculation.
 
 Example with synthetic panel loads in kN and edge lengths in metres,
@@ -44,7 +44,7 @@ from dataclasses import asdict, dataclass
 from itertools import pairwise
 from typing import Sequence
 
-from digitalmodel.common.validate import finite_values, positive
+from digitalmodel.common.validate import finite_values, positive, real
 
 FS_THREE_MESH = 1.25
 MIN_REFINEMENT_RATIO = 1.1
@@ -82,9 +82,9 @@ def grid_convergence(
 ) -> GridConvergence:
     """Three-mesh Richardson / GCI, ordered fine, medium, coarse.
 
-    Reject monotone values that diverge with refinement. Oscillatory values
-    retain a diagnostic estimate. For monotone inputs the asymptotic ratio
-    is 1 by construction, rather than independent evidence of convergence.
+    Reject monotone divergence. Alternating values give a diagnostic order
+    only when the differences shrink with refinement. For monotone inputs
+    the asymptotic ratio is 1 by construction and cannot establish convergence.
 
     Accepted domain: ``h`` and ``f`` are three finite real values each,
     with ``0 < h1 < h2 < h3`` and each ratio h2/h1, h3/h2 at least 1.1; a
@@ -117,15 +117,7 @@ def grid_convergence(
     oscillatory = ratio < 0
     monotone = not oscillatory
     if oscillatory:
-        # Celik et al. (2008): fixed-point diagnostic for oscillatory triplets.
-        p = abs(math.log(abs(ratio))) / math.log(r21)
-        for _ in range(max_iter):
-            q = math.log((r21**p + 1) / (r32**p + 1))
-            p_new = abs(math.log(abs(ratio)) + q) / math.log(r21)
-            if abs(p_new - p) < 1e-10:
-                p = p_new
-                break
-            p = p_new
+        p = _bisect_order(-ratio, r21, r32, max_iter, oscillatory=True)
     else:
         p = observed_order(ratio, r21, r32, max_iter)
     if not math.isfinite(p) or p <= 0:
@@ -190,8 +182,12 @@ def observed_order(ratio: float, r21: float, r32: float, max_iter: int = 100) ->
     ``r32`` are the two refinement ratios, solved separately rather than
     replaced by one mean ratio. Raises GridConvergenceError when no
     positive, finite order exists.
+
+    Accepted domain: three real scalars (common.validate.real), with finite
+    ``ratio`` > 0 and finite ``r21``, ``r32`` > 1. Booleans, None, complex,
+    time values and text raise TypeError; NaN raises GridConvergenceError.
     """
-    ratio, r21, r32 = float(ratio), float(r21), float(r32)
+    ratio, r21, r32 = real("ratio", ratio), real("r21", r21), real("r32", r32)
     if not all(math.isfinite(x) for x in (ratio, r21, r32)) or min(r21, r32) <= 1:
         raise GridConvergenceError(
             f"need finite ratios and refinement ratios > 1, got {ratio}, {r21}, {r32}"
@@ -203,7 +199,7 @@ def observed_order(ratio: float, r21: float, r32: float, max_iter: int = 100) ->
     if r21 == r32:
         p = math.log(ratio) / math.log(r21)
     else:
-        p = _unequal_order(ratio, r21, r32, max_iter)
+        p = _bisect_order(ratio, r21, r32, max_iter)
     if not math.isfinite(p) or p <= 0:
         raise GridConvergenceError(f"observed order is not positive/finite: p={p}")
     if not _above_zero_order_limit(ratio, math.log(r21), math.log(r32)):
@@ -229,16 +225,23 @@ def _above_zero_order_limit(ratio: float, a: float, b: float) -> bool:
     return ratio > limit * (1 + tol)
 
 
-def _unequal_order(ratio: float, r21: float, r32: float, max_iter: int) -> float:
-    # For f = a + b h**p, (f3-f2)/(f2-f1) increases from log(r32)/log(r21)
-    # to infinity. Bisection also works when fixed-point iteration diverges.
+def _bisect_order(
+    ratio: float, r21: float, r32: float, max_iter: int, *, oscillatory: bool = False
+) -> float:
+    # |e32/e21| = (r32**p ± 1)/(1 ± r21**(-p)), plus for alternating errors.
+    # Both increase with p. The alternating ratio starts at 1 and exceeds r32**p/2.
     a, b = math.log(r21), math.log(r32)
-    if ratio <= b / a or not math.isfinite(ratio):
+    if ratio <= (1 if oscillatory else b / a) or not math.isfinite(ratio):
         raise GridConvergenceError("no positive observed order for these spacings")
-    low, high = 0.0, math.log1p(ratio) / b
+    low = 0.0
+    high = (math.log(2 * ratio) if oscillatory else math.log1p(ratio)) / b
     for _ in range(max_iter):
         p = (low + high) / 2
-        if math.expm1(b * p) < -ratio * math.expm1(-a * p):
+        if oscillatory:
+            below = math.exp(b * p) + 1 < ratio * (1 + math.exp(-a * p))
+        else:
+            below = math.expm1(b * p) < -ratio * math.expm1(-a * p)
+        if below:
             low = p
         else:
             high = p

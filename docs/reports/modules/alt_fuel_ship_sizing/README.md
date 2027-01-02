@@ -12,6 +12,8 @@ re-reads the twelve fuel constants from the NIST Chemistry WebBook (all within
 0.1 %) and fixes F13 in their docstrings. Revision H reviews `workflow`
 (the engine route) and fixes F14 and F15. The side force and heeling moment
 are signed about the wind (positive to leeward) in revision I, which fixes F5.
+Revision J limits sail matrices to their original ship speed and accounts
+for vented excess gas on each sea leg.
 
 To rebuild from the repository root, run
 
@@ -23,3 +25,7 @@ The builder uses the standard library and the public package only. It writes
 `index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
 `tests/reporting/test_alt_fuel_ship_sizing_module_report.py` checks the hand
 calculation against `results.json`, a byte-identical rebuild and the manifest.
+
+## Continual improvement
+
+Compare predicted thrust and tank losses with measured voyage data.

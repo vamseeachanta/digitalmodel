@@ -44,22 +44,26 @@ class Database:
         sections, distance, prior_lengths = [], 0.0, []
         for item in self.assembly(bha_id).items:
             c = self.components[item.component_id]
-            length = (item.length_override or c.length).to('m') * item.count
-            length_keys = quantity_sources(item.length_override or c.length)
-            section = {
-                'component_id': c.component_id, 'osdc_type': COMPONENT_TYPES[c.type],
-                'od': derived(c.od.to('m'), 'm', 'SI(od)', [c.od.source_key]),
-                'id': derived(c.id.to('m'), 'm', 'SI(id)', [c.id.source_key]),
-                'length': derived(length, 'm', 'SI(length)*count', length_keys),
-                'distance_from_bit': derived(distance, 'm', 'sum(preceding lengths)', prior_lengths or [self.assembly(bha_id).source_key]),
-            }
-            if c.blade_length and c.blade_bottom_to_component_bottom:
-                centre = distance + c.blade_bottom_to_component_bottom.to('m') + c.blade_length.to('m') / 2
-                section['blade_centre_from_bit'] = derived(centre, 'm', 'distance+blade_offset+blade_length/2',
-                    prior_lengths + quantity_sources(c.blade_length) + quantity_sources(c.blade_bottom_to_component_bottom))
-            sections.append(section)
-            distance += length
-            prior_lengths += length_keys
+            # A bladed joint needs its own station even when the item repeats.
+            repeats = item.count if c.blade_length else 1
+            count = item.count // repeats
+            for _ in range(repeats):
+                length = (item.length_override or c.length).to('m') * count
+                length_keys = quantity_sources(item.length_override or c.length)
+                section = {
+                    'component_id': c.component_id, 'osdc_type': COMPONENT_TYPES[c.type],
+                    'od': derived(c.od.to('m'), 'm', 'SI(od)', [c.od.source_key]),
+                    'id': derived(c.id.to('m'), 'm', 'SI(id)', [c.id.source_key]),
+                    'length': derived(length, 'm', 'SI(length)*count', length_keys),
+                    'distance_from_bit': derived(distance, 'm', 'sum(preceding lengths)', prior_lengths or [self.assembly(bha_id).source_key]),
+                }
+                if c.blade_length and c.blade_bottom_to_component_bottom:
+                    centre = distance + c.blade_bottom_to_component_bottom.to('m') + c.blade_length.to('m') / 2
+                    section['blade_centre_from_bit'] = derived(centre, 'm', 'distance+blade_offset+blade_length/2',
+                        prior_lengths + quantity_sources(c.blade_length) + quantity_sources(c.blade_bottom_to_component_bottom))
+                sections.append(section)
+                distance += length
+                prior_lengths += length_keys
         return sections
 
     def summary(self, bha_id):

@@ -283,3 +283,109 @@ class TestEdgeCases:
             assert d["name"]
             assert d["category"]
             json.dumps(d)
+
+
+def test_phase_exceedance_fails_summary():
+    metrics = compare_frequency_domain("m", np.array([.1]), np.ones(1), np.ones(1),
+                                       np.array([0]), np.array([180]))
+    result = build_benchmark_summary("m", ModelCategory.FREQUENCY_DOMAIN, True, None, metrics)
+    assert result.frequency_domain_status == result.overall_status == BenchmarkPassFail.FAIL
+
+
+@pytest.mark.parametrize("category,passed", [
+    (ModelCategory.STATICS_ONLY, "False"), (ModelCategory.STATICS_ONLY, math.nan),
+    ("frequency-domain", True),
+])
+def test_invalid_summary_input(category, passed):
+    with pytest.raises(ValueError):
+        build_benchmark_summary("m", category, passed, None, None)
+
+
+@pytest.mark.parametrize("error,expected", [
+    (0.01, BenchmarkPassFail.PASS), (0.06, BenchmarkPassFail.FAIL),
+])
+def test_numpy_statics_verdict(error, expected):
+    passed = np.float64(error) < 0.05
+    result = build_benchmark_summary("m", ModelCategory.STATICS_ONLY, passed, None, None)
+    assert result.overall_status == expected
+    assert result.statics_pass is bool(passed)
+
+
+def test_integer_metrics_preserve_range():
+    stats = compute_time_domain_stats(np.array([-300, 300], dtype=np.int16), 1)
+    assert stats.rms == 300
+    ref = np.array([100], dtype=np.uint16)
+    metrics = compare_frequency_domain("m", np.array([.1]), ref, ref + 1)
+    assert metrics.max_amp_diff_pct == pytest.approx(1)
+
+
+@pytest.mark.parametrize("freq,phase", [([math.nan, .2], [0, 90]), ([.1, .2], [[0], [90]])])
+def test_invalid_frequency_or_phase_grid(freq, phase):
+    with pytest.raises(ValueError):
+        compare_frequency_domain("m", np.array(freq), np.ones(2), np.ones(2),
+                                 np.array(phase), np.array([0, 90]))
+
+
+@pytest.mark.parametrize("metric,factor", [(.12, 1.5), (.12, -.1), (-.1, .8)])
+def test_invalid_threshold_inputs(metric, factor):
+    with pytest.raises(ValueError):
+        classify_benchmark_result(metric, .1, factor)
+
+
+# Second-reader round 2: masked and complex inputs must not reach the metrics.
+@pytest.mark.parametrize("signal", [
+    np.ma.array([-1.0, 1.0, 100.0], mask=[0, 0, 1]),
+    np.ma.array([1.0, 1.0, 1.0], mask=[1, 1, 1]),
+    np.array([1 + 0j, 1 + 1j]),
+    [1.0, math.nan], None, [1.0, True],
+    np.array([1, 2], dtype="timedelta64[s]"),
+])
+def test_signal_refuses_masked_complex_and_malformed(signal):
+    # Main read the masked 100 as data: CoV 238.35% (FAIL) against the unmasked
+    # copy; converting the mask away gave 0% (PASS).
+    with pytest.raises((TypeError, ValueError)):
+        compute_time_domain_stats(signal, 0)
+
+
+def test_unmasked_masked_array_and_int32_signal_are_accepted():
+    a = compute_time_domain_stats(np.ma.array([-1.0, 1.0], mask=[0, 0]), 0)
+    b = compute_time_domain_stats(np.array([-1, 1], dtype=np.int32), 1)
+    assert a.rms == b.rms == 1.0
+
+
+@pytest.mark.parametrize("which", range(5))
+@pytest.mark.parametrize("bad", [
+    np.ma.array([1.0], mask=[1]), np.array([1 + 1j]), np.array([math.nan]),
+    np.array([True]), [None],
+])
+def test_frequency_domain_refuses_masked_complex_and_malformed(which, bad):
+    args = [np.array([0.1]), np.ones(1), np.ones(1), np.zeros(1), np.zeros(1)]
+    args[which] = bad
+    with pytest.raises((TypeError, ValueError)):
+        compare_frequency_domain("m", *args)
+
+
+def test_complex_rao_is_not_compared_as_its_real_part():
+    # Magnitudes alone differ by |1+1j|/1 - 1 = 41.42%, above the 5% limit;
+    # dropping the imaginary part gave 0% and PASS.
+    with pytest.raises((TypeError, ValueError)):
+        compare_frequency_domain("m", np.array([0.1]), np.array([1 + 0j]), np.array([1 + 1j]))
+
+
+def test_fully_masked_rao_cannot_pass():
+    with pytest.raises((TypeError, ValueError)):
+        compare_frequency_domain("m", np.array([.1, .2, .3]), np.ones(3),
+                                 np.ma.array(np.ones(3), mask=[1, 1, 1]))
+
+
+@pytest.mark.parametrize("args", [
+    (True, .1), (.05, np.bool_(True)), (.05, .1, True), (None, .1), (.05, math.nan),
+    (.05, .1, 1 + 0j), ("0.05", .1),
+])
+def test_classification_refuses_malformed_scalars(args):
+    with pytest.raises((TypeError, ValueError)):
+        classify_benchmark_result(*args)
+
+
+def test_classification_accepts_numpy_integers():
+    assert classify_benchmark_result(np.int32(0), np.int32(1)) == BenchmarkPassFail.PASS

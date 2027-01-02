@@ -199,6 +199,8 @@ def compute_i_section(
     Returns:
         SectionProperties dataclass with computed values.
     """
+    if not 0 <= r <= min((b - t_w) / 2, d / 2 - t_f):
+        raise ValueError("fillet radius must fit the flange outstand and clear web depth")
     geom = _preprocessor().library.i_section(d=d, b=b, t_f=t_f, t_w=t_w, r=r, n_r=n_r)
     return _analyze_section(geom, label or f"I {d:.0f}x{b:.0f}x{t_f:.1f}", "i_section", mesh_size)
 
@@ -222,6 +224,8 @@ def compute_chs(
     Returns:
         SectionProperties dataclass with computed values.
     """
+    if not 0 < 2 * t < d:
+        raise ValueError("wall thickness must be positive and leave a bore")
     geom = _preprocessor().library.circular_hollow_section(d=d, t=t, n=n)
     return _analyze_section(geom, label or f"CHS {d:.0f}x{t:.0f}", "chs", mesh_size)
 
@@ -249,6 +253,8 @@ def compute_rhs(
     Returns:
         SectionProperties dataclass with computed values.
     """
+    if not 0 < 2 * t < min(d, b):
+        raise ValueError("wall thickness must be positive and leave a hollow section")
     geom = _preprocessor().library.rectangular_hollow_section(d=d, b=b, t=t, r_out=r_out, n_r=n_r)
     return _analyze_section(geom, label or f"RHS {d:.0f}x{b:.0f}x{t:.0f}", "rhs", mesh_size)
 
@@ -393,6 +399,7 @@ def compute_custom(
         ValueError: The boundary crosses itself, encloses no area, or a hole is
             not inside it.
     """
+    from shapely.affinity import translate
     from shapely.geometry import Polygon
 
     if not isinstance(holes, Sequence) or isinstance(holes, str):
@@ -400,5 +407,7 @@ def compute_custom(
     polygon = Polygon(_ring(points, "points"), [_ring(h, "each hole") for h in holes])
     if not polygon.is_valid or polygon.area <= 0:
         raise ValueError("points and holes must form one simple polygon with positive area")
-    geom = _preprocessor().Geometry(polygon)
+    # Avoid cancellation when recovering centroidal moments far from the CAD origin.
+    x, y, _, _ = polygon.bounds
+    geom = _preprocessor().Geometry(translate(polygon, -x, -y))
     return _analyze_section(geom, label or "custom polygon", "custom", mesh_size)

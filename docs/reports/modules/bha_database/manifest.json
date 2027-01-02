@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "8ffa1afc049c8f4a7fa5f38697171b54793596653b2550527e07efcafccc7cee",
     "changes.json": "be55c1120a907a4d7059c87e1912ba48a2117fe677c2be24af6dd17e6433cec2",
-    "index.html": "d47f4bd17f2be9b006dbc34b4ef724548fe701b70319663fd5f3e4088120c4f8",
+    "index.html": "8fe4d525f110b1f2c2e358a747ae14c493356dbc798cc5995a66cb3aa2e0d40a",
     "results.json": "45313567a06d3338dcbae29ad240299e437c2eff16339abe7bbd48577f593fb1"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -15,12 +15,12 @@
     "scripts/reports/build_bha_database_module_report.py": "0da21628032d18190c65ebe2c47926b70e82b76e7b781adb9951c8218d4f4a43",
     "src/digitalmodel/bha_database/__init__.py": "f97c70ed7a3ceb300468d6d51610b8ecac3f0d33cb2fc445d7c1db03db69171c",
     "src/digitalmodel/bha_database/__main__.py": "399d05ef75a9d9b9deab8fc586626c763723992db68a7f20613f7f79b234859a",
-    "src/digitalmodel/bha_database/calcs.py": "1bec716e48e4122dddd9b51fc657e5dfe168f2199dd3f11cebd701ac5e0e6715",
+    "src/digitalmodel/bha_database/calcs.py": "07b138546980eeba9c4d3a52afca8ef021eb20dfcf59452fff80e0f50ac47603",
     "src/digitalmodel/bha_database/checks.py": "2a633daa0e17b88c1397a187e98933cbbe781639f585ee9e9952516ae668f7c9",
-    "src/digitalmodel/bha_database/iso_table14.py": "afe078744eee2b07ad2a7b1adadfc6d2db498c36a0eb0580386564f1ca508f30",
-    "src/digitalmodel/bha_database/loader.py": "f573937f9ba273b10173de4069720dd684b4b8e4045053b45fdfc4ef7fe53050",
-    "src/digitalmodel/bha_database/schema.py": "4f7b7d6b83efd9515140984ddd578cd219710a576d64032f3d0ddcb61721f65e",
-    "tests/bha_database/test_database.py": "6f02fbde4b26d1a307ac7987d2f508d40a0dd16a7e8bf6d0f7ad8d82f0c0be57",
+    "src/digitalmodel/bha_database/iso_table14.py": "0ece6b43f88c611bd21358991864d9be8414c339c577452f5d32b3e99402395a",
+    "src/digitalmodel/bha_database/loader.py": "da6428c82c4610ca8b08dcc5f054a7f219182c60096a1ba1c6572d65fc72504f",
+    "src/digitalmodel/bha_database/schema.py": "559913aaec1130f31e06e07defa23c3a6c2fe9cd2a1006032ef61653074dc8cd",
+    "tests/bha_database/test_database.py": "35d9ef1ba33edb8c3154eebf6b4d5fdfed7bb4ef1108defb35009392db7781fb",
     "tests/bha_database/test_wob_weight_scope.py": "01931efb00dd10ddd9e1f58ad72a4ae987382f47eb37e2876f4aedfde196ecb4",
     "tests/reporting/test_bha_database_module_report.py": "e8c1baffe46a377028726952b87b77cc994482376beb55ac09cc4d061032f26f"
   }

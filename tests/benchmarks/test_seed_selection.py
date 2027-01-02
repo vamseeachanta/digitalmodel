@@ -91,3 +91,28 @@ def test_seed_equivalence_is_reported_from_time_series_stats():
     assert sel.equivalence is not None and sel.equivalence.n_seeds == 10
     assert np.std(signals[1]) == pytest.approx(math.sqrt(0.05), rel=0.1)
     assert sel.n_seed_mpm == pytest.approx(0.765, rel=0.15)
+
+
+def test_equivalence_needs_distinct_and_complete_seeds():
+    from digitalmodel.benchmarks.metrics import check_seed_equivalence
+
+    maxima = {1: 1, 2: 1, 3: 2}
+    stats = [compute_time_domain_stats(np.array([-x, x]), i) for i, x in maxima.items()]
+    assert check_seed_equivalence("m", stats).cov_max == pytest.approx(math.sqrt(1/3) / (4/3))
+    with pytest.raises(ValueError):
+        check_seed_equivalence("m", [stats[0], stats[0]])
+    with pytest.raises(ValueError):
+        select_seeds(maxima, subset_sizes=(2,), stats_list=stats[:2])
+
+
+def test_boolean_seed_maximum():
+    with pytest.raises(ValueError):
+        select_seeds({1: 100, 2: 110, 3: True}, subset_sizes=(2,))
+
+
+def test_offset_grid_changes_sign_after_one_spacing_period():
+    period = 2 * math.pi / .01
+    samples = linear_seed_signals([.505, .515], [1, 1], seeds=[7],
+                                  duration_s=2.001 * period, dt_s=period / 1000)[7]
+    assert samples[[0, 1000, 2000]] == pytest.approx([.01299961, -.01299961, .01299961])
+    assert "integer multiples" in linear_seed_signals.__doc__
