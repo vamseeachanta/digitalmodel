@@ -3,14 +3,14 @@
 Planar static force balance (x horizontal, z upward) on a tethered subsurface
 buoy. The buoy carries a net uplift ``U`` (N, upward) and attachment loads
 ``(Fx, Fz)`` (N, force on the buoy) from steel catenary risers and jumpers. The
-tether force on the buoy closes the polygon (first equilibrium condition,
+taut tether force on the buoy closes the polygon (first equilibrium condition,
 OpenStax University Physics Volume 1, 2016, section 12.1, equations 12.2 and
 12.3)::
 
     tether force on buoy = (-sum Fx, -(U + sum Fz))
 
 A tether carries tension only, so ``U + sum Fz`` must be positive; otherwise the
-tether is slack and no tension or inclination is reported. Inclination is
+tether is slack, its reaction is zero and the residual records the imbalance. Inclination is
 measured from the vertical.
 
 The SCR and jumper functions supply inextensible catenary loads for the
@@ -25,6 +25,7 @@ import sys
 from dataclasses import asdict, dataclass
 from typing import Sequence
 
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 
 
@@ -83,16 +84,14 @@ def tether_reaction(uplift_n: float, loads: Sequence[AttachmentLoad]) -> TetherR
     names =[load.name for load in loads]
     if len(set(names)) != len(names):
         raise ValueError("attachment load names must be unique")
-    for load in loads:
-        if not (math.isfinite(load.fx_n) and math.isfinite(load.fz_n)):
-            raise ValueError(f"{load.name}: attachment loads must be finite")
-    sum_fx = math.fsum(load.fx_n for load in loads)
-    sum_fz = math.fsum(load.fz_n for load in loads)
-    rx, rz = -sum_fx, uplift_n + sum_fz  # rz > 0 means the tether pulls downward
+    sum_fx = math.fsum(validate.finite(f"{load.name} fx_n", load.fx_n) for load in loads)
+    sum_fz = math.fsum(validate.finite(f"{load.name} fz_n", load.fz_n) for load in loads)
+    required_down = uplift_n + sum_fz
+    slack = required_down <= 0.0
+    rx, rz = (0.0, 0.0) if slack else (-sum_fx, required_down)
     residual_x = math.fsum([sum_fx, rx])
     residual_z = math.fsum([uplift_n, sum_fz, -rz])
     scale = uplift_n + math.fsum(abs(load.fx_n) + abs(load.fz_n) for load in loads)
-    slack = rz <= 0.0
     tension = None if slack else math.hypot(rx, rz)
     return TetherReaction(
         uplift_n=uplift_n,

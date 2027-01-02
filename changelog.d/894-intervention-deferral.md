@@ -1,0 +1,1 @@
+- `field_development.stranded_barrels.intervention_deferral` converts overlapping fleet shortfalls into a range of deferred oil and gross value, separate from the recovery gap (#894).
