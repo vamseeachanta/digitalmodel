@@ -12,9 +12,10 @@ brace capacity or permission to jack. It is neither a site-specific assessment n
 | Unit ramp, window end (hand) | 0.5 h | 0.5 h | 0 h |
 | Unit triangle, rack spread (hand) | 1 mm | 1 mm | 0 mm |
 
-[Hunt et al., PDF p. 4](https://jack-up.citystgeorges.ac.uk/wp-content/uploads/2025/09/Jackup-2017-16.pdf#page=4) give the deck elevation
-(40 m above lowest astronomical tide) and assumed hull depth (10 m).
-Subtract depth from deck elevation. This checks the vertical datum conversion
+[Hunt et al., PDF p. 4](https://jack-up.citystgeorges.ac.uk/wp-content/uploads/2025/09/Jackup-2017-16.pdf#page=4) give the weather deck
+elevation of the Culzean wellhead platform (40 m above lowest astronomical
+tide), which the jack-up cantilever has to clear, and an assumed "typical" hull
+depth (10 m). Subtract depth from deck elevation. This checks the vertical datum conversion
 exactly. The paper's LAT clearance differs in definition from a gap above moving water.
 
 The hand checks are mathematical identities. On a unit ramp the gap is
@@ -69,13 +70,15 @@ use level-hull geometry and vertical equilibrium.
   current mark gives remaining lowering at the stated contact tide. Clock time
   requires a lowering history. Linearly interpolate the first zero of contact
   mark minus recorded mark, including tide change over the same interval.
-  The record must bracket contact. Supply draft and zero-gap tip depths individually.
+  The record must bracket contact; a recorded mark equal to the contact mark
+  to rounding (1e-9 relative) is contact at that row. Supply draft and zero-gap tip depths individually.
   Give final tip depth or explicitly select `"retain_preload"`.
 - For each elevated weight state solve ΣR = ΣW, ΣxR = ΣxW and ΣyR = ΣyW.
   Margin is ballasted minus operating reaction on the same leg. This compares
   the two loads discussed on [conference slide 14](https://jack-up.citystgeorges.ac.uk/wp-content/uploads/2025/09/Jackup-2023-20Rev.pdf#page=14)
   without applying a design factor. A negative margin means preload falls short
-  of that operating reaction. Neither weight state includes hull buoyancy.
+  of that operating reaction. A difference within rounding of the reactions
+  (1e-9 relative to the largest) reads as zero. Neither weight state includes hull buoyancy.
 - Read the first static support from full bearing engagement through the
   investigated tip limit, retaining the capacity-drop flag. The tip offset
   is already included. For the uniform-clay hand check the existing model uses
@@ -90,13 +93,15 @@ use level-hull geometry and vertical equilibrium.
   It then re-reads the capacity-drop flag on the curve below that earlier
   penetration. At or below the profile base the flag is not established.
 - The largest rack phase difference is the reading range. Subtract it from the
-  manual limit. Fit a plane through the readings using the two independent chord
+  manual limit; a range equal to the limit to rounding (1e-9 relative) has zero
+  margin. Fit a plane through the readings using the two independent chord
   differences. With elevations converted to metres, gradient magnitude is the
   tangent of apparent inclination. Multiply by vertical hull-to-guide separation
   for relative lateral offset. Distortion can mimic tilt. Absolute guide contact
   and brace stress are not established.
 - Intersect tide with the closed band from hull minus maximum gap to hull minus
-  minimum gap. Interpolate linearly between table entries. For the harmonic,
+  minimum gap. A tide level whose gap equals a limit to rounding (1e-9 relative
+  to the largest hull, gap or tide magnitude) lies on that limit. Interpolate linearly between table entries. For the harmonic,
   split the cosine at each extremum and invert by arccosine. A point window has
   no duration. The separate tracking calculation holds position until a limit
   binds, then follows that boundary. A starting correction is due before the

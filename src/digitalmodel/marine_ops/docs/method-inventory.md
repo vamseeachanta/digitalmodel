@@ -226,13 +226,13 @@ is checked against the source AST, including nested local functions and classes.
 | `jackup_inputs.py` | `_replayed_annual_maxima.ExtractClient.stream_lines` | 154 | input evidence and extremes | helper | not mapped |
 | `jackup_inputs.py` | `frozen_annual_maxima` | 180 | input evidence and extremes | helper | not mapped |
 | `jackup_inputs.py` | `frozen_environment` | 197 | input evidence and extremes | helper | not mapped |
-| `jackup_rig_move.py` | `rack_phase` | 49 | jack-up rig move | independent | not mapped |
-| `jackup_rig_move.py` | `hull_elevation_cd_m` | 115 | jack-up rig move | independent | not mapped |
-| `jackup_rig_move.py` | `_stage` | 124 | jack-up rig move | helper | not mapped |
-| `jackup_rig_move.py` | `_contact` | 136 | jack-up rig move | helper | not mapped |
-| `jackup_rig_move.py` | `_contact.at` | 139 | jack-up rig move | helper | not mapped |
-| `jackup_rig_move.py` | `_reactions` | 196 | jack-up rig move | helper | not mapped |
-| `jackup_rig_move.py` | `jackup_rig_move` | 216 | jack-up rig move | independent | not mapped |
+| `jackup_rig_move.py` | `rack_phase` | 50 | jack-up rig move | independent | not mapped |
+| `jackup_rig_move.py` | `hull_elevation_cd_m` | 118 | jack-up rig move | independent | not mapped |
+| `jackup_rig_move.py` | `_stage` | 127 | jack-up rig move | helper | not mapped |
+| `jackup_rig_move.py` | `_contact` | 139 | jack-up rig move | helper | not mapped |
+| `jackup_rig_move.py` | `_contact.at` | 142 | jack-up rig move | helper | not mapped |
+| `jackup_rig_move.py` | `_reactions` | 204 | jack-up rig move | helper | not mapped |
+| `jackup_rig_move.py` | `jackup_rig_move` | 224 | jack-up rig move | independent | not mapped |
 | `jackup_screening.py` | `_signed_finite` | 23 | static jack-up equilibrium | helper | not mapped |
 | `jackup_screening.py` | `StaticScreen.admissible` | 40 | static jack-up equilibrium | helper | not mapped |
 | `jackup_screening.py` | `StaticScreen.failing_checks` | 45 | static jack-up equilibrium | helper | not mapped |
@@ -265,11 +265,11 @@ is checked against the source AST, including nested local functions and classes.
 | `preload_sequence.py` | `_settlement_rate` | 173 | preload history screening | helper | not mapped |
 | `preload_sequence.py` | `_hold_evidence` | 192 | preload history screening | helper | not mapped |
 | `preload_sequence.py` | `screen_preload_sequence` | 216 | preload history screening | independent | not mapped |
-| `preload_tide.py` | `HarmonicTide.turning_points` | 24 | jack-up preload tide | helper | not mapped |
-| `preload_tide.py` | `HarmonicTide.turning_points.endpoint` | 38 | jack-up preload tide | helper | not mapped |
-| `preload_tide.py` | `preload_window` | 78 | jack-up preload tide | independent | not mapped |
-| `preload_tide.py` | `preload_window.crossing` | 107 | jack-up preload tide | helper | not mapped |
-| `preload_tide.py` | `preload_window.crossing.phase` | 114 | jack-up preload tide | helper | not mapped |
+| `preload_tide.py` | `HarmonicTide.turning_points` | 25 | jack-up preload tide | helper | not mapped |
+| `preload_tide.py` | `HarmonicTide.turning_points.endpoint` | 48 | jack-up preload tide | helper | not mapped |
+| `preload_tide.py` | `preload_window` | 88 | jack-up preload tide | independent | not mapped |
+| `preload_tide.py` | `preload_window.crossing` | 143 | jack-up preload tide | helper | not mapped |
+| `preload_tide.py` | `preload_window.crossing.phase` | 150 | jack-up preload tide | helper | not mapped |
 | `pretension_balance.py` | `_headings` | 58 | mooring pretension balance | helper | not mapped |
 | `pretension_balance.py` | `_matrix` | 87 | mooring pretension balance | helper | not mapped |
 | `pretension_balance.py` | `_rank` | 127 | mooring pretension balance | helper | not mapped |

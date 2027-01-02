@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from digitalmodel.common import validate
+from digitalmodel.common.limits import LIMIT_REL_TOL, within_limit
 from digitalmodel.geotechnical.spudcan import LayeredProfile, Spudcan, penetration_curve
 from digitalmodel.marine_ops.jackup_screening import three_leg_equilibrium
 from digitalmodel.marine_ops.preload_tide import Tide, TideWindow, preload_window
@@ -72,7 +73,9 @@ def rack_phase(rack: Rack) -> RackCheck:
     limit = margin = None
     if rack.manual_limit_mm is not None:
         limit = validate.positive("manual RPD limit", rack.manual_limit_mm)
-        margin = limit - difference
+        # A spread equal to the limit up to rounding is at the limit, not over it.
+        exact = within_limit(difference, limit) and within_limit(limit, difference)
+        margin = 0.0 if exact else limit - difference
     return RackCheck(
         difference,
         math.degrees(math.atan(slope_mm_m / 1000)),
@@ -158,7 +161,12 @@ def _contact(leg: Leg, draft_m: float) -> tuple[float | None, Stage]:
         stage = at(tide)
         assert stage.mark_m is not None
         clearance = stage.mark_m - mark
-        if clearance == 0:
+        # Judge touchdown to rounding of the terms that form the contact mark.
+        scale = max(
+            abs(tide), abs(draft_m), abs(leg.depth_cd_m),
+            abs(leg.mark_at_bearing_flush_m), abs(leg.tip_to_bearing_m), abs(mark),
+        )
+        if abs(clearance) <= LIMIT_REL_TOL * scale:
             return t, stage
         if clearance < 0:
             if last is None:
@@ -263,6 +271,9 @@ def jackup_rig_move(
     window = preload_window(tide, preload_hull_cd_m, min_gap_m, max_gap_m)
     still, still_contact = _reactions(legs, [operating])
     loaded, preload_contact = _reactions(legs, [operating, *ballast])
+    # Reactions carry solver rounding of the total load; a leg that ballast
+    # leaves unchanged has a zero margin, not a small negative one.
+    residue = LIMIT_REL_TOL * max(abs(r) for r in (*still, *loaded))
     rows = []
     for leg, sw, load in zip(legs, still, loaded, strict=True):
         validate.positive("depth below CD", leg.depth_cd_m)
@@ -320,7 +331,7 @@ def jackup_rig_move(
                 stages,
                 sw,
                 load,
-                load - sw,
+                0.0 if abs(load - sw) <= residue else load - sw,
                 punch,
                 gap,
                 rack_phase(leg.rack),

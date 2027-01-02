@@ -337,3 +337,119 @@ def test_inventory_command_runs_from_the_documented_invocation(tmp_path):
     note = root / "src/digitalmodel/marine_ops/docs/method-inventory.md"
     assert result.stdout == note.read_text(encoding="utf-8")
     assert "Total: 27 direct files and 183 explicit definitions." in result.stdout
+
+
+# Second reader, round 2, point 1: values exactly on a limit in decimal input.
+# Equality is judged with the repository rule (1e-9 relative, rounding only).
+
+
+def test_rack_spread_equal_to_limit_in_decimals():
+    # Readings 0.1, 0.4, 0.1 mm span 0.3 mm; 112.4 - 100.1 = 12.3 mm.
+    at_limit = rack_phase(Rack([(0, 0, 0.1), (1, 0, 0.4), (0, 1, 0.1)], 1, 0.3))
+    assert at_limit.margin_mm == 0
+    assert rack_phase(Rack([(0, 0, 100.1), (1, 0, 112.4), (0, 1, 100.1)], 1, 12.3)).margin_mm == 0
+    # One micrometre over the limit still reads as exceeded.
+    over = rack_phase(Rack([(0, 0, 0.1), (1, 0, 0.401), (0, 1, 0.1)], 1, 0.3))
+    assert over.margin_mm == pytest.approx(-0.001)
+    case = inputs()
+    rack = Rack([(0, 0, 0.1), (1, 0, 0.4), (0, 1, 0.1)], 1, 0.3)
+    case["legs"] = [replace(leg, rack=rack) for leg in case["legs"]]
+    assert "exceeds the supplied manual rack limit" not in render(jackup_rig_move(**case))
+
+
+@pytest.mark.parametrize(("hull", "level"), [(15.1, 0.1), (17.1, 0.1), (16.3, 1.3), (18.4, 1.4)])
+def test_gap_band_is_closed_in_decimals(hull, level):
+    # Hull 15.1 over tide 0.1 is a 15.0 m gap, the minimum; 17.1 over 0.1 is
+    # 17.0 m, the maximum. The band [15, 17] m is closed, so the whole hour holds.
+    result = preload_window([(0, level), (1, level)], hull, 15.0, 17.0)
+    assert result.fixed_windows_h == ((0, 1),)
+    assert result.moves == ()
+
+
+def test_harmonic_high_water_on_the_minimum_gap_keeps_one_window():
+    # Mean 0.05 m, amplitude 0.05 m: high water 0.1 m gives the 15.0 m minimum gap
+    # under a 15.1 m hull, so the gap spans 15.0 to 15.1 m and never leaves the band.
+    wave = HarmonicTide(0.05, 0.05, 12.42, 6.21, 0, 12.42)
+    result = preload_window(wave, 15.1, 15.0, 17.0)
+    assert result.fixed_windows_h == ((0, 12.42),)
+    assert result.moves == ()
+
+
+def _touchdown_case(history):
+    # Hull 3.7 - 5.7 = -2.0 m CD; tip at the 33.7 m mudline gives 31.7 m below
+    # the hull; less the 3.0 m tip offset the contact mark is 28.7 m.
+    case = inputs()
+    case["draft_m"] = 5.7
+    case["legs"] = [
+        replace(leg, depth_cd_m=33.7, mark_at_bearing_flush_m=0, tip_to_bearing_m=3.0)
+        for leg in case["legs"]
+    ]
+    case["legs"][0] = replace(case["legs"][0], contact_tide_cd_m=None, lowering_history=history)
+    return case
+
+
+def test_lowering_history_ending_at_touchdown_in_decimals():
+    leg = jackup_rig_move(**_touchdown_case([(0, 3.7, 23.7), (1, 3.7, 28.7)])).legs[0]
+    assert leg.contact_hour == 1
+    assert leg.stages["contact"].mark_m == pytest.approx(28.7)
+    with pytest.raises(ValueError, match="not established"):
+        jackup_rig_move(**_touchdown_case([(0, 3.7, 23.7), (1, 3.7, 28.69)]))
+
+
+def test_unchanged_leg_has_zero_still_water_margin():
+    # W = 1234.5 kN at (0.1, 0.1): X and Y carry 123.45 kN, O 987.6 kN.
+    # 10.1 kN of ballast on leg X raises X only, to 133.55 kN.
+    case = inputs()
+    case["operating"] = Weight(1234.5, 0.1, 0.1)
+    case["ballast"] = [Weight(10.1, 1, 0)]
+    rows = jackup_rig_move(**case).legs
+    assert [r.still_water_margin_kn for r in rows] == [0, pytest.approx(10.1), 0]
+    assert [r.preload_kn for r in rows] == pytest.approx([987.6, 133.55, 123.45])
+
+
+# Second reader, round 2, point 2: preload_tide inputs go through common.validate.
+
+
+def test_preload_window_numpy_scalars_match_python_numbers():
+    table = [(0, 0), (1, 1), (2, 0)]
+    reference = preload_window(table, 1, 1 / 2, 1)
+    numpy_table = [(np.int32(t), np.int32(z)) for t, z in table]
+    assert preload_window(numpy_table, np.int32(1), np.float32(0.5), np.int64(1)) == reference
+    wave = HarmonicTide(0, 1, 1, 0, 0, 2)
+    numpy_wave = HarmonicTide(np.int32(0), np.int32(1), np.int32(1), np.int32(0), 0, np.int32(2))
+    assert preload_window(numpy_wave, np.int32(1), 0.5, 2) == preload_window(wave, 1, 0.5, 2)
+    assert jackup_rig_move(**{**inputs(), "preload_hull_cd_m": np.int32(1)}) == jackup_rig_move(
+        **inputs()
+    )
+
+
+BAD_SCALARS = [
+    True, np.bool_(True), None, math.nan, math.inf, 1j, "1", np.ma.masked,
+    np.timedelta64(1, "s"), np.datetime64("2026-01-01"), timedelta(hours=1), datetime(2026, 1, 1),
+]
+
+
+@pytest.mark.parametrize("bad", BAD_SCALARS)
+def test_preload_window_refuses_non_real_inputs(bad):
+    table = [(0, 0), (1, 1)]
+    for args in ((bad, 0, 1), (1, bad, 1), (1, 0, bad)):
+        with pytest.raises((TypeError, ValueError)):
+            preload_window(table, *args)
+    for rows in ([(bad, 0), (1, 1)], [(0, bad), (1, 1)]):
+        with pytest.raises((TypeError, ValueError)):
+            preload_window(rows, 1, 0, 1)
+    for field in ("mean_cd_m", "amplitude_m", "period_h", "high_water_h", "start_h", "end_h"):
+        wave = replace(HarmonicTide(0, 1, 1, 0, 0, 1), **{field: bad})
+        with pytest.raises((TypeError, ValueError)):
+            preload_window(wave, 1, 0, 1)
+
+
+def test_preload_window_domain_edges():
+    with pytest.raises(ValueError, match="nonnegative"):
+        preload_window([(0, 0), (1, 1)], 1, -0.1, 1)
+    with pytest.raises(ValueError, match="follow"):
+        preload_window(HarmonicTide(0, 1, 1, 0, 1, 1), 1, 0, 1)
+    with pytest.raises(ValueError, match="nonnegative"):
+        preload_window(HarmonicTide(0, -1, 1, 0, 0, 1), 1, 0, 1)
+    with pytest.raises(ValueError, match="hour, level"):
+        preload_window([(0, 0, 0), (1, 1, 1)], 1, 0, 1)
