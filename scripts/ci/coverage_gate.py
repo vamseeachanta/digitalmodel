@@ -199,9 +199,14 @@ def sample(values):
 
 
 def read_nodes(path, issues, side, call_outcomes=None):
+    """Read a JUnit Path for the before or after run, adding issues to sets by reason.
+
+    Optional call records map pytest node IDs to passed, failed or skipped strings.
+    """
     nodes, teardown = {}, set()
     if call_outcomes is not None and (not isinstance(call_outcomes, dict)
-            or any(not isinstance(node, str) or state not in ("passed", "failed", "skipped")
+            or any(not isinstance(node, str) or not isinstance(state, str)
+                   or state not in ("passed", "failed", "skipped")
                    for node, state in call_outcomes.items())):
         raise ValueError(f"{path}: invalid call-phase record")
     if path.stat().st_size == 0:
@@ -236,7 +241,7 @@ def read_nodes(path, issues, side, call_outcomes=None):
                 if (node not in call_failures or node in teardown or tags != ["error"]
                         or not (error.get("message") or "").startswith("failed on teardown")):
                     raise ValueError(f"{path}: duplicate node {node}")
-                nodes[node] = ("failed", "")
+                nodes[node] = ("failed", {"call", "teardown"})
                 teardown.add(node)
                 merged += 1
                 continue
@@ -244,20 +249,25 @@ def read_nodes(path, issues, side, call_outcomes=None):
                 issues["collection error"].add(node)
             standalone_teardown = (error is not None
                                    and (error.get("message") or "").startswith("failed on teardown"))
+            call_passed = call_outcomes is not None and call_outcomes.get(node) == "passed"
             if combined_skip_error:
+                if call_passed:
+                    raise ValueError(f"{path}: recorded pass contradicts JUnit skip for {node}")
                 extra += 1  # Both the skipped call and teardown error contribute to pytest's total.
             elif standalone_teardown or skip is not None:
                 if call_outcomes is None:
                     ambiguous += 1  # XML alone cannot establish a preceding passed call.
-                elif call_outcomes.get(node) == "passed":
+                elif call_passed:
                     extra += 1
             if tags == ["failure"]:
                 call_failures.add(node)
             if skip is not None and (not isinstance(reason, str) or not reason):
                 raise ValueError(f"{path}: missing skip reason for {node}")
             state = "failed" if error is not None or "failure" in tags else "skipped" if skip is not None else "passed"
-            if state == "failed":
-                reason = ""
+            if error is not None:
+                reason = {"teardown" if standalone_teardown else "setup"}
+            elif state == "failed":
+                reason = {"call"}
             nodes[node] = (state, reason)
         # A paired failure counts once. A passed call hidden by a teardown outcome adds one.
         # Fresh phase evidence fixes the total; legacy XML permits only the native range.
@@ -276,11 +286,14 @@ def read_nodes(path, issues, side, call_outcomes=None):
     return nodes
 
 
+EVIDENCE_FILES = ("env.json", "junit.xml", "coverage.json")
+
+
 def evidence(folder, side, args, required, issues):
     if not folder.is_dir():
         issues["missing environment"].add(f"{side}/{folder.name}")
         return None
-    record, xml, cov = (folder / f for f in ("env.json", "junit.xml", "coverage.json"))
+    record, xml, cov = (folder / f for f in EVIDENCE_FILES)
     for path in (record, xml, cov):
         if not path.is_file():
             issues["missing commit record" if path == record else "missing report file"].add(str(path))
@@ -343,8 +356,17 @@ def compare_env(args, env, required, touched, mapping, paths, issues, notes):
     changed = {n for n in skipped & old.keys() if old[n][0] == "skipped" and old[n] != new[n]}
     mapped = {n for n in lost if mapping.get(n) in passed}
     issues["missing passing replacement" if args.kind == "removal" else "dropped node"].update(lost - mapped)
+    # A node can fail in both the call and teardown. A remaining teardown
+    # error alone cannot establish whether the call passed.
+    new_failures = failed - old_failed
+    for node in failed & old_failed:
+        previous, current = old[node][1], new[node][1]
+        if current - previous:
+            new_failures.add(node)
+        if "call" in previous - current and (meta.get("call_outcomes") or {}).get(node) != "passed":
+            issues["hidden baseline failure"].add(node)
     issues["hidden baseline failure"].update(old_failed - passed - failed - mapped)
-    issues["new failure"].update(failed - old_failed)
+    issues["new failure"].update(new_failures)
     issues["passing node now skipped"].update(n for n in skipped & old.keys() if old[n][0] == "passed")
     issues["skip reason changed"].update(changed)
     closure, pr, nightly = paths
@@ -369,7 +391,123 @@ def compare_env(args, env, required, touched, mapping, paths, issues, notes):
     if added:
         notes.append(f"Added nodes in {env} ({len(added)}): {sample(added)}")
     return [env, len(old), len(new), len(passed), len(failed), len(skipped), len(lost),
-            len(failed - old_failed), len(changed), ", ".join(line_counts) or "—"]
+            len(new_failures), len(changed), ", ".join(line_counts) or "—"]
+
+
+COMPARE_INPUTS = ("before", "after", "required-envs", "required-modules", "touched-modules",
+                  "closure", "pr-path-nodes", "nightly-path-nodes", "mapping")
+
+
+COMPARE_OPTIONS = (*COMPARE_INPUTS, "report", "commit", "kind", "help")
+
+
+def locate(argv):
+    """Return every value given to each compare option in argv, without exiting.
+
+    Accepts any list of strings. An exact name or a unique abbreviation is read,
+    as argparse reads it. An ambiguous or unknown option and a bare option add
+    nothing, so they neither stop recovery nor erase an earlier value.
+    """
+    found = defaultdict(list)
+    pending = None
+    for token in argv:
+        if token == "--":
+            break
+        if token.startswith("--"):
+            name, equals, value = token[2:].partition("=")
+            matches = [option for option in COMPARE_OPTIONS if option.startswith(name)]
+            if matches:
+                pending = matches[0] if len(matches) == 1 else None
+                if equals and pending:
+                    found[pending].append(value)
+                    pending = None
+                continue
+        # argparse recognizes attached options before treating spaced text as a value.
+        if pending and (not token.startswith("-") or token == "-" or " " in token
+                        or re.fullmatch(r"-\d+|-\d*\.\d+", token)):
+            found[pending].append(token)
+        pending = None
+    return found
+
+
+def trail(path):
+    """Return every path (Path) met while resolving path (str or Path) one link at a time.
+
+    Accepts any path text. A component that cannot be read as a link is kept as
+    it is; after 40 links the rest is appended without following, as in a loop.
+    """
+    pending, current, met, hops = list((Path.cwd() / path).parts), None, [], 0
+    while pending:
+        part = pending.pop(0)
+        if current is None:
+            current = Path(part)
+        elif part == "..":
+            current = current.parent
+        else:
+            current = current / part
+        met.append(current)
+        if hops < 40 and current.is_symlink():
+            try:
+                link = os.readlink(current)
+            except OSError:
+                continue
+            hops += 1
+            # Windows may report an absolute link target with its \\?\ prefix.
+            link = Path(re.sub(r"^\\\\\?\\(UNC\\)?", lambda m: "\\\\" if m.group(1) else "", link))
+            pending[:0] = link.parts
+            current = None if link.is_absolute() else current.parent
+    return met
+
+
+def write_report(args, text):
+    """Write UTF-8 text (str) to the compare namespace's report (Path).
+
+    Protect current and repeated input paths (str or Path) from args and
+    args.supplied. Optional paths may be absent or None. Protect unlisted
+    directories along the report path, including aliases and hard links.
+    """
+    inputs, unlisted = set(), set()
+    supplied = getattr(args, "supplied", None) or {}
+    for name in COMPARE_INPUTS:
+        values = [*supplied.get(name, []), getattr(args, name.replace("-", "_"), None)]
+        paths = {Path(value) for value in values if value is not None}
+        inputs.update(paths)
+        if name not in ("before", "after"):
+            continue
+        for path in paths:
+            try:
+                if not path.is_dir():
+                    continue
+                inputs.add(path / "selected-shards.json")
+                if getattr(args, "kind", None) != "selection":
+                    inputs.update(env / filename for env in path.iterdir() if env.is_dir()
+                                  for filename in EVIDENCE_FILES)
+            except OSError:
+                unlisted.add(path)
+
+    # Non-strict realpath keeps the unresolved suffix of a link loop.
+    report = Path(os.path.realpath(args.report))
+    # A link can enter an evidence directory and a later link can lead out,
+    # so every path met while following the links one at a time is checked.
+    report_paths = {report, *(trail(args.report) if unlisted else ())}
+    exists = report.exists()
+    linked = exists and report.stat().st_nlink != 1
+    for path in inputs:
+        target = Path(os.path.realpath(path))
+        if path in unlisted and (linked or any(p.is_relative_to(target) for p in report_paths)):
+            raise ValueError(f"--report may overlap unlisted input {path}")
+        conflict = target == report
+        if exists and not conflict:
+            try:
+                conflict = report.samefile(path)
+            except (FileNotFoundError, NotADirectoryError):
+                continue
+            except OSError:
+                # A distinct path that cannot be compared could still be a hard link.
+                conflict = linked
+        if conflict:
+            raise ValueError(f"--report conflicts with input {path}")
+    args.report.write_text(text, encoding="utf-8")
 
 
 def compare(args):
@@ -433,11 +571,12 @@ def compare(args):
         rows.insert(1, ["---"] * len(rows[0]))
         lines.extend("| " + " | ".join(str(cell).replace("|", "\\|") for cell in row) + " |" for row in rows)
     lines.extend(["", *(f"- {r}: {sample(issues[r])}" for r in reasons), *notes])
-    args.report.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
+    write_report(args, "\n".join(lines).rstrip() + "\n")
     return code if reasons else 0
 
 
 def main():
+    """Parse collect or compare CLI strings. Only error recovery tolerates missing values."""
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
     run = commands.add_parser("collect")
@@ -448,8 +587,7 @@ def main():
     run.add_argument("--obligation", choices=["pre-merge", "daily"], default="pre-merge")
     run.add_argument("pytest", nargs=argparse.REMAINDER)
     diff = commands.add_parser("compare")
-    for name in ("before", "after", "report", "required-envs", "required-modules", "touched-modules",
-                 "closure", "pr-path-nodes", "nightly-path-nodes", "mapping"):
+    for name in (*COMPARE_INPUTS, "report"):
         diff.add_argument("--" + name, type=Path, required=name in ("before", "after", "report"))
     diff.add_argument("--commit", required=True)
     diff.add_argument("--kind", choices=["selection", "consolidation", "removal"], required=True)
@@ -458,17 +596,18 @@ def main():
     except SystemExit as exc:
         # Replace a previous verdict even if argparse rejects the comparison.
         if exc.code == 2 and sys.argv[1:2] == ["compare"]:
-            locator = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-            locator.add_argument("--report", type=Path)
-            locator.add_argument("--commit", default="unknown")
-            known, _ = locator.parse_known_args(sys.argv[2:])
+            found = locate(sys.argv[2:])
+            known = argparse.Namespace(supplied=found, report=Path(found["report"][-1]) if found["report"] else None,
+                                       commit=(found["commit"] or ["unknown"])[-1],
+                                       kind=(found["kind"] or [None])[-1])
             if known.report:
                 try:
-                    known.report.write_text(f"Coverage gate at {known.commit[:8]}: FAIL (invalid usage)\n",
-                                            encoding="utf-8")
-                except OSError as error:
+                    write_report(known, f"Coverage gate at {known.commit[:8]}: FAIL (invalid usage)\n")
+                except (OSError, ValueError) as error:
                     parser.exit(2, f"{error}\n")
         raise
+    if args.action == "compare":
+        args.supplied = locate(sys.argv[2:])
     try:
         return collect(args) if args.action == "collect" else compare(args)
     except (ValueError, OSError, subprocess.CalledProcessError) as exc:
