@@ -4,6 +4,7 @@ import importlib.util
 import html
 import json
 import math
+import os
 from pathlib import Path
 import shlex
 import subprocess
@@ -120,7 +121,8 @@ def test_report_states_exclusions_and_withheld_results(builder):
 
 
 def _run(*args, cwd):
-    env = {**__import__("os").environ, "PYTHONPATH": str(ROOT / "src")}
+    env = os.environ.copy()
+    env["PYTHONPATH"] = os.pathsep.join([str(ROOT / "src"), *filter(None, [env.get("PYTHONPATH")])])
     return subprocess.run([sys.executable, "-B", str(SCRIPT), *args], cwd=cwd, env=env,
                           capture_output=True, text=True, check=False)
 
@@ -151,9 +153,9 @@ def test_yaml_exponent_without_sign_is_read_as_the_validated_number(builder, tmp
     assert {c["status"] for c in data["comparators"].values()} == {"pass"}
 
 
-def test_no_argument_run_is_refused_until_committed_cases_exist(tmp_path):
-    run = _run(cwd=tmp_path)
-    assert run.returncode == 2 and "not established" in run.stderr
+def test_no_input_checks_committed_cases(tmp_path):
+    run = _run("--check", cwd=tmp_path)
+    assert run.returncode == 0, run.stdout + run.stderr
 
 
 def test_comparator_uses_rotary_datum_within_upper_closure_tolerance(builder):
@@ -258,3 +260,19 @@ def test_model_anti_recoil_rating_error_is_reported(builder):
     row = builder.build_result(doc)["criteria"]["anti_recoil_tension_within_rating"]
     assert row["status"] == "violation"
     assert row["margin_n"] == pytest.approx(-50000.0)
+
+
+def test_committed_depth_studies(builder):
+    files = builder.depth_outputs()
+    rows = json.loads(files[Path("cwo-results.json")])
+    for depth, row in zip((500, 1000, 2000), rows, strict=True):
+        assert row["depth_m"] == depth
+        # Frame weight alone = 30000 kg x 9.80665 m/s2.
+        assert row["tension"]["frame_weight_n"] == pytest.approx(294199.5)
+        assert row["tension"]["stress_joint_base_n"] - row["tension"]["edp_bottom_n"] == pytest.approx(22000*G)
+        assert len(row["beam_s"]) == len(row["string_s"]) == 5
+        assert len(row["trials"]) == 3 and row["trials"][1]["change_pct"] == 0
+        assert row["trials"][1]["ratio"] > 0
+        assert row["release"]["energy_residual_J"] == pytest.approx(0, abs=0.001)
+        assert all((t["ratio"] > 1) == (depth == 2000) for t in row["trials"])
+    assert builder.main(["--check"]) == 0

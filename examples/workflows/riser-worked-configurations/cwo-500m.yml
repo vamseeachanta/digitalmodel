@@ -1,0 +1,218 @@
+case_id: cwo-500m
+data_basis: All fields assumed for a generic example adapted from tests/drilling_riser/global_model/test_open_water.py.
+  SI units as named. Coefficients and ratios are dimensionless.
+spec:
+  name: synthetic-open-water-riser
+  environment:
+    water_depth_m: 500
+    water_density_kg_m3: 1025.0
+    seabed_normal_stiffness_kn_m_m2: 100.0
+    seabed_shear_stiffness_kn_m_m2: 100.0
+  contents:
+    density_kg_m3: 1200.0
+    pressure_ref_z_m: 24.0
+    pressure_pa: 0.0
+  tension_frame:
+    mass_kg: 30000.0
+    z_m: 24.0
+  tensioners:
+    total_vertical_tension_n: 1600000.0
+  rotary_z_m: 20.0
+  upper:
+  - name: Upper tension joint
+    length_m: 4.0
+    segment_length_m: 1.0
+    mass_per_m_kg: 302.3016820295672
+    displaced_volume_per_m_m3: 0.06701206411064407
+    bore_id_m: 0.19049999999999997
+    ei_nm2: 60589875.13166082
+    ea_n: 7971522061.161835
+    gj_nm2: null
+    drag_diameter_m: 0.29209999999999997
+    cd_normal: 1.0
+    cd_axial: 0.0
+    ca_normal: 1.0
+    ca_axial: 0.0
+    stress_od_m: 0.29209999999999997
+    stress_id_m: 0.19049999999999997
+    source: {}
+  riser:
+  - name: Tension joint (below rotary)
+    length_m: 6.0
+    segment_length_m: 1.0
+    mass_per_m_kg: 302.3016820295672
+    displaced_volume_per_m_m3: 0.06701206411064407
+    bore_id_m: 0.19049999999999997
+    ei_nm2: 60589875.13166082
+    ea_n: 7971522061.161835
+    gj_nm2: null
+    drag_diameter_m: 0.29209999999999997
+    cd_normal: 1.0
+    cd_axial: 0.0
+    ca_normal: 1.0
+    ca_axial: 0.0
+    stress_od_m: 0.29209999999999997
+    stress_id_m: 0.19049999999999997
+    source: {}
+  - name: Riser joint
+    length_m: 498
+    segment_length_m: 4.0
+    mass_per_m_kg: 76.50033019117387
+    displaced_volume_per_m_m3: 0.03769428606223729
+    bore_id_m: 0.1907794
+    ei_nm2: 9944501.295413576
+    ea_n: 1885422719.6908271
+    gj_nm2: null
+    drag_diameter_m: 0.219075
+    cd_normal: 1.0
+    cd_axial: 0.0
+    ca_normal: 1.0
+    ca_axial: 0.0
+    stress_od_m: 0.219075
+    stress_id_m: 0.1907794
+    source: {}
+  - name: Stress joint 1
+    length_m: 1.5
+    segment_length_m: 0.5
+    mass_per_m_kg: 269.93760360581797
+    displaced_volume_per_m_m3: 0.06288925157258686
+    bore_id_m: 0.1905
+    ei_nm2: 51767863.6364582
+    ea_n: 7118099865.78399
+    gj_nm2: null
+    drag_diameter_m: 0.282971875
+    cd_normal: 1.0
+    cd_axial: 0.0
+    ca_normal: 1.0
+    ca_axial: 0.0
+    stress_od_m: 0.282971875
+    stress_id_m: 0.1905
+    source: {}
+  - name: Stress joint 2
+    length_m: 1.5
+    segment_length_m: 0.5
+    mass_per_m_kg: 208.2917399415342
+    displaced_volume_per_m_m3: 0.05503627530962077
+    bore_id_m: 0.1905
+    ei_nm2: 36513201.56199009
+    ea_n: 5492533779.35001
+    gj_nm2: null
+    drag_diameter_m: 0.264715625
+    cd_normal: 1.0
+    cd_axial: 0.0
+    ca_normal: 1.0
+    ca_axial: 0.0
+    stress_od_m: 0.264715625
+    stress_id_m: 0.1905
+    source: {}
+  - name: Stress joint 3
+    length_m: 1.5
+    segment_length_m: 0.5
+    mass_per_m_kg: 150.7556005215359
+    displaced_volume_per_m_m3: 0.04770683079751907
+    bore_id_m: 0.19049999999999997
+    ei_nm2: 24108559.593924604
+    ea_n: 3975338765.3449597
+    gj_nm2: null
+    drag_diameter_m: 0.24645937499999998
+    cd_normal: 1.0
+    cd_axial: 0.0
+    ca_normal: 1.0
+    ca_axial: 0.0
+    stress_od_m: 0.24645937499999998
+    stress_id_m: 0.19049999999999997
+    source: {}
+  - name: Stress joint 4
+    length_m: 1.5
+    segment_length_m: 0.5
+    mass_per_m_kg: 97.32918534582315
+    displaced_volume_per_m_m3: 0.04090091803628178
+    bore_id_m: 0.19049999999999997
+    ei_nm2: 14174687.53196426
+    ea_n: 2566514823.76884
+    gj_nm2: null
+    drag_diameter_m: 0.22820312499999998
+    cd_normal: 1.0
+    cd_axial: 0.0
+    ca_normal: 1.0
+    ca_axial: 0.0
+    stress_od_m: 0.22820312499999998
+    stress_id_m: 0.19049999999999997
+    source: {}
+  - name: EDP
+    length_m: 3.0
+    segment_length_m: 0.5
+    mass_per_m_kg: 10000.0
+    displaced_volume_per_m_m3: 2.601626016260163
+    bore_id_m: 0.0
+    ei_nm2: 2000000000.0
+    ea_n: 30000000000.0
+    gj_nm2: null
+    drag_diameter_m: 2.5
+    cd_normal: 1.0
+    cd_axial: 0.0
+    ca_normal: 1.0
+    ca_axial: 0.0
+    stress_od_m: null
+    stress_id_m: null
+    source: {}
+  stack:
+  - name: LRP
+    length_m: 3.0
+    segment_length_m: 0.5
+    mass_per_m_kg: 10000.0
+    displaced_volume_per_m_m3: 2.601626016260163
+    bore_id_m: 0.0
+    ei_nm2: 2000000000.0
+    ea_n: 30000000000.0
+    gj_nm2: null
+    drag_diameter_m: 2.5
+    cd_normal: 1.0
+    cd_axial: 0.0
+    ca_normal: 1.0
+    ca_axial: 0.0
+    stress_od_m: null
+    stress_id_m: null
+    source: {}
+  - name: Tree
+    length_m: 4.0
+    segment_length_m: 0.5
+    mass_per_m_kg: 12500.0
+    displaced_volume_per_m_m3: 1.707317073170732
+    bore_id_m: 0.0
+    ei_nm2: 2000000000.0
+    ea_n: 30000000000.0
+    gj_nm2: null
+    drag_diameter_m: 2.5
+    cd_normal: 1.0
+    cd_axial: 0.0
+    ca_normal: 1.0
+    ca_axial: 0.0
+    stress_od_m: null
+    stress_id_m: null
+    source: {}
+  wellhead_datum_z_m: -500
+  rotary_mass_kg: 10.0
+  edp_release:
+    anti_recoil_tension_n: 1520000.0
+criteria:
+  tensioner_rating_n:
+    value: 3500000.0
+    unit: N
+    status: assumed
+    source: generic assumed value for a public worked configuration
+  minimum_effective_tension_n:
+    value: 0.0
+    unit: N
+    status: assumed
+    source: 'issue criterion: effective tension positive'
+screen:
+  offset_ratio: 0.02
+  yield_pa: 450000000.0
+  allowable_ratio: 0.67
+  tension_multipliers:
+  - 0.98
+  - 1.0
+  - 1.1
+  max_element_m: 5.0
+  release_time_s: 0.1
