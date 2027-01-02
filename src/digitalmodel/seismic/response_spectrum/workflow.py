@@ -7,14 +7,21 @@ from typing import Any
 
 from digitalmodel.reporting import DataSource
 from digitalmodel.seismic.readers.ascii import read_ascii_accelerogram
-from digitalmodel.seismic.response_spectrum.calculations import compute_kinematics
+from digitalmodel.seismic.response_spectrum.calculations import (
+    compute_elastic_spectra,
+    compute_kinematics,
+)
 from digitalmodel.seismic.response_spectrum.render import render_report
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 
 
 def router(cfg: dict) -> dict:
-    """Run PR1 response_spectrum preprocessing and update ``cfg``."""
+    """Run response_spectrum preprocessing and update ``cfg``.
+
+    With a non-empty ``spectrum`` block, also write the elastic spectra of
+    the filtered acceleration to ``<stem>_response_spectrum.csv``.
+    """
 
     settings = cfg.get("response_spectrum") or {}
     record_cfg = settings.get("record") or {}
@@ -29,6 +36,7 @@ def router(cfg: dict) -> dict:
         baseline=settings.get("baseline"),
         frequency_filter=settings.get("filter"),
     )
+    spectra = compute_elastic_spectra(result, settings.get("spectrum"))
     output_dir = _output_dir(cfg, settings)
     stem = _input_stem(cfg)
     timeseries_csv = output_dir / f"{stem}_timeseries.csv"
@@ -44,6 +52,13 @@ def router(cfg: dict) -> dict:
     cfg["response_spectrum"] = _payload(result, timeseries_csv, report_html)
     cfg.setdefault("outputs", {})["timeseries_csv"] = _display_path(timeseries_csv)
     cfg["outputs"]["report_html"] = _display_path(report_html)
+    if spectra is not None:
+        table, spectrum_settings = spectra
+        spectrum_csv = output_dir / f"{stem}_response_spectrum.csv"
+        table.to_csv(spectrum_csv, index=False, float_format="%.10g")
+        cfg["response_spectrum"]["spectrum"] = spectrum_settings
+        cfg["response_spectrum"]["spectrum_csv"] = _display_path(spectrum_csv)
+        cfg["outputs"]["response_spectrum_csv"] = _display_path(spectrum_csv)
     return cfg
 
 

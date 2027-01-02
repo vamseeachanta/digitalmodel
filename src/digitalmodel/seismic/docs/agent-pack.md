@@ -133,5 +133,5 @@ and trapezoidal integration. Neither step calls the oscillator solver.
 NOT_EVALUATED — SESAME (2004) H/V reliability and clear-peak criteria, H/V window
 rejection and instrument-response deconvolution (#1186); site calibration and design-spectrum compliance. The clause and
 paper bases named in `design_spectra.py`, `scaling.py` and `matching.py` are assumed,
-not checked against the publications. The elastic
-spectrum is not yet wired into the response-spectrum workflow report. The preprocessing router supplies no limit.
+not checked against the publications. With a `spectrum` block the
+response-spectrum workflow writes the elastic spectra to a CSV; its HTML report does not show them yet. The preprocessing router supplies no limit.

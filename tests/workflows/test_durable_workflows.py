@@ -883,6 +883,15 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert "Kinematic acceleration integration" in html
         assert html.find("<script") >= 0
         assert html.find("cdn.plot") == -1
+        spectrum_path = Path(cfg["response_spectrum"]["spectrum_csv"])
+        spectrum_path = case_output_path(spectrum_path, writer_root, output_root)
+        spectrum = pd.read_csv(spectrum_path)
+        assert len(spectrum) == 10  # 5 periods x 2 damping ratios
+        assert cfg["response_spectrum"]["spectrum"]["damping_ratios"] == [0.02, 0.05]
+        sd = spectrum.set_index(["damping_ratio", "period_s"])["sd_m"]
+        # Regression pin of the filtered El Centro NS record (T = 2 s, 2 %).
+        assert sd[(0.02, 2.0)] == pytest.approx(0.19079, rel=1.0e-4)
+        assert (sd.loc[0.05].to_numpy() < sd.loc[0.02].to_numpy()).all()
     elif workflow["id"] == "rao-tabulation":
         summary = cfg["rao_tabulation"]
         results_path = Path(summary["rao_csv"])

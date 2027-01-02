@@ -32,7 +32,8 @@ The inventory below tracks the current package. Historical evidence retains its 
 | `KinematicResult` | Record, time series, summary and processing chain | [src/digitalmodel/seismic/response_spectrum/calculations.py:L38-L131] |
 | `compute_kinematics` | Record and processing choices to corrected motion history | [src/digitalmodel/seismic/response_spectrum/calculations.py:L134-L163] |
 | `render_report` | Kinematics and provenance to HTML or output path | [src/digitalmodel/seismic/response_spectrum/render.py:L30-L59] |
-| `router` | Preprocessing configuration to CSV, HTML and screening metadata | [src/digitalmodel/seismic/response_spectrum/workflow.py:L16-L47] |
+| `compute_elastic_spectra` | Kinematic result and `spectrum` block to elastic SD, PSV, PSA and SA of the filtered acceleration per damping ratio and period, or None when the block is empty | [src/digitalmodel/seismic/response_spectrum/calculations.py:L268-L317] |
+| `router` | Preprocessing configuration to CSV, HTML and screening metadata | [src/digitalmodel/seismic/response_spectrum/workflow.py:L19-L62] |
 
 Table 1. Public definitions and their implementation.
 
@@ -46,6 +47,7 @@ Table 1. Public definitions and their implementation.
 | `baseline.samples` | samples | Converted with int; upstream requires positive count no greater than record length | min(10, npts) in calculation; base template specifies 20 | [src/digitalmodel/seismic/response_spectrum/calculations.py:L173-L181] [src/digitalmodel/seismic/baseline.py:L15-L21] [src/digitalmodel/base_configs/modules/response_spectrum/response_spectrum.yml:L8-L10] |
 | `baseline.order` | polynomial degree | Converted with int; nonnegative and less than sample count in helper | 1 | [src/digitalmodel/seismic/response_spectrum/calculations.py:L182-L194] [src/digitalmodel/seismic/baseline.py:L32-L42] |
 | `filter.enabled`, `filter.band_hz`, `filter.order` | Boolean; Hz; dimensionless order | Explicit False or missing/empty band bypasses filter; two numeric band edges; upper edge clipped to 0.99 of Nyquist | Empty filter mapping bypasses; enabled template uses order 4 | [src/digitalmodel/seismic/response_spectrum/calculations.py:L198-L221] [src/digitalmodel/base_configs/modules/response_spectrum/response_spectrum.yml:L11-L14] |
+| `spectrum.periods_s`, `spectrum.damping_ratios` | s; fraction of critical | Periods finite, positive and at least ten time steps; damping ratios a non-empty list of finite non-negative values; unknown keys, booleans, text and NaN raise | No block or empty block: no spectrum; damping [0.05] | [src/digitalmodel/seismic/response_spectrum/calculations.py:L268-L317] |
 | `output_dir`, `generated_label` | path; text | Relative output directory uses configuration directory; falsey label uses module label | `results`; generated workflow label | [src/digitalmodel/seismic/response_spectrum/workflow.py:L32-L42] [src/digitalmodel/seismic/response_spectrum/workflow.py:L83-L87] [src/digitalmodel/seismic/response_spectrum/render.py:L26-L39] |
 
 Time is in seconds and acceleration is converted to SI by the reader; integration starts with zero velocity and displacement and retains the supplied sample order. [src/digitalmodel/seismic/readers/ascii.py:L118-L126] [src/digitalmodel/seismic/readers/ascii.py:L199-L205] [src/digitalmodel/seismic/response_spectrum/calculations.py:L144-L155]
@@ -60,6 +62,7 @@ UNVERIFIED: physical axis, sensor orientation, spatial origin and acceleration p
 | `summary` | samples, s, m/s², g | npts, dt, duration and raw-record PGA; not filtered peaks | [src/digitalmodel/seismic/response_spectrum/calculations.py:L224-L231] [src/digitalmodel/seismic/readers/ascii.py:L81-L101] |
 | `processing_chain` | list of mappings | baseline parameters and filter requested/effective band | [src/digitalmodel/seismic/response_spectrum/calculations.py:L162-L163] [src/digitalmodel/seismic/response_spectrum/calculations.py:L166-L221] |
 | `<stem>_timeseries.csv` | Text, SI columns | No row index; numeric format %.10g | [src/digitalmodel/seismic/response_spectrum/workflow.py:L32-L36] [src/digitalmodel/seismic/response_spectrum/workflow.py:L78-L80] |
+| `<stem>_response_spectrum.csv` | Text, SI columns | period_s, damping_ratio, sd_m, psv_m_s, psa_m_s2, sa_m_s2; one row per damping ratio and period; written only with a spectrum block | [src/digitalmodel/seismic/response_spectrum/workflow.py:L55-L61] |
 | `<stem>_report.html` | HTML | Summary, timeseries and processing, with provenance and assumption ledger | [src/digitalmodel/seismic/response_spectrum/render.py:L29-L53] |
 | Returned configuration | mappings and paths | Unconditional `screening_status: not_evaluated` after successful output (no acceptance criterion is applied, PRO-122); result method/summary/chain/paths and outputs mapping | [src/digitalmodel/seismic/response_spectrum/workflow.py:L43-L58] |
 
