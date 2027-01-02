@@ -246,7 +246,9 @@ fr_GG=fy_G*Ksi_G
 
 c142_G=2-(s_G/LG_G)
 
-λe_GG=fy_G*Ksi_G/σj_Gsd*((σx_Gsd/fE_Gpx)**c142_G+(σy_Gsd/fE_Gpy)**σj_GGsd+(τ_Gsd/fE_Gpt)**σj_GGsd)**(1/σj_GGsd)
+# Every term takes the exponent c = 2 - s/l, as on the stiffener line above;
+# the y, shear and outer exponents had been the stress σj_GGsd.
+λe_GG=fy_G*Ksi_G/σj_Gsd*((σx_Gsd/fE_Gpx)**c142_G+(σy_Gsd/fE_Gpy)**c142_G+(τ_Gsd/fE_Gpt)**c142_G)**(1/c142_G)
 
 fe_GGp=fy_G*Ksi_G/sqrt(1+λe_GG**2)
 
