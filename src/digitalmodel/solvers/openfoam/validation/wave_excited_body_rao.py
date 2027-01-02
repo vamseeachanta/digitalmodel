@@ -40,8 +40,11 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, replace
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
+
+from digitalmodel.infrastructure.analysis_criteria import Criterion, Quantity
 
 from .wave_excited_body import (
     RHO_WATER,
@@ -59,6 +62,23 @@ from .wave_tank import GRAVITY, dispersion_wavenumber
 RAO_SWEEP_BAND = 0.20          # |CFD - ref| / ref off-resonance
 RAO_SWEEP_BAND_RESONANCE = 0.35  # within RESONANCE_GUARD of the ref peak period
 RESONANCE_GUARD = 0.12         # +/- fraction of the peak period = "near resonance"
+
+# Provenance of each band for the shared relative_error verdict (#8286). Both
+# are pre-run limits of this module; neither is taken from a standard.
+_BAND_SOURCES = {
+    RAO_SWEEP_BAND: (
+        "wave_excited_body_rao sweep gate (#1324): CFD heave RAO within RAO_SWEEP_BAND "
+        "of the frozen capytaine reference at the same period, off resonance; "
+        "a pre-run limit of this module"
+    ),
+    RAO_SWEEP_BAND_RESONANCE: (
+        "wave_excited_body_rao sweep gate (#1324): CFD heave RAO within "
+        "RAO_SWEEP_BAND_RESONANCE of the frozen capytaine reference within "
+        "RESONANCE_GUARD of the reference peak period; a pre-run limit of this module"
+    ),
+}
+# Heave amplitude per incident wave amplitude.
+_RAO_UNIT = "m/m"
 
 # Target cells per wavelength for the background wave field (horizontal).
 CELLS_PER_WAVELENGTH = 18
@@ -238,6 +258,44 @@ def _band_for(period: float, curve: Dict[str, Any] | None = None) -> float:
     return RAO_SWEEP_BAND_RESONANCE if near else RAO_SWEEP_BAND
 
 
+def _exact(value: float) -> Decimal:
+    """A float as its shortest decimal text (0.2, not 0.2000000000000000111...)."""
+    return Decimal(repr(float(value)))
+
+
+def rao_band_check(
+    rao_cfd: float, rao_ref: float, band: float
+) -> Tuple[bool, float, Dict[str, Any]]:
+    """Band verdict of a CFD heave RAO against the reference RAO (#8286).
+
+    Uses the shared ``relative_error`` operator of
+    :mod:`digitalmodel.infrastructure.analysis_criteria` (NIST DLMF 1.2.8,
+    eq. 3.1.9) on the written decimals: ``|rao_cfd - rao_ref| / |rao_ref| <=
+    band``, inclusive. ``band`` must be ``RAO_SWEEP_BAND`` or
+    ``RAO_SWEEP_BAND_RESONANCE``; each carries its source into the record.
+
+    Returns ``(within_band, rel_err, record)``. A non-finite ``rao_cfd`` is
+    missing evidence: ``NOT_EVALUATED``, ``within_band`` False and ``rel_err``
+    NaN, as the float comparison gave before. A reference RAO that is not
+    finite and > 0 is refused (a zero reference raised ZeroDivisionError before).
+    """
+    ref = float(rao_ref)
+    if not (math.isfinite(ref) and ref > 0.0):
+        raise ValueError(f"reference RAO must be finite and > 0, got {rao_ref!r}")
+    if band not in _BAND_SOURCES:
+        raise ValueError(
+            f"band must be RAO_SWEEP_BAND or RAO_SWEEP_BAND_RESONANCE, got {band!r}"
+        )
+    criterion = Criterion(
+        "relative_error", "<=", _RAO_UNIT, Quantity(_exact(band), "1"), _BAND_SOURCES[band]
+    )
+    cfd = float(rao_cfd)
+    value = Quantity(_exact(cfd), _RAO_UNIT) if math.isfinite(cfd) else None
+    result = criterion.evaluate(value, Quantity(_exact(ref), _RAO_UNIT))
+    rel_err = math.nan if result.metric is None else float(result.metric)
+    return result.status == "PASS", rel_err, result.to_record()
+
+
 def analyze_sweep_point(
     case_dir: Path | str,
     config: WaveExcitedBodyConfig,
@@ -261,7 +319,7 @@ def analyze_sweep_point(
     rao_cfd = resp["rao"]
     rao_ref = reference_rao_at(config.wave_period, curve)
     band = _band_for(config.wave_period, curve)
-    rel_err = abs(rao_cfd - rao_ref) / rao_ref
+    within_band, rel_err, band_record = rao_band_check(rao_cfd, rao_ref, band)
 
     return {
         "period_s": config.wave_period,
@@ -275,7 +333,8 @@ def analyze_sweep_point(
         "rao_reference": rao_ref,
         "rao_rel_error": rel_err,
         "band": band,
-        "within_band": bool(rel_err <= band),
+        "within_band": within_band,
+        "band_criterion": band_record,
         "heave_amplitude": resp["heave_amplitude"],
         "response_period_s": resp["period_measured"],
         "draft_error": resp["draft_error"],

@@ -767,12 +767,29 @@ def _plastic_runs(results: Mapping, fy: float) -> tuple[list[dict], dict | None,
 
 
 def first_yield_kn(record: Mapping, yield_mpa: float) -> float | None:
-    """Load at which the largest nodal von Mises first reaches yield (interpolated on the curve)."""
+    """Load at which the largest nodal von Mises first reaches yield (interpolated on the curve).
+
+    ``None`` when no pair of curve rows brackets the yield: the curve stays below it, or its
+    first row is already at or above it (#7108).
+    """
+    yield_mpa = _v.positive("yield_mpa", yield_mpa)
     rows = record["curve"]
     for a, b in zip(rows, rows[1:]):
         if a[4] < yield_mpa <= b[4]:
             return a[0] + (yield_mpa - a[4]) / (b[4] - a[4]) * (b[0] - a[0])
     return None
+
+
+def _no_first_yield_text(record: Mapping, yield_mpa: float, design_kn: float) -> str:
+    """Why ``first_yield_kn`` found no load: the curve stays below yield, or starts above it (#7108)."""
+    rows = record["curve"]
+    if rows and rows[0][4] >= yield_mpa:
+        return (f"The largest nodal von Mises is already at or above the yield of {yield_mpa:g} MPa at the first "
+                f"recorded load, {rows[0][0]:.0f} kN ({100 * rows[0][0] / design_kn:.0f} % of the N001 design "
+                "load), so the load at first yield is below that and is not resolved by the curve.")
+    peak = max((r[4] for r in rows), default=float("nan"))
+    return (f"First yield at the hole is not established: the largest nodal von Mises on the curve, "
+            f"{peak:.0f} MPa, stays below the yield of {yield_mpa:g} MPa.")
 
 
 def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = None) -> dict:
@@ -1073,7 +1090,7 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
          + " on the " + ", ".join(format(r["element_mm"], "g") for r in ladder) + " mm meshes: it grows as the mesh is "
          "refined, so it is a contact-edge concentration, not a converged strain. The limit load does not "
          "depend on it. The codes do not check local strain."
-         if fy_load else "The plate yields locally at the hole below the design loads."),
+         if fy_load else _no_first_yield_text(fine, fy, design[n])),
         f"Pin clearance concentrates the bearing: in the linear model contact covers about "
         f"\u00b1{cn['contact_half_angle_deg']:.0f}\u00b0 of the hole crown, not the \u00b190\u00b0 of a cosine "
         f"pressure, with a peak contact pressure of {cn['peak_contact_pressure_mpa']:.0f} MPa at {load_phrase(cn, n)}. "

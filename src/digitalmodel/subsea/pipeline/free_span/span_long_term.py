@@ -23,10 +23,17 @@ Two ways to give the states:
   1, combined as P = P(Uc) * P(Hs, Tp). Independence of current and waves is a
   caller assumption; it is recorded in the result, not established here.
 
+FE modes: with ``modes`` given, ``D_i`` is the
+:meth:`FreespanVIVFatigue.assess_modes` damage at state ``i`` in place of the
+beam-formula ``assess`` damage. Each state then resolves its own Uw, alpha and
+KC, and each mode its own response amplitude at that state, so the same FE
+table (frequency, direction, unit stress) is summed over the long-term states.
+The per-state modal total keeps the independent-mode approximation of
+:mod:`span_modes`; it is not the F105 Appendix A combination.
+
 Not included (still open on #3839): direction (each Uc is the pipe-normal
 component the caller supplies, and sea-state direction is not an input),
-direct wave loading (F105 Sec. 5), the Appendix A multi-mode combination, and
-FE modes (this sums the beam-formula facade; ``assess_modes`` is one state).
+direct wave loading (F105 Sec. 5) and the Appendix A multi-mode combination.
 Zero ``Hs`` is refused because the wave calculator needs Hs > 0; a calm
 fraction must be given as a sea state the caller defines, not as Hs = 0.
 """
@@ -54,6 +61,7 @@ class LongTermStateDamage:
     damage_per_year: float  # D_IL + D_CF if this state lasted the whole year
     weighted_damage_per_year: float  # probability * damage_per_year
     labels: tuple[tuple[str, Any], ...] = ()
+    governing_mode: str | None = None  # modal sums only: mode with the largest damage here
 
 
 @dataclass(frozen=True)
@@ -192,36 +200,63 @@ def independent_states(
     ]
 
 
-def long_term_damage(facade: Any, states: list[dict[str, Any]], combination: str
-                     ) -> LongTermDamageResult:
-    """Sum ``P_i * D_i`` over validated states with the facade's pipe and options."""
+def long_term_damage(
+    facade: Any,
+    states: list[dict[str, Any]],
+    combination: str,
+    *,
+    modes: Sequence[Any] | None = None,
+    gamma_s: float | None = None,
+    psi_alpha_IL: float = 1.0,
+) -> LongTermDamageResult:
+    """Sum ``P_i * D_i`` over validated states with the facade's pipe and options.
+
+    With ``modes`` (a FE mode table, see :func:`span_modes.span_modes`), ``D_i`` is
+    ``assess_modes(modes, gamma_s=..., psi_alpha_IL=...)`` at each state; without
+    it, ``D_i`` is the beam-formula ``assess`` damage and ``gamma_s`` and
+    ``psi_alpha_IL`` must be left at their defaults.
+    """
     from . import FreespanVIVFatigue
+    from .span_modes import span_modes
 
     base = facade._inp
     if facade._alpha is not None or facade._KC is not None:
         raise ValueError("alpha and KC overrides fix one sea state; omit them for a long-term sum")
     if base.water_depth_m is None:
         raise ValueError("water_depth_m is needed to resolve Uw for each sea state")
+    if modes is None:
+        if gamma_s is not None or psi_alpha_IL != 1.0:
+            raise ValueError("gamma_s and psi_alpha_IL apply to a modal sum; give modes")
+    else:
+        if facade._external_fn is not None:
+            raise ValueError(
+                "natural_frequencies and modes both set the span frequencies; give one")
+        modes = span_modes(modes)
     results = []
-    cache: dict[tuple[float, float, float], float] = {}
+    cache: dict[tuple[float, float, float], tuple[float, str | None]] = {}
     for state in states:
         key = (state["current_ms"], state["hs_m"], state["tp_s"])
         if state["probability"] == 0.0:
-            damage = 0.0
+            damage, mode_name = 0.0, None
         elif key in cache:
-            damage = cache[key]
+            damage, mode_name = cache[key]
         else:
             inp = replace(base, current_velocity_ms=key[0], Hs_m=key[1], Tp_s=key[2],
                           wave_velocity_ms=None)
-            damage = FreespanVIVFatigue(
-                inp, facade._W_sub, natural_frequencies=facade._external_fn,
-            ).assess().damage_per_year
-            cache[key] = damage
+            engine = FreespanVIVFatigue(
+                inp, facade._W_sub, natural_frequencies=facade._external_fn)
+            if modes is None:
+                damage, mode_name = engine.assess().damage_per_year, None
+            else:
+                modal = engine.assess_modes(modes, gamma_s=gamma_s, psi_alpha_IL=psi_alpha_IL)
+                damage = modal.damage_per_year
+                mode_name = modal.governing_mode if damage > 0.0 else None
+            cache[key] = (damage, mode_name)
         results.append(LongTermStateDamage(
             current_ms=key[0], hs_m=key[1], tp_s=key[2],
             probability=state["probability"], damage_per_year=damage,
             weighted_damage_per_year=state["probability"] * damage,
-            labels=state["labels"],
+            labels=state["labels"], governing_mode=mode_name,
         ))
     total = math.fsum(r.weighted_damage_per_year for r in results)
     governing = None
@@ -229,6 +264,14 @@ def long_term_damage(facade: Any, states: list[dict[str, Any]], combination: str
         governing = max(range(len(results)), key=lambda i: results[i].weighted_damage_per_year)
     assumption = ("current and waves independent (caller assumption)"
                   if combination == "independent" else "caller joint distribution")
+    if modes is None:
+        per_state = ("D_i = D_IL + D_CF of FreespanVIVFatigue.assess per state; direction, "
+                     "direct wave loading (Sec. 5) and Appendix A multi-mode combination "
+                     "not included")
+    else:
+        per_state = (f"D_i = FreespanVIVFatigue.assess_modes damage of {len(modes)} FE "
+                     "mode(s) per state (independent-mode sum, not the Appendix A "
+                     "combination); direction and direct wave loading (Sec. 5) not included")
     return LongTermDamageResult(
         damage_per_year=total,
         fatigue_life_years=1.0 / total if total > 0.0 else math.inf,
@@ -236,7 +279,5 @@ def long_term_damage(facade: Any, states: list[dict[str, Any]], combination: str
         governing_index=governing,
         states=tuple(results),
         method=(f"{STANDARD} Sec. 2.6.2 probability-weighted Miner sum over "
-                f"{len(results)} (Uc, Hs, Tp) states, {assumption}; D_i = D_IL + D_CF "
-                "of FreespanVIVFatigue.assess per state; direction, direct wave loading "
-                "(Sec. 5) and Appendix A multi-mode combination not included"),
+                f"{len(results)} (Uc, Hs, Tp) states, {assumption}; {per_state}"),
     )
