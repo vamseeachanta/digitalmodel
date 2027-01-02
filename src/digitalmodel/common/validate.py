@@ -298,7 +298,12 @@ def finite_values(name: str, values: object) -> np.ndarray:
     elements are checked one by one. A cell that is itself an array would
     hide its own contents the same way, so such a cell is refused. A
     structured (record) array also hides a complex field from the dtype
-    check, so structured arrays and record cells are refused too.
+    check, so structured arrays and record cells are refused too. Any object
+    cell that is not a scalar (``np.ndim(cell) != 0``), such as a pandas
+    Series, Categorical or Index, is refused for the same reason: its
+    categories may be stored as objects, so neither its dtype nor its
+    converted dtype shows a complex value, and the float cast drops the
+    imaginary part (#6557).
 
     Booleans are refused, as the scalar checks refuse them: a boolean
     dtype, or a ``bool``/``np.bool_`` element of an object array or of a
@@ -344,7 +349,10 @@ def real_values(name: str, values: object) -> np.ndarray:
         # np.timedelta64 subclasses np.signedinteger, so it passes numbers.Real.
         # float() parses a text or bytes cell that spells a number (#8419).
         if array.dtype == object and any(
-            isinstance(item, _HIDDEN_OBJECT_CELLS) or hasattr(item, "units") or np.iscomplexobj(item)
+            isinstance(item, _HIDDEN_OBJECT_CELLS)
+            or hasattr(item, "units")
+            or np.ndim(item) != 0
+            or np.iscomplexobj(item)
             for item in array.flat
         ):
             raise TypeError("array, record, boolean, time, text, bytes or complex element")

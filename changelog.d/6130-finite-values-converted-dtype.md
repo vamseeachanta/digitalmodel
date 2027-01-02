@@ -1,0 +1,1 @@
+- `finite_values`, `non_negative_values` and `real_values` (and so `seabed_pressure`) refuse an object-array cell that is not a scalar, such as a pandas Series, Categorical or Index, with a `ValueError` naming the argument. Such a cell can hold complex values in object-stored categories that no dtype shows; before, the float cast kept only the real part (follow-up to #6130).

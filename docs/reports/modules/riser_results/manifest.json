@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "3fb05a75156c8cb24a6b9668e89b6520182386c5e37bb4b8cc9623d018ebd2bb",
     "changes.json": "5f9027c0c70af5ae28ec72e6b192d1d428144b74f2d15e0e2f5eeb54d9756289",
-    "index.html": "f643f845f18b2bf4b445195eaf1d027674b84044daf5095b4f3e61e1703eec11",
+    "index.html": "fe080076e2ab5e017c07d786539e5a4685578549ac5dcbe0771c639abc1ce698",
     "results.json": "07410a760ef9087a12b71b7a9be68347bc2da9235a1ede84d33a5f6729f6c69c"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -13,7 +13,7 @@
     "docs/domains/risers/results-exchange/README.md": "a258116ec126503fd570890678c03f27ae0df86976b83fb9c79a8e7ee26ca7e8",
     "docs/domains/risers/results-exchange/basis-v1.md": "ea631910e280cf16719a6475f73659a1ec28375aeb8460f37aca27f0ba8ab968",
     "scripts/reports/build_riser_results_module_report.py": "b191f935c33fff0984fc5b63f28fe67bc7304ac6c65265ae81baef34f1295db2",
-    "src/digitalmodel/common/validate.py": "400b14efc4da912ebb465ff4c60b07bf57c6f3ea6a46240b0a5f122fb837a835",
+    "src/digitalmodel/common/validate.py": "57eb1007ad8009e1d1b697097da1bf2508069c3a792330dcb6f6e2b7b95d590c",
     "src/digitalmodel/riser_results/__init__.py": "81a38d940b34f1a75089fa0edb84677705ce9e4c6e48043618316204fe114344",
     "src/digitalmodel/riser_results/__main__.py": "2fab5a3b8eaff6015c647e20d7551da5cad671ae2cff8f5c23680ada8b368467",
     "src/digitalmodel/riser_results/exporter.py": "155dbd8503b6f09e3188476d51a2bc0dd1bc73f523c5550c89140e6eb0028c2e",
