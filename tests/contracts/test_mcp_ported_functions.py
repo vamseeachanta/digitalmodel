@@ -1190,6 +1190,44 @@ def _masp_screen(fn):
     )
 
 
+# portedFrom of aceengineer-website mcp-server/tools/wellbore-hydraulics.js
+# (website #904, merged 2 Jan 2027; aceengineer-website#831). The tool names the
+# class; its four results come from four methods, one row each.
+HYDRAULICS_PORTED_FROM = "digitalmodel.well.drilling.hydraulics.WellboreHydraulics"
+HYDRAULICS_EXAMPLE = dict(
+    # aceengineer-website #831 tool example (made up): 5 in pipe in an 8.5 in hole,
+    # 10 ppg, PV 20 cp, YP 15 lbf/100 ft2, vertical 10000 ft. The website parity
+    # adapter passes pipe_id = OD / 2, which enters none of these results.
+    pipe_od=5.0, pipe_id=2.5, hole_diameter=8.5, mud_weight=10.0, flow_rate=400.0,
+    tvd=10000.0, plastic_viscosity=20.0, yield_point=15.0, measured_depth=10000.0,
+)
+
+
+def test_every_hydraulics_tool_method_has_a_row():
+    paths = [e["path"] for e in ENTRIES if e["tool"] == "wellbore_hydraulics"]
+    assert sorted(paths) == sorted(
+        f"{HYDRAULICS_PORTED_FROM}.{m}"
+        for m in ("annular_velocity", "pressure_drop_annulus", "ecd", "cuttings_transport_ratio")
+    )
+
+
+def test_hydraulics_rows_agree_with_the_hand_check():
+    rows = {e["path"].rsplit(".", 1)[1]: e for e in ENTRIES if e["tool"] == "wellbore_hydraulics"}
+    # AV = 24.51 q / (Dh^2 - Dp^2) = 24.51 x 400 / (72.25 - 25) ft/min.
+    av = 24.51 * 400.0 / 47.25
+    assert rows["annular_velocity"]["expected"] == pytest.approx(av, rel=1e-12)
+    # dp = (PV AV / (59850 d^2) + YP / (200 d)) x MD, d = 8.5 - 5 = 3.5 in.
+    dp = (20.0 * av / (59850.0 * 3.5**2) + 15.0 / (200.0 * 3.5)) * 10000.0
+    assert rows["pressure_drop_annulus"]["expected"] == pytest.approx(dp, rel=1e-12)
+    assert rows["pressure_drop_annulus"]["expected"] == pytest.approx(270.888, abs=5e-4)
+    # ECD = MW + dp / (0.052 TVD).
+    assert rows["ecd"]["expected"] == pytest.approx(10.0 + dp / (0.052 * 10000.0), rel=1e-12)
+    assert rows["ecd"]["expected"] == pytest.approx(10.521, abs=5e-4)
+    # At 150 gpm, AV / 120 ft/min is below the cap of 1.
+    assert rows["cuttings_transport_ratio"]["expected"] == pytest.approx(
+        24.51 * 150.0 / 47.25 / 120.0, rel=1e-12)
+
+
 def cement_string():
     from digitalmodel.well.drilling.cementing import PrimaryCementing
 
@@ -1204,6 +1242,31 @@ def _plan(fn):
 def _top_of_cement_ft(fn):
     # The same string with 139.7 bbl of slurry placed (website parity case 2).
     return fn(cement_string(), 139.7)
+
+
+def hydraulics_section(**changes):
+    from digitalmodel.well.drilling.hydraulics import WellboreHydraulics
+
+    return WellboreHydraulics(**{**HYDRAULICS_EXAMPLE, **changes})
+
+
+def _annular_velocity(fn):
+    return fn(hydraulics_section())
+
+
+def _pressure_drop_annulus(fn):
+    return fn(hydraulics_section())
+
+
+def _ecd(fn):
+    # The tool passes the section's own annular loss (website parity adapter).
+    section = hydraulics_section()
+    return fn(section, section.pressure_drop_annulus())
+
+
+def _cuttings_transport_ratio(fn):
+    # Website parity case 3, the slow pump: 150 gpm, so the ratio is below its cap of 1.
+    return fn(hydraulics_section(flow_rate=150.0))
 
 
 WIND_ASSIST_EXAMPLE = dict(
