@@ -44,6 +44,8 @@ def _unit9(value):
     return 1.000001 * 10 ** (math.floor(math.log10(abs(value))) - 8) if value else 0
 
 
+# The old_rows fixture solves the full 1,620-row sweep (43 s idle).
+@pytest.mark.timeout(300)
 def test_listed_points_equal_the_1620_sweep_rows(table, old_rows):
     assert len(old_rows) == 1620
     for row in old_rows:

@@ -8,6 +8,10 @@ import pytest
 
 from scripts.capabilities import build_line_pipe_sweep as sweep
 
+# The module fixture solves the full 1,620-row sweep: 43 s on an idle core,
+# and past the 60 s gate limit with four busy workers.
+pytestmark = pytest.mark.timeout(300)
+
 
 @pytest.fixture(scope="module")
 def table():
