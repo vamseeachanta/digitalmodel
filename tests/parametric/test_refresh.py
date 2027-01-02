@@ -714,7 +714,9 @@ def test_spectral_fatigue_distinguishes_c205_edition_and_amendment():
     assert expected in refresh.STANDARDS["spectral_fatigue"]
     atlas = Atlas.load(refresh.DEFAULT_ATLAS_ROOT, "spectral_fatigue")
     assert expected in atlas.provenance["standards"]
-    index = json.loads((refresh.DEFAULT_ATLAS_ROOT / "historical-provenance.json").read_text())
+    from digitalmodel.parametric import historical_provenance as history
+
+    index = history.load_index(refresh.DEFAULT_ATLAS_ROOT.parent)
     manifest = f"atlases/spectral_fatigue/{atlas.atlas_id}/manifest.yaml"
     record = next(row for row in index["atlases"] if row["manifest"] == manifest)
     assert record["basis"]["standards"] == atlas.provenance["standards"]

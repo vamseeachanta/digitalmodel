@@ -235,7 +235,7 @@ def test_independent_raw_fingerprint_vector():
 
 @pytest.fixture(scope="module")
 def inventory():
-    return json.loads(INDEX.read_text(encoding="utf-8"))
+    return history.load_index(ROOT)
 
 
 def test_inventory_covers_every_computed_manifest(inventory):
@@ -320,7 +320,9 @@ def test_historical_viv_standards_are_not_current_defaults(inventory):
 
 @pytest.fixture
 def retained_record(inventory):
-    return copy.deepcopy(next(r for r in inventory["atlases"] if r["status"] == "VERIFIED"))
+    # The index is sorted by manifest; pick a retained row, not a regeneration row.
+    return copy.deepcopy(next(r for r in inventory["atlases"]
+                              if r["status"] == "VERIFIED" and "source_revision" in r))
 
 
 def test_archive_reconstruction_without_git(retained_record, tmp_path):
@@ -520,7 +522,8 @@ def artifact_checkout(inventory, tmp_path, tmp_path_factory, monkeypatch, reques
     monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
     monkeypatch.setenv("GIT_CONFIG_KEY_0", "core.autocrlf")
     monkeypatch.setenv("GIT_CONFIG_VALUE_0", "false")
-    row = copy.deepcopy(next(r for r in inventory["atlases"] if r["status"] == request.param))
+    row = copy.deepcopy(next(r for r in inventory["atlases"]
+                             if r["status"] == request.param and "source_revision" in r))
     git_dir = subprocess.check_output(
         ["git", "-C", str(ROOT), "rev-parse", "--absolute-git-dir"], text=True,
     ).strip()

@@ -39,7 +39,14 @@ from digitalmodel.workflow_registry import REGISTRY as REGISTRY, snapshot_row
 ROOT = Path(__file__).resolve().parents[3]
 REFRESH = "src/digitalmodel/parametric/refresh.py"
 WRAPPER = "src/digitalmodel/parametric/generate.py"
+# The index header. Its ``atlases`` list stays empty: each atlas folder holds
+# its own RECORD, so pull requests that add different atlases never touch the
+# same file. ``load_index`` assembles the index; rows left in the header by an
+# older layout (or an unmigrated branch) are still read.
 INDEX = "atlases/historical-provenance.json"
+RECORD = "provenance.json"
+SCHEMA = "historical-atlas-provenance-v1"
+SNAPSHOT_SEMANTICS = "Retained publication basis; not proof of historical execution."
 MISMATCH = "Stored fingerprint does not match retained publication basis."
 Reader = Callable[[str], bytes]
 
@@ -358,6 +365,84 @@ ARTIFACT_NAMES = ("manifest.yaml", "grid.parquet", "surrogate.json", "validation
 REGENERATION = "first-matching-artifact-publication"
 
 
+def record_path(manifest: str) -> str:
+    """The per-atlas provenance file next to ``manifest``."""
+    return str(PurePosixPath(_relative(manifest)).with_name(RECORD))
+
+
+def _record_file(path: str, data: bytes) -> dict:
+    """Parse one per-atlas file; its record must name the manifest beside it."""
+    try:
+        doc = json.loads(data)
+    except ValueError:
+        raise EvidenceError(f"Unreadable provenance record: {path}") from None
+    if not isinstance(doc, dict) or doc.get("schema") != SCHEMA or not isinstance(doc.get("record"), dict):
+        raise EvidenceError(f"Provenance record needs schema {SCHEMA} and a record: {path}")
+    manifest = doc["record"].get("manifest")
+    if not isinstance(manifest, str) or record_path(manifest) != path:
+        raise EvidenceError(f"Provenance record {path} names another atlas: {manifest!r}")
+    if set(doc) - {"schema", "record", "citation_correction"}:
+        raise EvidenceError(f"Unknown fields in provenance record: {path}")
+    return doc
+
+
+def assemble_index(header: dict | None, records: Mapping[str, bytes]) -> dict:
+    """The index shape every reader uses: header rows plus one row per atlas file.
+
+    Rows are sorted by manifest. A manifest listed twice is refused, so a row
+    left in the header cannot silently shadow the atlas folder's own record.
+    """
+    header = header or {}
+    rows = list(header.get("atlases", []))
+    corrections = dict(header.get("citation_corrections", {}))
+    for path in sorted(records):
+        doc = _record_file(path, records[path])
+        rows.append(doc["record"])
+        if "citation_correction" in doc:
+            corrections[doc["record"]["manifest"]] = doc["citation_correction"]
+    manifests = [row["manifest"] for row in rows]
+    duplicates = sorted({name for name in manifests if manifests.count(name) > 1})
+    if duplicates:
+        raise EvidenceError(f"Atlas listed twice in the provenance index: {', '.join(duplicates)}")
+    return {
+        "schema": header.get("schema", SCHEMA),
+        "snapshot_semantics": header.get("snapshot_semantics", SNAPSHOT_SEMANTICS),
+        "citation_corrections": dict(sorted(corrections.items())),
+        "atlases": sorted(rows, key=lambda row: row["manifest"]),
+    }
+
+
+def load_index(root: Path = ROOT) -> dict:
+    """Assemble the provenance index from the checkout's atlas folders."""
+    root = Path(root)
+    header_path = root / INDEX
+    header = json.loads(header_path.read_text(encoding="utf-8")) if header_path.is_file() else None
+    records = {path.relative_to(root).as_posix(): path.read_bytes()
+               for path in sorted((root / "atlases").glob(f"*/*/{RECORD}"))}
+    return assemble_index(header, records)
+
+
+def index_at(root: Path, revision: str) -> dict | None:
+    """Assemble the index at ``revision``: either layout. None when it holds neither."""
+    header = _plain_git(root, "show", f"{revision}:{INDEX}")
+    listed = subprocess.run(
+        ["git", "-C", str(root), "ls-tree", "-r", "-z", "--name-only", revision, "--", "atlases"],
+        capture_output=True)
+    if listed.returncode:
+        return None
+    names = [name for name in listed.stdout.decode().split("\0")
+             if PurePosixPath(name).name == RECORD and len(PurePosixPath(name).parts) == 4]
+    if header.returncode and not names:
+        return None
+    records = {}
+    for name in names:
+        shown = subprocess.run(["git", "-C", str(root), "show", f"{revision}:{name}"], capture_output=True)
+        if shown.returncode:
+            return None
+        records[name] = shown.stdout
+    return assemble_index(None if header.returncode else json.loads(header.stdout), records)
+
+
 def inventory_gaps(root: Path = ROOT, index: dict | None = None) -> dict[str, list[str]]:
     """Computed atlas manifests without an index entry, and entries without a manifest.
 
@@ -366,7 +451,7 @@ def inventory_gaps(root: Path = ROOT, index: dict | None = None) -> dict[str, li
     """
     root = Path(root)
     if index is None:
-        index = json.loads((root / INDEX).read_text(encoding="utf-8"))
+        index = load_index(root)
     computed = set()
     for path in sorted((root / "atlases").glob("*/*/manifest.yaml")):
         provenance = yaml.safe_load(path.read_text(encoding="utf-8"))["provenance"]
@@ -417,10 +502,7 @@ def base_index(root: Path = ROOT) -> dict | None:
     base = base_revision(root)
     if base is None:
         return None
-    shown = _plain_git(root, "show", f"{base}:{INDEX}")
-    if shown.returncode:
-        return None
-    return json.loads(shown.stdout)
+    return index_at(root, base)
 
 
 def _plain_git(root: Path, *args: str) -> subprocess.CompletedProcess:
@@ -446,12 +528,23 @@ def on_revision(root: Path, revision: str, path: str) -> bool | None:
     return bool(listed.stdout.strip())
 
 
+def _drop_header_row(manifest: str, root: Path) -> None:
+    """Remove a row an older layout kept in the header, if there is one."""
+    path = Path(root) / INDEX
+    if not path.is_file():
+        return
+    data = json.loads(path.read_text(encoding="utf-8"))
+    rows = data.get("atlases", [])
+    kept = [row for row in rows if row["manifest"] != manifest]
+    if len(kept) != len(rows):
+        data["atlases"] = kept
+        path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
 def remove_record(manifest: str, root: Path = ROOT) -> None:
     """Drop the index entry for ``manifest``, if there is one."""
-    path = Path(root) / INDEX
-    data = json.loads(path.read_text(encoding="utf-8"))
-    data["atlases"] = [row for row in data["atlases"] if row["manifest"] != manifest]
-    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    _drop_header_row(manifest, root)
+    (Path(root) / record_path(manifest)).unlink(missing_ok=True)
 
 
 def unpublished_entries(index: dict, base: dict) -> list[dict]:
@@ -471,13 +564,26 @@ def verify_checkout(record: dict, root: Path = ROOT) -> str:
     return verify_sources(record, archive_reader(root))
 
 
+def record_text(record: dict, citation_correction: str | None = None) -> str:
+    """The bytes of one per-atlas provenance file."""
+    doc = {"schema": SCHEMA, "record": record}
+    if citation_correction is not None:
+        doc["citation_correction"] = citation_correction
+    return json.dumps(doc, indent=2) + "\n"
+
+
 def write_record(record: dict, root: Path = ROOT) -> None:
-    """Add ``record`` to the index, replacing an entry for the same manifest."""
-    path = Path(root) / INDEX
-    data = json.loads(path.read_text(encoding="utf-8"))
-    data["atlases"] = [row for row in data["atlases"] if row["manifest"] != record["manifest"]]
-    data["atlases"].append(record)
-    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    """Write ``record`` into its atlas folder, replacing an entry for the same manifest.
+
+    A citation correction already linked from the folder's file is kept.
+    """
+    _drop_header_row(record["manifest"], root)
+    path = Path(root) / record_path(record["manifest"])
+    correction = None
+    if path.is_file():
+        correction = _record_file(record_path(record["manifest"]), path.read_bytes()).get("citation_correction")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(record_text(record, correction), encoding="utf-8", newline="\n")
 
 
 def _working_tree_drift(record: dict, root: Path, revision: str) -> list[str]:
@@ -858,11 +964,15 @@ def verify_git(record: dict, root: Path = ROOT, *, retained_ref: str = "origin/m
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--index", type=Path, default=ROOT / "atlases/historical-provenance.json")
+    parser.add_argument("--index", type=Path, default=None,
+                        help="An index file in the single-file layout; default: assemble the atlas folders")
     parser.add_argument("--retained-ref", default="origin/main")
     parser.add_argument("--pr-head", help="Pull request head ref contained in the checked revision")
     args = parser.parse_args(argv)
-    inventory = json.loads(args.index.read_text(encoding="utf-8"))
+    if args.index is None:
+        inventory = load_index(ROOT)
+    else:
+        inventory = json.loads(args.index.read_text(encoding="utf-8"))
     incomplete = False
     with repository_snapshot():
         for record in inventory["atlases"]:

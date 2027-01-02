@@ -26,6 +26,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from digitalmodel.parametric import historical_provenance as history
 
 ROOT = Path(__file__).resolve().parents[2]
 ATLAS = ROOT / "atlases" / "anchor_capacity" / "1187373bc4ed"
@@ -46,7 +47,7 @@ def _sha256(path: Path) -> str:
 
 def test_grid_bytes_match_provenance_and_template_digest() -> None:
     assert _sha256(ATLAS / "grid.parquet") == GRID_SHA256
-    provenance = json.loads((ROOT / "atlases" / "historical-provenance.json").read_text())
+    provenance = history.load_index(ROOT)
     entry = next(
         e for e in provenance["atlases"]
         if e["manifest"] == "atlases/anchor_capacity/1187373bc4ed/manifest.yaml"

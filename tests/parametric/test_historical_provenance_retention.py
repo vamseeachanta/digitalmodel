@@ -56,8 +56,8 @@ def repository(tmp_path, tmp_path_factory, monkeypatch, request):
     git("config", "user.name", "Provenance fixture")
     git("config", "user.email", "fixture")
     row = copy.deepcopy(next(
-        row for row in json.loads((ROOT / INDEX).read_text(encoding="utf-8"))["atlases"]
-        if row["status"] == "VERIFIED"
+        row for row in history.load_index(ROOT)["atlases"]
+        if row["status"] == "VERIFIED" and "source_revision" in row
         and row["workflow_id"] == getattr(request, "param", "mooring-fatigue")
     ))
     reader = history.git_reader(ROOT, row["source_revision"])

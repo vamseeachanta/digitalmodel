@@ -39,6 +39,22 @@ def test_committed_map_is_current():
     assert gen.main(["--check"]) == 0
 
 
+def test_committed_map_holds_no_rows():
+    """Every row is derived, so the file is identical on every branch (#9357)."""
+    assert json.loads(MAP.read_text(encoding="utf-8")) == EMPTY
+
+
+def test_check_refuses_a_matching_row_in_the_repository_file(new_files, monkeypatch, capsys):
+    monkeypatch.setattr(gen, "OUTPUT", new_files)
+    new_files.write_text(json.dumps(dict(
+        EMPTY, test_file_to_family={"tests/fatigue/test_new.py": "structural"})), encoding="utf-8")
+    assert gen.main(["--check"]) == 1
+    assert "run --prune" in capsys.readouterr().err
+    assert gen.main(["--prune"]) == 0
+    assert json.loads(new_files.read_text(encoding="utf-8")) == EMPTY
+    assert gen.main(["--check"]) == 0
+
+
 def test_every_original_assignment_and_engine_dependency_matches(tmp_path):
     original = inventory_at_commit(BEFORE_MIGRATION)
     # Compare the classifier with the rules in force when the map was recorded.
@@ -290,8 +306,10 @@ def test_matching_rows_pass_and_cleanup_is_idempotent(new_files, rules, legacy):
     new_files.write_text(json.dumps(record), encoding="utf-8")
     before = new_files.read_bytes()
     args = ["--out", str(new_files)]
-    assert gen.main(["--check", *args]) == 0
+    # A matching version-two row is refused: committed rows make branches conflict.
+    assert gen.main(["--check", *args]) == (0 if legacy else 1)
     assert new_files.read_bytes() == before
+    assert selector.load_family_map(new_files) == inventory
     assert gen.main(["--prune", *args]) == 0
     clean = new_files.read_bytes()
     assert json.loads(clean) == EMPTY

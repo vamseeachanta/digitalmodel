@@ -26,8 +26,14 @@ qualification of the engineering methods or proof of a historical execution.
 
 ## Inventory and interpretation
 
-The machine-readable inventory is
-[`atlases/historical-provenance.json`](../../../atlases/historical-provenance.json).
+Each atlas folder holds its own entry in `atlases/<workflow>/<atlas>/provenance.json`
+(`{"schema", "record", "citation_correction"}`), so pull requests that build
+different atlases never edit the same file. `historical_provenance.load_index()`
+assembles the machine-readable inventory from these files. The header
+[`atlases/historical-provenance.json`](../../../atlases/historical-provenance.json)
+keeps an empty `atlases` list. A branch that still adds rows to that header
+moves them with `python scripts/maintenance/split_atlas_provenance.py`;
+`scripts/reusable/merge_shared_lists.py` does the same during a merge.
 Each entry records:
 
 - The manifest path, workflow identifier, original recorded code revision and
@@ -120,11 +126,10 @@ Run the following from the repository root in an environment with the package
 dependencies installed:
 
 ```python
-import json
 from pathlib import Path
-from digitalmodel.parametric.historical_provenance import verify_git
+from digitalmodel.parametric.historical_provenance import load_index, verify_git
 
-index = json.loads(Path("atlases/historical-provenance.json").read_text(encoding="utf-8"))
+index = load_index(Path.cwd())
 record = next(row for row in index["atlases"]
               if row["manifest"] == "atlases/rao_tabulation/6b27320669f6/manifest.yaml")
 answer = verify_git(record, Path.cwd(), retained_ref="origin/main")
