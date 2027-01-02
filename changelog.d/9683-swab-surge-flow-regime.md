@@ -1,0 +1,1 @@
+- `SwabSurge` reports the annular Reynolds number and the critical trip speed (assumed Re 2100), and `max_safe_trip_speed` adds limits capped at that speed (`*_screened_ft_min`) beside the laminar ones; the swab/surge workflow warns when the trip speed leaves laminar flow (#9683).
