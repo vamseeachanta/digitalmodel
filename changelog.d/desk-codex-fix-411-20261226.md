@@ -1,0 +1,1 @@
+- Correct the semi-submersible feasibility history, CPT correction references and required sand conditions. The riser database register now rejects empty lateral pile source definitions.

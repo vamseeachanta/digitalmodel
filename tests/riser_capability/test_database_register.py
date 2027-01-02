@@ -770,6 +770,55 @@ def test_lateral_pile_methods_are_registered_with_resolved_source_ids(builder):
     assert row["provenance"] == "source_ids per row resolved in sources.yml"
 
 
+def test_lateral_pile_empty_sources_stop_generation(builder, inputs):
+    """Check the real register before invalidating only the first method's source list."""
+    for output in OUTPUTS:
+        target = inputs / output
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / output, target)
+    assert builder.main(["--check"], inputs) == 0
+
+    path = inputs / "data/lateral_pile/data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["methods"][0]["source_ids"] = []
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match=r"\$\.methods\[0\]\.source_ids failed minItems validation"):
+        builder.main(["--check"], inputs)
+
+
+def test_lateral_pile_null_source_stops_generation(builder, inputs):
+    path = inputs / "data/lateral_pile/sources.yml"
+    data = json.loads(path.with_name("data.json").read_text(encoding="utf-8"))
+    sid = data["methods"][0]["source_ids"][0]
+    sources = yaml.safe_load(path.read_text(encoding="utf-8"))
+    sources["sources"][sid] = None
+    path.write_text(yaml.safe_dump(sources), encoding="utf-8")
+    with pytest.raises(ValueError, match=sid):
+        builder.main(["--check"], inputs)
+
+
+# Second-reader round 2: YAML .nan and whitespace are truthy but define no source.
+@pytest.mark.parametrize("position", [0, "middle", -1])
+@pytest.mark.parametrize(
+    "definition",
+    [".nan", '"   "', "''", "null", "{}", "[]", "2026-01-01", "12:30:00", "42", "plain text",
+     "{publisher: P, title: '  ', locator: L}", "{publisher: P, title: T}", "{publisher: .nan, title: T, locator: L}"],
+)
+def test_lateral_pile_unusable_source_definition_stops_generation(builder, inputs, position, definition):
+    path = inputs / "data/lateral_pile/sources.yml"
+    methods = json.loads(path.with_name("data.json").read_text(encoding="utf-8"))["methods"]
+    index = len(methods) // 2 if position == "middle" else position
+    sid = methods[index]["source_ids"][0]
+    text = path.read_text(encoding="utf-8")
+    sources = yaml.safe_load(text)
+    sources["sources"][sid] = "__PLACEHOLDER__"
+    path.write_text(yaml.safe_dump(sources).replace("__PLACEHOLDER__", definition), encoding="utf-8")
+    stored, expected = yaml.safe_load(path.read_text(encoding="utf-8"))["sources"][sid], yaml.safe_load(definition)
+    assert repr(stored) == repr(expected)  # repr, so NaN compares equal to NaN
+    with pytest.raises(ValueError, match=sid):
+        builder.build_register(inputs)
+
+
 def test_lateral_pile_unresolved_source_id_stops_generation(builder, inputs):
     path = inputs / "data/lateral_pile/data.json"
     data = json.loads(path.read_text(encoding="utf-8"))

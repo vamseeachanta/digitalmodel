@@ -347,6 +347,18 @@ def test_wrong_revision_c_value_fails_oracle():
         assert_revision_c(data)
 
 
+def test_f12_distinguishes_infinite_steel_from_infinite_diameter():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    history = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    revision = next(row["change"] for row in history if row["revision"] == "D")
+    summary = page.split("Revision D adds the semi-submersible")[1].split("</p>")[0]
+    finding = page.split("<b>F12, fixed (revision D).</b>")[1].split("</li>")[0]
+    for passage in (revision, summary, finding):
+        assert "infinite steel mass gave feasible=False" in passage
+        assert "feasible=True" in passage
+    assert "required ballast was −∞ t" in finding
+
+
 def test_wrong_revision_d_value_fails_oracle():
     data = builder().calculate()
     data["semi"]["properties"]["GM_m"] *= 1.001

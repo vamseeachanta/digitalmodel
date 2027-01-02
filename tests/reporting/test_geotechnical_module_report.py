@@ -251,6 +251,20 @@ def test_wrong_normalise_value_fails_oracle():
         assert_oracle(data)
 
 
+def test_cpt_correction_pages():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "qt on p. 23, Rf on p. 27 and qn and Bq on p. 31" in page
+
+
+def test_sand_conditions_table_matches_required_arguments():
+    from dataclasses import fields
+    from digitalmodel.geotechnical.cpt import SandConditions
+
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    row = page.split("<code>cpt.SandConditions</code>")[1].split("</tr>")[0]
+    assert ", ".join(field.name for field in fields(SandConditions)) in row
+
+
 def test_report_records_revision_e():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "<td>E</td>" in text and "<b>F20, fixed.</b>" in text

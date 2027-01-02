@@ -71,9 +71,9 @@ digitising experimental curves or copying source tables.
 
 | Quantity | Equation or rule | Source locator |
 | --- | --- | --- |
-| Corrected cone resistance | `qt = qc + u2 (1-a)` | G22 p. 18 |
-| Net cone resistance | `qn = qt - sigma_v` | G22 p. 32 |
-| Friction ratio, percent | `Rf = 100 fs/qt` | G22 terminology and p. 26 |
+| Corrected cone resistance | `qt = qc + u2 (1-a)` | G22 p. 23 |
+| Net cone resistance | `qn = qt - sigma_v` | G22 p. 31 |
+| Friction ratio, percent | `Rf = 100 fs/qt` | G22 p. 27 |
 | Effective vertical stress | `sigma_eff = sigma_v - u0` | R09 stress definitions; G22 p. 32 |
 | Pore-pressure ratio | `Bq = (u2-u0)/qn` | G22 p. 31 |
 | Normalised friction, percent | `Fr = 100 fs/qn` | G22 p. 32; R09 eq. 2 |
