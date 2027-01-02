@@ -330,13 +330,14 @@ def assert_seat_values(case):
                           margin_bbl=-10, status="no tolerance", passes=False)
     assert design["passes"] is False
 
-    # H7: 11.25 ppg at 7750 ft, then the 15.1 ppg limit at 11600 ft
-    # puts the last whole 250 ft step at 11500 ft. The final string reaches TD.
+    # H7: 11.25 ppg at 7750 ft. The next section is held at that shoe,
+    # 14.6 + 0.0005*1750 - 0.5 = 14.975 ppg, reached by pore + 0.5 at
+    # 11475 ft, so the last whole 250 ft step is 11250 ft. The final string reaches TD.
     rows = ("1", "2", "3")
     assert case["seat_step_ft"] == 250
-    assert [case[f"top_down_{r}_ft"] for r in rows] == [7750, 11500, 12000]
+    assert [case[f"top_down_{r}_ft"] for r in rows] == [7750, 11250, 12000]
     assert [case[f"top_down_{r}_criterion"] for r in rows] == ["pore_side", "pore_side", "td"]
-    assert [case[f"top_down_{r}_mw_ppg"] for r in rows] == pytest.approx([11.25, 15, 15.5], **EXACT)
+    assert [case[f"top_down_{r}_mw_ppg"] for r in rows] == pytest.approx([11.25, 14.75, 15.5], **EXACT)
 
 
 def test_public_functions_match_hand_values(tmp_path):

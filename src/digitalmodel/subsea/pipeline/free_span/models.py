@@ -173,6 +173,26 @@ class PipeSpanInput:
     concrete_stiffness_factor: float = 0.0
 
 
+def combined_velocity(inp: PipeSpanInput) -> float:
+    """Add finite, non-negative real current and wave speeds at the pipe [m/s].
+
+    A sea state requires three positive finite real scalars and an explicit
+    wave speed, which may be zero. Only a missing sea state permits omitted Uw.
+    """
+    if not isinstance(inp, PipeSpanInput):
+        raise TypeError("inp must be a PipeSpanInput")
+    current = validate.non_negative("current_velocity_ms", inp.current_velocity_ms)
+    if any(value is not None for value in (inp.Hs_m, inp.Tp_s, inp.water_depth_m)):
+        if inp.wave_velocity_ms is None:
+            raise ValueError("Resolve wave_velocity_ms before screening a sea state")
+        for name in ("Hs_m", "Tp_s", "water_depth_m"):
+            validate.positive(name, getattr(inp, name))
+    if inp.wave_velocity_ms is None:
+        return current
+    wave = validate.non_negative("wave_velocity_ms", inp.wave_velocity_ms)
+    return validate.finite("combined_velocity", current + wave)
+
+
 def validated_csf(value: float, name: str = "concrete_stiffness_factor") -> float:
     """Check the opt-in factor before crediting stiffness or computing stress.
 
@@ -241,7 +261,7 @@ class SpanVIVResult:
     span_utilization: float   # span_length_m / allowable_span_m
     # Criterion that gives allowable_span_m. The ULS check (F105 Sec. 2.5) is not included.
     allowable_span_criterion: str = ""
-    # F105 (2006) Sec. 2.3.6: direct wave action needs its own fatigue analysis.
+    # F105 (2006) Sec. 2.3.6 (location assumed pending edition verification).
     wave_fatigue_check_required: bool = False
 
     # Origin of fn_IL / fn_CF. A plain class attribute, not a dataclass field,

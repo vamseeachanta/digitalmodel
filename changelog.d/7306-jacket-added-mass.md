@@ -1,0 +1,1 @@
+- `frame_summary` gives the marine-growth and flooded masses of a jacket row that has a HydroDyn block, by the HydroDyn input-file rules (4.11.2.3.10 and 4.11.2.3.11): OC4 jacket 180,671.243 kg of growth and 204,575.739 kg of fill water; frame cases carry both. Part of #7306.
