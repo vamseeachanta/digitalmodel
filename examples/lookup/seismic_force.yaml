@@ -1,0 +1,12 @@
+# Synthetic sweep about the hand case in tests/contracts/mcp_ported_functions.yaml.
+function: digitalmodel.structural.equipment_support.nonstructural_seismic_force
+source: ASCE 7-16 Eqs. 13.3-1 through 13.3-3, synthetic component
+fixed: {sds: 1.0, ap: 2.5, rp: 6, ip: 1.5, h_m: 10}
+axes:
+  z_m: {min: 0, max: 10, count: 11}
+  wp_kn: {min: 50, max: 150, count: 11}
+output: fp_kn
+flags: [governing]
+units: {z_m: m, wp_kn: kN, sds: g, ap: '-', rp: '-', ip: '-', h_m: m, fp_kn: kN}
+# Example sampling tolerances in kN, independent of the code force bounds.
+limits: {max_cells: 150, nonlinear_abs: 0.001, max_abs_error: 0.01}

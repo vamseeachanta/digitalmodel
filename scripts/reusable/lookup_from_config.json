@@ -1,0 +1,9 @@
+{
+  "name": "lookup_from_config",
+  "need": "Use this when a calculation needs a checked lookup table over two or three inputs.",
+  "replaces": "Writing a Python builder per calculation to sweep inputs, check interpolation, locate regime changes and draw a chart.",
+  "input": "One YAML file with a function, source, fixed inputs, axes, output, flags, units and sampling limits.",
+  "output": "CSV, framework metadata, optional Parquet, probe diagnostics, JSON summary and PNG chart under reports/lookup/<config stem>/.",
+  "example": "python scripts/reusable/lookup_from_config.py examples/lookup/seismic_force.yaml",
+  "minutes_saved_per_use": 45
+}

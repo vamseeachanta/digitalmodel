@@ -1,0 +1,13 @@
+# Synthetic sweep about the hand case in tests/contracts/mcp_ported_functions.yaml.
+function: digitalmodel.structural.stress.plane_stress.plane_stress_state
+source: Strength of Materials Sec. 12.3, synthetic thin plane stress case
+fixed: {}
+axes:
+  sigma_x_mpa: {min: 60, max: 100, count: 9}
+  tau_xy_mpa: {min: 20, max: 60, count: 9}
+  sigma_y_mpa: {min: 10, max: 30, count: 5}
+output: sigma_1_mpa
+flags: []
+units: {sigma_x_mpa: MPa, sigma_y_mpa: MPa, tau_xy_mpa: MPa, sigma_1_mpa: MPa}
+# Example sampling tolerances in MPa, not material allowables.
+limits: {max_cells: 500, nonlinear_abs: 0.05, max_abs_error: 0.15}

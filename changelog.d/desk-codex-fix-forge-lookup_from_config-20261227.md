@@ -1,0 +1,1 @@
+- `lookup_from_config` builds a lookup table from YAML, checks interpolation against direct calculations and charts nonlinear regions and governing case changes.
