@@ -114,6 +114,9 @@ _SEABED = {"slope_deg": "slope", "normal_stiffness_kn_m_m2": "normal",
 # generator overlays from a whitelist of mode-independent OrcaFlex properties.
 _ENV_RAW = {"kinematic_viscosity_m2_s": "KinematicViscosity",
             "reynolds_number_calculation": "ReynoldsNumberCalculation"}
+# Orcina, Environment: Sea data, Reynolds number calculation (see
+# docs/domains/orcaflex/reference/environment-sea-data.md).
+_REYNOLDS_MODES = ("Nominal", "Cross flow", "Flow direction")
 _SPECTRAL = {"jonswap", "pierson_moskowitz", "pierson-moskowitz", "torsethaugen", "ochi-hubble"}
 
 
@@ -245,9 +248,9 @@ def _environment(env: dict[str, Any], soil: dict[str, Any]) -> dict[str, Any]:
             "environment.kinematic_viscosity_m2_s", raw["KinematicViscosity"], positive)
     if "ReynoldsNumberCalculation" in raw:
         mode = raw["ReynoldsNumberCalculation"]
-        if not isinstance(mode, str) or mode not in ("Flow direction", "Cross flow"):
+        if not isinstance(mode, str) or mode not in _REYNOLDS_MODES:
             raise CaseSpecError(
-                "environment.reynolds_number_calculation: expected 'Flow direction' or 'Cross flow'")
+                f"environment.reynolds_number_calculation: expected one of {_REYNOLDS_MODES}")
     if "stream_order" in env.get("wave", {}):
         raw["WaveTrains"] = _stream_order_trains(env["wave"])
     if raw:
