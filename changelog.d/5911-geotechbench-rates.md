@@ -1,0 +1,1 @@
+- GeoTechBench (#5911) reports script coverage and accuracy separately for each design method and rejects durations in numeric fields.

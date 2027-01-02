@@ -22,8 +22,8 @@ from `https://raw.githubusercontent.com/IEAWindTask37/IEA-15-240-RWT/<revision>/
   WAMIT hydrostatic stiffness, with the centre of gravity placed at the origin
   so that the gravity moment-arm term is excluded.
 - `OpenFAST/IEA-15-240-RWT-UMaineSemi/HydroData/IEA-15-240-RWT-UMaineSemi.1`:
-  WAMIT added mass and radiation damping at zero, infinite and 100 finite
-  frequencies.
+  WAMIT added mass at zero, infinite and 100 finite frequencies, with
+  radiation damping only at the 100 finite frequencies.
 - `OpenFAST/IEA-15-240-RWT-UMaineSemi/IEA-15-240-RWT-UMaineSemi_HydroDyn.dat`:
   `WAMITULEN`, `PtfmVol0` and the additional quadratic damping matrix `AddBQuad`.
 

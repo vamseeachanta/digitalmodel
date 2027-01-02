@@ -25,11 +25,16 @@ CHANGES = [{
         "0.2125 of a 400 to 900 MMboe resource). One fix: finite inputs whose stranded volume, "
         "value or share overflows a float returned inf (F1) and now raise ValueError."
     ),
+}, {
+    "revision": "B", "date": "2027-01-01",
+    "change": "Added the fleet intervention deferral range to the API inventory. "
+              "Its volumes can overlap the field recovery gap and are reported separately.",
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in CORE] + [
     "src/digitalmodel/common/validate.py",
     "tests/field_development/test_stranded_barrels.py",
     "tests/field_development/test_stranded_barrels_7104.py",
+    "tests/field_development/test_intervention_deferral.py",
     "scripts/reports/build_field_development_stranded_barrels_module_report.py",
     "tests/reporting/test_field_development_stranded_barrels_module_report.py",
     "docs/api/_assets/brand.css",
@@ -48,6 +53,12 @@ INVENTORY = {
                                    "volume summed apart."),
     "load_field_recoveries": ("YAML path with a top-level fields list.",
                               "FieldRecovery list; YAML 1.2 decimal numbers only."),
+    "InterventionDeferral": ("-", "Deferred oil [MMbbl] and gross value [billion USD], low and high."),
+    "intervention_deferral": (
+        "Deferred wells by nested pressure class and year, annual low and high bbl/well "
+        "still deferred at the horizon, and low and high prices [USD/bbl].",
+        "Multiplies each year's largest class shortfall in wells by that year's bbl/well "
+        "bounds and values the totals at the corresponding prices. Count each missed job once."),
     "ResourceCheck": ("-", "Frozen result: share_low, share_high [fraction] and exceeds_resource."),
     "reconcile_with_resource": ("StrandedBarrels; resource_low_mmboe, resource_high_mmboe [MMboe, > 0, "
                                 "low <= high].",
@@ -200,6 +211,7 @@ nav a {{ margin-right: 1em; }}
 <p>Field A: (0.30 &minus; 0.25) &times; 500 = 25 MMbbl and (0.40 &minus; 0.25) &times; 500 = 75 MMbbl. Field B: 0.40 &minus; 0.45 is negative, so the low gap is 0; (0.50 &minus; 0.45) &times; 200 = 10 MMbbl. The totals are 25 and 85 MMbbl, with 3 MMbbl deferred. Value: 25 &times; 50 / 1000 = 1.25 and 85 &times; 80 / 1000 = 6.8 billion USD. Share: 25 / 900 = 0.027778 and 85 / 400 = 0.2125; 85 MMbbl is below the 400 MMboe low bound, so the stranded range does not exceed the resource [H]. The API values are in Table 4.</p>
 <h2 id="s6">6. Checks</h2>
 <p><code>tests/reporting/test_field_development_stranded_barrels_module_report.py</code> writes the hand values out independently and checks them against the API replay and the committed <a href="results.json">results.json</a>. A field B low gap allowed to go negative must fail the oracle, the report must rebuild byte for byte and the manifest digests must match [T]. <code>tests/field_development/test_stranded_barrels_7104.py</code> holds the hand case and the F1 tests; the F1 tests failed on the unfixed code (3 failed, 1 passed). The comparator is a hand calculation of the same relations; no field data are compared.</p>
+<p><code>tests/field_development/test_intervention_deferral.py</code> checks the separate fleet calculation against a synthetic case where the binding pressure class changes between years [T].</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Quantity</th><th>API</th><th>Hand calculation</th></tr></thead><tbody>{result_rows}</tbody></table>
 <p class="caption">Table 4. Synthetic fields through the public API against the hand calculation.</p>
@@ -223,6 +235,8 @@ nav a {{ margin-right: 1em; }}
 </ul>
 <p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+<h2>Continual improvement</h2>
+<p>Check the relation between missed interventions and oil deferred through the forecast horizon against public field histories as they become available.</p>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>"""
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"

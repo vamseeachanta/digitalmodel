@@ -178,7 +178,7 @@ def drift_off_kinematics(
 def _check_inputs(condition: EnvironmentalConditions, config: dict) -> None:
     """Refuse NaN and non-physical environment and vessel inputs (#5364).
 
-    Directions are signed angles and are not checked for sign.
+    Direction angles must be finite and may have either sign.
     """
     for name in ("current_direction", "wave_direction", "wind_direction"):
         _v.finite(f"condition.{name}", getattr(condition, name))

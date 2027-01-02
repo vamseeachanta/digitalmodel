@@ -256,6 +256,13 @@ def test_conflicting_elevations_cannot_remove_twenty_metres_of_head(levels):
                           node_elevations_m=levels, **PIPE)
 
 
+@pytest.mark.parametrize("levels", ["10", []])
+def test_node_elevations_require_mapping(levels):
+    with pytest.raises(ValueError, match="node_elevations_m"):
+        ring_main_network(segments=[_seg(100), _seg(100)], offtakes_m3_h={1: 60},
+                          node_elevations_m=levels, **PIPE)
+
+
 def test_solver_residual_on_symmetric_legs_is_not_a_velocity_pass():
     # Reflection symmetry puts zero flow in the opposite ring segment and the
     # mesh cross-connection. The solvers leave 2.7e-13 and -7.9e-8 m3/h there.
