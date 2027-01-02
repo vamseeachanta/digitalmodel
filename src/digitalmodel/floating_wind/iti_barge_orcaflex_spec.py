@@ -18,8 +18,8 @@ HydroDyn member (one 45.1352 m cylinder from z = -4 m to 0, PropPot TRUE)
 carries Morison drag in the source case with SimplCd 1.0 and SimplAxCd 1.0.
 The transverse drag is written as diagonal other quadratic damping
 (``oc3_orcaflex_spec.member_quadratic_damping``, no marine-growth depths:
-NMGDepths 0 on line 116 of the HydroDyn file); the axial drag is left out and
-the source note says so.
+NMGDepths 0 on line 116 of the HydroDyn file), heave from the axial drag
+(``member_axial_quadratic_damping``: 0 for a cylinder of one diameter).
 """
 
 from __future__ import annotations
@@ -62,8 +62,10 @@ ITI_BARGE_DESIGN: dict[str, Any] = {
         "marine-growth coefficients are unused) is written as diagonal other quadratic "
         "damping about the hull origin at still water level. Departures: it acts on the hull "
         "velocity alone, so drag from wave and current kinematics and the surge-pitch "
-        "coupling of the drag are not represented; the member axial drag (SimplAxCd 1.0) is "
-        "left out, so heave drag is not represented (the joint AxCd is 0 in the source). Wave"
+        "coupling of the drag are not represented. The member axial drag (SimplAxCd 1.0) "
+        "acts only where the member diameter changes (OpenFAST v4.1.0 Morison.f90 line "
+        "3941) and is written as heave quadratic damping; the member cylinder has one "
+        "diameter, so it is 0, and the joint AxCd is 0 (HydroDyn file line 66). Wave"
         " excitation (Barge.3) is held in generator_data.yml but not written by the builder. "
         "No minimum breaking load is given in the model files."
     ),
@@ -93,6 +95,6 @@ def build_iti_barge_spec(basis: dict, data: dict, **kwargs) -> dict:
     # HydroDyn NMGDepths 0 (line 116): the marine-growth coefficients are unused.
     hull = spec["fowt"]["hull"]
     drag = member_quadratic_damping(data, spec["environment"]["water"]["density"],
-                                    axial_drag="omit", marine_growth_depths=0)
+                                    axial_drag="include", marine_growth_depths=0)
     hull["other_quadratic_damping"] = [a + b for a, b in zip(hull["other_quadratic_damping"], drag)]
     return spec
