@@ -593,6 +593,9 @@ def _load_checks(model: SacsModel, buoys: dict, plate_buoys: dict, place: _Place
     for ld in model.loads:
         if ld.kind == "JOIN":
             horizontal += math.hypot(*ld.force_kn[:2])
+        elif ld.kind == "CONC":
+            if ld.direction in ("X", "Y"):
+                horizontal += abs(ld.p_kn)
         elif ld.direction in ("X", "Y"):
             span = model.unif_span(ld)
             a, b = span.w_start, span.w_end

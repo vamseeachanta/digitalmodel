@@ -17,7 +17,9 @@ Model
 * Each sacinp LOADCN becomes one case of the same name (a sacinp case
   named ``SW`` is refused, so it cannot merge with the self-weight): joint forces and
   moments as nodal loads, UNIF member loads as global line loads along the
-  offset member, using the reader's own span (``SacsModel.unif_span``).
+  offset member, using the reader's own span (``SacsModel.unif_span``),
+  and CONC member loads as global point loads on the offset member
+  (``SacsModel.conc_point``).
 
 Units: kN, m, kN/m2. Reactions are summed over the supported joints and the
 overturning moment is taken about the global origin.
@@ -92,6 +94,11 @@ def build_frame(model: SacsModel):
                 for axis, value in zip("XYZ", values):
                     if value:
                         frame.add_node_load(load.joints[0], kind + axis, value, case=load.case)
+            continue
+        if load.kind == "CONC":
+            member, distance, _ = model.conc_point(load)
+            if load.p_kn:
+                frame.add_member_pt_load(member.name, "F" + load.direction, load.p_kn, distance, case=load.case)
             continue
         span = model.unif_span(load)
         frame.add_member_dist_load(span.member.name, "F" + load.direction, span.w_start, span.w_end,
