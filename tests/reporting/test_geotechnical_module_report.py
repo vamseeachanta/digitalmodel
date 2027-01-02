@@ -1060,12 +1060,13 @@ def assert_liquefaction_oracle(data):
     # Revision R, synthetic three layers, a_max 0.25 g, Mw 7.0 (Seed-Idriss as held,
     # Youd et al. 2001): rd by depth branch, CSR = 0.65 a sv/sv' rd,
     # CRR7.5 = 1/(34-N) + N/135 + 50/(10N+45)^2 - 1/200 (cap 2.0 at N >= 30),
-    # MSF = 174 / Mw^2.56, FS = CRR / CSR x MSF.
+    # MSF = 10^2.24 / Mw^2.56 (#9689), FS = CRR / CSR x MSF.
     lq = data["liquefaction"]
     s = lq["inputs"]
-    msf = 174.0 / s["magnitude"] ** 2.56
+    msf = 10**2.24 / s["magnitude"] ** 2.56
     assert lq["msf"] == pytest.approx(msf, rel=1e-12)
     rd_hand = {6.0: 1 - 0.00765 * 6, 12.0: 1.174 - 0.0267 * 12, 25.0: 0.744 - 0.008 * 25}
+    assert len(lq["layers"]) == len(s["layers"]) == len(rd_hand)
     for given, got in zip(s["layers"], lq["layers"]):
         z, n = given["depth_m"], given["N1_60cs"]
         rd = rd_hand[z]
@@ -1076,7 +1077,7 @@ def assert_liquefaction_oracle(data):
         assert got["crr75"] == pytest.approx(crr, rel=1e-12)
         assert got["factor_of_safety"] == pytest.approx(crr / csr * msf, rel=1e-12)
         assert got["liquefies"] is (crr / csr * msf < s["required_factor_of_safety"])
-    assert lq["governing_factor_of_safety"] == pytest.approx(0.784572, abs=5e-7)
+    assert lq["governing_factor_of_safety"] == pytest.approx(0.783580, abs=5e-7)
     assert lq["screening_status"] == "fail"
     for key, text in lq["refusals"].items():
         assert text.startswith("ValueError: "), key
@@ -1098,6 +1099,13 @@ def test_wrong_liquefaction_value_fails_oracle():
         assert_liquefaction_oracle(data)
 
 
+def test_missing_liquefaction_result_fails_oracle():
+    data = builder().calculate()
+    data["liquefaction"]["layers"].pop()
+    with pytest.raises(AssertionError):
+        assert_liquefaction_oracle(data)
+
+
 def test_rendered_liquefaction_edges_from_saved_json():
     data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
     page = builder().render(data)
@@ -1107,7 +1115,7 @@ def test_rendered_liquefaction_edges_from_saved_json():
 
 def test_rendered_msf_uses_unrounded_power():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
-    assert f"MSF = 174 / 7<sup>2.56</sup> = {174 / 7**2.56:.6f}" in page
+    assert f"MSF = 10<sup>2.24</sup> / 7<sup>2.56</sup> = {10**2.24 / 7**2.56:.6f}" in page
 
 
 def test_f35_history_records_positive_infinity_cap():
@@ -1118,14 +1126,16 @@ def test_f35_history_records_positive_infinity_cap():
     assert "CRR 2.0 for positive infinite N" in page.split("<b>F35, fixed")[1].split("</li>")[0]
 
 
-def test_f36_source_is_unverified():
+def test_f36_source_is_cited():
+    # #9689: Youd et al. (2001) Eq. 24 read from the Caltrans manual (January 2020).
     page = (REPORT / "index.html").read_text(encoding="utf-8")
-    assert "assumed comparison formula is 10<sup>2.24</sup>" in page
+    assert "MSF = 10<sup>2.24</sup> / M<sub>w</sub><sup>2.56</sup>, Youd et al. (2001) Eq. 24" in page
+    assert "Liquefaction Evaluation (January 2020), Appendix B, Step 7" in page
 
 
-def test_report_records_revision_r_f35_and_f36():
+def test_report_records_revision_r_f35_and_f36_fixed_in_ah():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
-    for marker in ("<b>F35, fixed (revision R).</b>", "<b>F36, open (revision R).</b>",
+    for marker in ("<b>F35, fixed (revision R).</b>", "<b>F36, fixed (revision AH, #9689).</b>",
                    "Table 4ad.", "Table 4ae.", "<td>R</td>", "assess_liquefaction"):
         assert marker in page
 
@@ -1728,3 +1738,159 @@ def test_f8_text_keeps_the_af_baseline_for_a_missing_sand_set():
     assert "a missing set was already named in AF" in ag
     assert "missing or incomplete" not in ag + readme
     assert "pile layer values in `axial_capacity`" in readme
+
+
+def _hu_eq4_to_12_kpa(p, q):
+    """Hu et al. (2015) Eqs. 4-12 transcribed from the paper, with q0 = 0 (peak at the surface)."""
+    h_d = p["sand_thickness_m"] / p["diameter_m"]
+    ir = p["relative_density"] * (p["log_crushing_strength_kpa"] - math.log(q)) - 1.0  # Eq. 10
+    phi = math.radians(p["critical_state_friction_deg"] + 2.65 * ir)  # Eq. 11
+    psi = math.radians(2.65 * ir / 0.8)  # Eq. 12
+    tan_phi_star = math.sin(phi) * math.cos(psi) / (1.0 - math.sin(phi) * math.sin(psi))  # Eq. 9
+    df = 0.642 * h_d ** -0.576  # Eq. 7, conical base over 7 deg
+    e_star = 2.0 * (1.0 + df * (tan_phi_star / math.tan(psi) - 1.0))  # Eq. 6
+    nc0 = 6.34 + 0.56 * p["clay_gradient_kpa_m"] * (
+        p["diameter_m"] + 1.76 * p["sand_thickness_m"] * math.tan(psi)) / p["interface_su_kpa"]  # Eq. 5
+    x = 1.76 * h_d * math.tan(psi)
+    g = p["sand_submerged_weight_kn_m3"]
+    return ((nc0 * p["interface_su_kpa"] + 0.12 * g * p["sand_thickness_m"]) * (1.0 + x) ** e_star
+            + g * p["diameter_m"] / (2.0 * math.tan(psi) * (e_star + 1.0))
+            * (1.0 - (1.0 - e_star * x) * (1.0 + x) ** e_star)), ir  # Eq. 4
+
+
+def assert_spudcan_hu_oracle(data):
+    """Revision AI: Hu et al. (2015) peak, clay branch and punch-through screen, Case history 1 inputs."""
+    hu = data["spudcan_hu"]
+    base = hu["inputs"]["profile"]
+    assert [row["relative_density"] for row in hu["cases"]] == [0.35, 0.5, 0.65]
+    area = math.pi * 18.0**2 / 4.0
+    # Eqs. 13-14: Nc = 11 x 4/18 + 10.5 = 12.944444; q_clay(Hs) = 30 Nc + 0.9 x 4 x 7.1.
+    nc = 11.0 * 4.0 / 18.0 + 10.5
+    q_int = 30.0 * nc + 0.9 * 4.0 * 7.1
+    assert q_int == pytest.approx(413.89333, rel=1e-7)
+    for row in hu["cases"]:
+        p = {**base, "relative_density": row["relative_density"]}
+        q = row["peak_kpa"]
+        fixed_point, ir = _hu_eq4_to_12_kpa(p, q)
+        assert 0.0 < ir < 4.0
+        assert fixed_point == pytest.approx(q, rel=1e-8)
+        # The residual changes sign across the root, so q is the crossing, not a stall.
+        assert _hu_eq4_to_12_kpa(p, q * 0.999)[0] > q * 0.999
+        assert _hu_eq4_to_12_kpa(p, q * 1.001)[0] < q * 1.001
+        assert row["interface_kpa"] == pytest.approx(q_int, rel=1e-12)
+        assert row["screen"]["peak_load_kn"] == pytest.approx(q * area, rel=1e-12)
+        assert row["screen"]["interface_load_kn"] == pytest.approx(q_int * area, rel=1e-12)
+        assert row["screen"]["peak_depth_m"] == pytest.approx(0.48, rel=1e-12)
+        assert row["screen"]["capacity_drop"] is (q > q_int)
+    peaks_mn = [row["screen"]["peak_load_kn"] / 1000.0 for row in hu["cases"]]
+    assert peaks_mn == pytest.approx([101.3115, 103.6972, 106.2129], abs=1e-4)
+    # ID 0.50: the peak is below the interface clay load, so the screen finds no drop.
+    assert hu["cases"][1]["screen"]["capacity_drop"] is False
+    # ID 0.65: recovery 4 + (q_peak - q_int) / (Nc k); preload 112.2 MN reaches the peak.
+    dense = hu["cases"][2]
+    recovery = 4.0 + (dense["peak_kpa"] - q_int) / nc
+    assert dense["screen"]["peak_recovery_depth_m"] == pytest.approx(recovery, rel=1e-12)
+    assert dense["screen"]["preload_reaches_peak"] is True
+    assert dense["screen"]["preload_equilibrium_depth_m"] == pytest.approx(
+        4.0 + (112200.0 / area - q_int) / nc, rel=1e-12)
+    # F54: the printed peak range 108.9-113.9 MN is not reproduced on the printed inputs.
+    assert hu["published"]["peak_range_mn"] == [108.9, 113.9]
+    assert peaks_mn[0] / 108.9 == pytest.approx(0.9303, abs=1e-4)
+    assert peaks_mn[2] / 113.9 == pytest.approx(0.9325, abs=1e-4)
+
+
+def test_committed_spudcan_hu_match_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_spudcan_hu_oracle(data)
+
+
+def test_api_replay_spudcan_hu_match_hand_values():
+    assert_spudcan_hu_oracle(builder().calculate())
+
+
+def test_report_page_has_revision_ai_spudcan_hu_section():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("Spudcan sand-over-clay peak (revision AI)", "Table 4bc.", "<td>AI</td>",
+                   "F54, open"):
+        assert marker in page
+
+
+def test_uncorrected_clay_nc_fails_spudcan_hu_oracle():
+    # Eq. 5 (6.34) in place of Eq. 14 for the clay branch must fail the oracle.
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    for row in data["spudcan_hu"]["cases"]:
+        row["interface_kpa"] = 6.34 * 30.0 + 0.9 * 4.0 * 7.1
+    with pytest.raises(AssertionError):
+        assert_spudcan_hu_oracle(data)
+
+
+def test_spudcan_hu_crushing_strength_sensitivity_stated_for_f54():
+    # F54 states that Q 10 -> 11 raises the I_D 0.35 peak by only 1.4 %.
+    from digitalmodel.geotechnical import spudcan as sc
+
+    base = builder().INPUTS["spudcan_hu"]["profile"]
+    low = sc.hu_peak_resistance_kpa(sc.SandOverClay(**{**base, "relative_density": 0.35}))
+    high = sc.hu_peak_resistance_kpa(sc.SandOverClay(
+        **{**base, "relative_density": 0.35, "log_crushing_strength_kpa": 11.0}))
+    assert high / low - 1.0 == pytest.approx(0.0136, abs=5e-4)
+
+
+def assert_spudcan_layered_oracle(data):
+    # Revision AJ: stiff clay (su 60 kPa, 0-3 m, gamma' 8) over soft clay (su 20 kPa,
+    # 3-20 m, gamma' 7), D 10 m, flat base. Soft clay general shear 6.34 x 20 = 126.8 kPa
+    # is the support under the crust; crust general shear 6.34 x 60 = 380.4 kPa.
+    # Weak-layer Eq. 6 punching: qnet = 126.8 + 3 x 60 x (3 - z) / 10, below 380.4.
+    # Gross pressure in the crust: 126.8 + 18 (3 - z) + 8 z = 180.8 - 10 z kPa.
+    # Below 3 m: 126.8 + 24 + 7 (z - 3) = 150.8 + 7 (z - 3) kPa.
+    lay = data["spudcan_layered"]
+    area = math.pi * 10.0**2 / 4.0
+    pts = {round(p["depth_m"], 9): p for p in lay["points"]}
+    for z in (0.0, 1.0, 2.0):
+        assert pts[z]["pressure_kpa"] == pytest.approx(180.8 - 10.0 * z, rel=1e-12)
+        assert pts[z]["branch"] == "clay_punching"
+    for z in (3.0, 5.0, 10.0):
+        assert pts[z]["pressure_kpa"] == pytest.approx(150.8 + 7.0 * (z - 3.0), rel=1e-12)
+        assert pts[z]["branch"] == "clay_general_shear"
+    for p in lay["points"]:
+        assert p["load_kn"] == pytest.approx(p["pressure_kpa"] * area, rel=1e-12)
+    # Peak at the mudline, trough at the interface, recovery 3 + 30 / 7 m.
+    event = lay["events"][0]
+    assert event["peak"]["load_kn"] == pytest.approx(180.8 * area, rel=1e-12)
+    assert event["trough"]["depth_m"] == pytest.approx(3.0)
+    assert event["drop_kn"] == pytest.approx(30.0 * area, rel=1e-12)
+    assert event["drop_percent"] == pytest.approx(100.0 * 30.0 / 180.8, rel=1e-12)
+    assert event["recovery_depth_m"] == pytest.approx(3.0 + 30.0 / 7.0, rel=1e-9)
+    # Preload 15 000 kN exceeds the 14 200.0 kN peak: flagged, rests at 3 + (q - 150.8) / 7.
+    heavy = lay["preloads"]["15000"]
+    assert heavy["punch_through_flag"] is True
+    assert heavy["preload_support_depth_m"] == pytest.approx(
+        3.0 + (15000.0 / area - 150.8) / 7.0, rel=1e-9)
+    # Preload 12 000 kN is below the mudline capacity: supported at the first depth.
+    light = lay["preloads"]["12000"]
+    assert light["punch_through_flag"] is False
+    assert light["preload_support_depth_m"] == pytest.approx(0.0)
+
+
+def test_committed_spudcan_layered_match_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_spudcan_layered_oracle(data)
+
+
+def test_api_replay_spudcan_layered_match_hand_values():
+    assert_spudcan_layered_oracle(builder().calculate())
+
+
+def test_report_page_has_revision_aj_spudcan_layered_section():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("Spudcan layered envelope (revision AJ)", "Table 4bd.", "<td>AJ</td>"):
+        assert marker in page
+
+
+def test_surface_general_shear_fails_spudcan_layered_oracle():
+    # Crust general shear (6.34 x 60 + 8 z) in place of Eq. 6 punching must fail.
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    for p in data["spudcan_layered"]["points"]:
+        if p["depth_m"] < 3.0:
+            p["pressure_kpa"] = 380.4 + 8.0 * p["depth_m"]
+    with pytest.raises(AssertionError):
+        assert_spudcan_layered_oracle(data)

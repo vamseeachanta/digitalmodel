@@ -7,11 +7,11 @@ tables:
     rows: 21
   sources:
     file: sources.csv
-    sha256: 3853a93b310708e83b318f33aa938e4b598ab2beb3ea0d8652e39dd0550cdca0
+    sha256: fd52bc004d72afbea90a7b26a021a94a0196d1904589d75ea4c4c648a67dee15
     rows: 16
   method_matrix:
     file: method_matrix.csv
-    sha256: 502b7f190595c56bbb6829714f0674526438a907a7f5c49a107fa28199c8e358
+    sha256: 77f26dd0ba91bf91d7afbf736596431d8ba9d47e6827b2baf9e1add5880f6504
     rows: 13
   wiki_tables:
     file: wiki_tables.csv

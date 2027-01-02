@@ -4,10 +4,12 @@ import hashlib
 import json
 import re
 
+import numpy as np
 import pytest
 from pypdf import PdfReader
 
 from digitalmodel.workflows.installation_full_report_pdf import render_full_pdf
+from digitalmodel.workflows.installation_monitoring_demo import build_frames
 from digitalmodel.workflows import vessel_capability_report as html_report
 from tests.workflows.test_vessel_capability_screening import payload, summary
 from tests.workflows.test_mudmat_sensitivity_reporting import sensitivity
@@ -19,6 +21,37 @@ def pdf_text(data, screen, **kwargs):
     stream = BytesIO()
     render_full_pdf(data, screen, stream, summary_bytes=raw, **kwargs)
     return '\n'.join(page.extract_text() for page in PdfReader(stream).pages)
+
+
+@pytest.mark.parametrize('edition', ['html', 'pdf'])
+@pytest.mark.parametrize('limit, cutoff, probability, outcome', [
+    (120, 0.2307692308, 3 / 13, 'false_alarm'),
+    (0.3, 0.2, 0, 'correct_negative'),
+])
+def test_reports_accept_monitoring_replays_at_roundoff_boundaries(
+        edition, limit, cutoff, probability, outcome):
+    # Of the 13 windows starting at 119, 129, ..., 239 s, only those
+    # starting at 219, 229 and 239 include the spike at 330 s.
+    if limit == 120:
+        loads = np.full(481, 100, dtype=np.int32)
+        loads[330] = 150
+    else:
+        loads = np.full(481, 0.1 + 0.2)
+    arrays = {'time': np.arange(481, dtype=np.int32), 'load': loads}
+    spec = [dict(id='load', label='Synthetic load', units='kN', assumed_limit=limit)]
+    frames = build_frames(arrays, spec, origins=(360,), exceedance={'alert_probability': cutoff})
+    alert = frames[0]['channels'][0]['exceedance']
+    assert alert['calibration_windows'] == 13
+    assert alert['window_probability'] == probability
+    assert alert['outcome'] == outcome
+
+    data, screen = summary(), payload()
+    screen['demo']['scenarios'][0]['frames'] = frames
+    if edition == 'html':
+        text = html_report.render_html(data, config={}, screening=screen)
+        assert f"<td>{outcome.replace('_', ' ')}</td>" in text
+    else:
+        assert 'Synthetic load (kN)' in pdf_text(data, screen)
 
 
 @pytest.mark.parametrize('edition', ['html', 'pdf'])

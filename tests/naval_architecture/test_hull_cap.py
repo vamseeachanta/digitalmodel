@@ -38,6 +38,7 @@ import os
 from pathlib import Path
 from typing import Callable, List, Tuple
 
+import numpy as np
 import pytest
 
 from digitalmodel.naval_architecture.hull_cap import (
@@ -688,3 +689,106 @@ def test_real_open_hull_caps_to_a_watertight_stl(tmp_path: Path) -> None:
     assert capped.cap_triangles_added > 0
     assert capped.cap_loops and capped.cap_loops[0]["z_min_m"] > draft
     assert (tmp_path / "capped" / "hull.stl").exists()
+
+
+def test_nested_deck_loops_need_a_hole():
+    # Two open rims at z=3. The deck annulus is 40 - 4, not 40 + 4 m².
+    outer = lidless_box(10, 4, 3)
+    inner = [tuple((x + 4, y, z) for x, y, z in tri) for tri in lidless_box(2, 2, 3)]
+    with pytest.raises(CapTriangulationError, match="nested"):
+        cap_boundary_loops(outer + inner, waterline_z=2)
+
+
+def test_float32_sloping_deck_cannot_be_capped_as_two_lids():
+    outer = lidless_box(10, 4, 3)
+    inner = [tuple((x + 4, y, z) for x, y, z in tri) for tri in lidless_box(2, 2, 3)]
+    # Rounding z = 3 + x/40 puts opposite ends of the inner rim on
+    # opposite sides of the deck. The opening still needs a hole.
+    faces = np.asarray([
+        [(x, y, z + x / 40 if z else z) for x, y, z in tri]
+        for tri in outer + inner
+    ], dtype=np.float32).tolist()
+    with pytest.raises(CapTriangulationError, match="nested"):
+        cap_boundary_loops(faces, waterline_z=2)
+
+
+def test_ingest_refuses_connected_moonpool_before_writing(tmp_path):
+    outer = [(0, -2, 0), (10, -2, 0), (10, 2, 0), (0, 2, 0)]
+    inner = [(4, -1, 0), (6, -1, 0), (6, 1, 0), (4, 1, 0)]
+    faces = []
+    for i in range(4):
+        faces += _quad(outer[i - 1], inner[i - 1], inner[i], outer[i])
+        for rim in (outer, inner):
+            a, b = rim[i - 1], rim[i]
+            faces += _quad(a, b, (*b[:2], 3 + b[0] / 40), (*a[:2], 3 + a[0] / 40))
+    with pytest.raises(CapTriangulationError, match="nested"):
+        ingest_triangles(
+            np.asarray(faces, dtype=np.float32).tolist(), tmp_path,
+            units_in="m", forward="+x", draft_m=2, cap_open_boundaries=True,
+        )
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="raised moonpool rim clears the deck rim's box; hole-aware cap is #2023",
+)
+def test_raised_moonpool_rim_is_not_capped_as_independent_lids():
+    # Counterexample from the second reader, round 7. Outer rim z 3.00-3.25 m,
+    # inner rim z 3.60-3.65 m: the boxes separate, so two lids are made,
+    # 40.012498 + 4.001250 = 44.013748 m2, against 36.011248 m2 of real deck.
+    outer = [(0, -2, 0), (10, -2, 0), (10, 2, 0), (0, 2, 0)]
+    inner = [(4, -1, 0), (6, -1, 0), (6, 1, 0), (4, 1, 0)]
+    faces = []
+    for i in range(4):
+        faces += _quad(outer[i - 1], inner[i - 1], inner[i], outer[i])
+        for rim, z0 in ((outer, 3), (inner, 3.5)):
+            a, b = rim[i - 1], rim[i]
+            faces += _quad(a, b, (*b[:2], z0 + b[0] / 40), (*a[:2], z0 + a[0] / 40))
+    with pytest.raises(CapTriangulationError):
+        cap_boundary_loops(np.asarray(faces, dtype=np.float32).tolist(), waterline_z=2)
+
+
+def test_disjoint_decks_accept_int32_without_area_overflow():
+    left = np.asarray(lidless_box(400, 200, 30), dtype=np.int32)
+    right = left + np.array([0, 300, 0], dtype=np.int32)
+    result = cap_boundary_loops(
+        np.concatenate([left, right]), waterline_z=np.int32(20), quantise=np.int32(9)
+    )
+    assert result.n_caps == 2
+    assert result.cap_area == pytest.approx(160_000)  # 2 × 400 × 200 m²
+
+
+def test_cap_requires_complete_xyz_triangles():
+    faces = np.ma.array(lidless_box(10, 4, 3), dtype=np.int32)
+    faces[:, :, 2] = np.ma.masked
+    with pytest.raises(ValueError, match="tris"):
+        cap_boundary_loops(faces, waterline_z=2)
+    with pytest.raises(ValueError, match="tris"):
+        cap_boundary_loops(faces[:, :, :2], waterline_z=2)
+
+
+def test_cap_validates_coordinates_and_controls_before_conversion():
+    faces = lidless_box(10, 4, 3)
+    for bad in (True, np.bool_(False), np.ma.masked, np.nan, None,
+                np.timedelta64(1, "s"), np.datetime64("2026-01-01"), 1j, "bad"):
+        broken = [((*faces[0][0][:2], bad), *faces[0][1:]), *faces[1:]]
+        with pytest.raises(ValueError, match="tris"):
+            cap_boundary_loops(broken, waterline_z=2)
+        with pytest.raises((TypeError, ValueError), match="waterline_z"):
+            cap_boundary_loops(faces, waterline_z=bad)
+        with pytest.raises((TypeError, ValueError), match="quantise"):
+            cap_boundary_loops(faces, waterline_z=2, quantise=bad)
+        if not isinstance(bad, bool):
+            with pytest.raises(ValueError, match="allow_below_waterline"):
+                cap_boundary_loops(faces, waterline_z=2, allow_below_waterline=bad)
+    for bad in (-1, 1.5):
+        with pytest.raises(ValueError, match="quantise"):
+            cap_boundary_loops(faces, waterline_z=2, quantise=bad)
+
+
+@pytest.mark.parametrize("level,allow", [(math.nan, False), (2, "false")])
+def test_submerged_opt_in_requires_valid_inputs(level, allow):
+    with pytest.raises(ValueError):
+        cap_boundary_loops(closed_box(10, 4, 3)[2:], waterline_z=level,
+                           allow_below_waterline=allow)

@@ -380,7 +380,7 @@ def _validate_electrical(
                 f"connection ({sorted(ELECTRICAL_CONNECTION_KINDS)})"
             )
     if spec.get("conductor_size_mm2") is not None:
-        _electrical_value("conductor_size_mm2", spec["conductor_size_mm2"])
+        _positive_value("conductor_size_mm2", spec["conductor_size_mm2"])
     voltage = spec.get("voltage_kv")
     if voltage is not None:
         if not electrical:
@@ -401,7 +401,7 @@ def _validate_electrical(
 # ---------------------------------------------------------------------------
 
 
-def _electrical_value(key: str, value: Any) -> float | None:
+def _positive_value(key: str, value: Any) -> float | None:
     if value is None:
         return None
     try:
@@ -417,11 +417,21 @@ def _finite_value(key: str, value: Any) -> float:
         raise ValueError(str(exc)) from exc
 
 
+def _non_negative_value(key: str, value: Any) -> float | None:
+    if value is None:
+        return None
+    try:
+        return validate.non_negative(key, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
+
 def _place_asset(spec: dict[str, Any], surface: TerrainGrid) -> LayoutAsset:
     """Place one asset: drape onto the surface unless an explicit z_m is given."""
     x, y = float(spec["x_m"]), float(spec["y_m"])
     if "z_m" in spec:
-        z, on_surface = float(spec["z_m"]), False
+        z = _finite_value(f"asset {spec['id']!r} z_m", spec["z_m"])
+        on_surface = False
     else:
         z, on_surface = surface.elevation_at(x, y), True
     rate = spec.get("rate_m3_per_day")
@@ -436,8 +446,10 @@ def _place_asset(spec: dict[str, Any], surface: TerrainGrid) -> LayoutAsset:
         name=str(spec.get("name", spec["id"])),
         subtype=str(spec.get("subtype", "")),
         on_surface=on_surface,
-        rate_m3_per_day=None if rate is None else float(rate),
-        rated_power_mw=_electrical_value("rated_power_mw", rated_power),
+        rate_m3_per_day=_non_negative_value(
+            f"asset {spec['id']!r} rate_m3_per_day", rate
+        ),
+        rated_power_mw=_positive_value("rated_power_mw", rated_power),
         properties=extras,
     )
 
@@ -543,8 +555,13 @@ def route_connection(
                 f"connection {spec.get('id')!r} references unknown asset {ref!r}"
             )
     a, b = assets[from_id], assets[to_id]
+    conn = spec.get("id")
     waypoints = [
-        (float(w["x_m"]), float(w["y_m"])) for w in (spec.get("waypoints") or [])
+        (
+            _finite_value(f"connection {conn!r} waypoint {i} x_m", w["x_m"]),
+            _finite_value(f"connection {conn!r} waypoint {i} y_m", w["y_m"]),
+        )
+        for i, w in enumerate(spec.get("waypoints") or [])
     ]
     plan_points = [(a.x_m, a.y_m), *waypoints, (b.x_m, b.y_m)]
 
@@ -588,8 +605,12 @@ def route_connection(
     seg = np.diff(path, axis=0)
     route_length = float(np.sum(np.sqrt(np.sum(seg**2, axis=1))))
 
-    diameter = spec.get("inner_diameter_m")
-    roughness = spec.get("roughness_m")
+    diameter = _positive_value(
+        f"connection {conn!r} inner_diameter_m", spec.get("inner_diameter_m")
+    )
+    roughness = _non_negative_value(
+        f"connection {conn!r} roughness_m", spec.get("roughness_m")
+    )
     voltage = spec.get("voltage_kv")
     conductor = spec.get("conductor_size_mm2")
     extras = {k: v for k, v in spec.items() if k not in _CONNECTION_KNOWN_KEYS}
@@ -603,10 +624,10 @@ def route_connection(
         plan_length_m=plan_length,
         route_length_m=route_length,
         elevation_change_m=float(path[-1, 2] - path[0, 2]),
-        inner_diameter_m=None if diameter is None else float(diameter),
-        roughness_m=None if roughness is None else float(roughness),
-        voltage_kv=_electrical_value("voltage_kv", voltage),
-        conductor_size_mm2=_electrical_value("conductor_size_mm2", conductor),
+        inner_diameter_m=diameter,
+        roughness_m=roughness,
+        voltage_kv=_positive_value("voltage_kv", voltage),
+        conductor_size_mm2=_positive_value("conductor_size_mm2", conductor),
         riser_shape=riser_shape,
         riser_hangoff_deg=hangoff,
         properties=extras,

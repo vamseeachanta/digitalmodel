@@ -110,3 +110,25 @@ def test_gaps_are_named():
     inertia = assembly_wave_inertia(hydro, kin)
     assert any("rotational" in s for s in inertia["not_established"])
     assert any("spar" in s for s in inertia["not_established"])
+
+
+def test_matching_positions_are_insufficient_when_water_depths_differ():
+    wave = AiryWave(height=2, period=8, depth=100, stretching="none")
+    hydro = assembly_lumped_hydrodynamics(
+        MANIFOLD, "Block B", parent_depth_m=5, surface_elevation_m=airy_surface_elevation(wave))
+    kin = assembly_wave_kinematics(hydro, wave)
+    assert assembly_wave_inertia(hydro, kin)["force_n"][2] == pytest.approx(-6204.58, abs=0.01)
+    shallow = AiryWave(height=2, period=8, depth=10, stretching="none")
+    other = assembly_wave_kinematics(dict(hydro, water_depth_m=10), shallow)
+    with pytest.raises(ValueError, match="water depth"):
+        assembly_wave_inertia(hydro, other)
+
+
+def test_morison_displaced_mass_condition():
+    hydro, kin = _case(time_s=0.9)
+    part = next(p for p in hydro["lumped_drag_parts"] if p["name"] == "Block B")
+    # Explicit 4 tonne reference on each axis with Cm = 1.68.
+    part["fluid_inertia_tensor_kg"] = [[6720 if i == j else 0 for i in range(3)] for j in range(3)]
+    fx = assembly_wave_inertia(hydro, kin)["force_by_part_n"]["Block B"][0]
+    assert fx == pytest.approx(6720 * kin["by_part"]["Block B"]["acceleration_m_s2"][0])
+    assert "M_ref = rho V" in assembly_wave_inertia.__doc__

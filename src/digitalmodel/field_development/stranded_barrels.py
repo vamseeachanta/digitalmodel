@@ -57,7 +57,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 
-from digitalmodel.common.validate import in_range, non_negative, positive
+from digitalmodel.common.validate import in_range, non_negative, non_negative_values, positive
 
 from ._yaml import UniqueKeyLoader
 
@@ -209,6 +209,63 @@ def load_field_recoveries(path: str | Path) -> list[FieldRecovery]:
             raise ValueError(f"{path}: fields[{i}] lacks {', '.join(missing)}")
         out.append(FieldRecovery(**row))
     return out
+
+
+@dataclass(frozen=True)
+class InterventionDeferral:
+    """Oil deferred through the scenario horizon and its gross value in billion USD."""
+
+    deferred_low_mmbbl: float
+    deferred_high_mmbbl: float
+    value_low_busd: float
+    value_high_busd: float
+
+
+def intervention_deferral(
+    wells_deferred_by_class, low_bbl_per_well, high_bbl_per_well,
+    price_low_usd_per_bbl, price_high_usd_per_bbl,
+) -> InterventionDeferral:
+    """Value missed interventions separately from the ultimate recovery gap.
+
+    Supply the nonempty class-by-year matrix of ``wells_deferred`` rows from
+    one ``hp_modu_supply.run_scenario`` with common rig-days per well. Nested
+    pressure classes share rigs, so the largest shortfall each year gives
+    the minimum unmet well count. Fractional wells are allowed. Each year's
+    demand must exclude repeat counts of earlier missed interventions.
+
+    Each 1-D bbl/well series gives the incremental oil still deferred at the
+    horizon per missed intervention in each year, net of catch-up. The same
+    bounds apply to all classes. Prices are scalar USD/bbl. All inputs must
+    be finite nonnegative reals with low <= high (relative tolerance 1e-9).
+    Gross values exclude costs and discounting. These volumes may overlap
+    both field deferrals and stranded oil and must be reported separately.
+    """
+    wells = non_negative_values("wells_deferred_by_class", wells_deferred_by_class)
+    if wells.ndim != 2 or not wells.size:
+        raise ValueError("wells_deferred_by_class must be a nonempty class-by-year matrix")
+    missed = wells.max(axis=0)
+    low = non_negative_values("low_bbl_per_well", low_bbl_per_well)
+    high = non_negative_values("high_bbl_per_well", high_bbl_per_well)
+    if low.shape != missed.shape or high.shape != missed.shape:
+        raise ValueError("low_bbl_per_well and high_bbl_per_well need one value per year")
+    for lo, hi in zip(low, high):
+        if not math.isclose(lo, hi, rel_tol=1e-9) and lo > hi:
+            raise ValueError("low_bbl_per_well exceeds high_bbl_per_well")
+    p_low = non_negative("price_low_usd_per_bbl", price_low_usd_per_bbl)
+    p_high = non_negative("price_high_usd_per_bbl", price_high_usd_per_bbl)
+    if not math.isclose(p_low, p_high, rel_tol=1e-9) and p_low > p_high:
+        raise ValueError("price_low_usd_per_bbl exceeds price_high_usd_per_bbl")
+
+    # Clamp roundoff reversals without mutating caller arrays.
+    with np.errstate(over="ignore"):
+        lo_vol = float(np.sum(missed * (np.minimum(low, high) / 1e6)))
+        hi_vol = float(np.sum(missed * (high / 1e6)))
+    return InterventionDeferral(
+        _finite_result("deferred_low_mmbbl", lo_vol),
+        _finite_result("deferred_high_mmbbl", hi_vol),
+        _finite_result("value_low_busd", lo_vol * (min(p_low, p_high) / 1e3)),
+        _finite_result("value_high_busd", hi_vol * (p_high / 1e3)),
+    )
 
 
 @dataclass(frozen=True)
