@@ -4,7 +4,10 @@ import json
 import math
 import re
 
-from digitalmodel.common.limits import display_round
+import numpy as np
+
+from digitalmodel.common.limits import display_round, within_limit
+from digitalmodel.common.validate import finite, finite_values, in_range, positive
 from digitalmodel.workflows.installation_event_audit import audit_binding_errors
 from digitalmodel.workflows.installation_partial_report import STYLE, _table, _grid, _envelope_table, _case_details
 from digitalmodel.workflows.installation_report_paths import display_cases
@@ -169,26 +172,49 @@ def _bind_forecast(screened,screening):
 _OUTCOMES={(True,True):'hit',(False,True):'miss',(True,False):'false_alarm',(False,False):'correct_negative'}
 
 
-def _bind_alert(channel,now,horizon):
-    """Recompute the post-hoc score from withheld truth so a stored outcome cannot overstate skill."""
-    alert=channel['exceedance']
-    if alert.get('status')=='insufficient_calibration':
-        if alert.get('alert') is not None:raise ValueError('Uncalibrated alert cannot be scored')
+def _bind_alert(channel, now, horizon):
+    """Check a monitoring channel's alert against its withheld loads.
+
+    NOW is finite and the horizon positive, both in seconds. A calibrated
+    record needs matching finite limits, probability in [0, 1], cutoff in
+    (0, 1], boolean decisions and the corresponding outcome label. Finite
+    loads must cover the same nonempty time grid as the forecast in
+    (NOW, NOW + horizon]. Uncalibrated records have no alert decision.
+    """
+    now = finite('now_s', now)
+    horizon = positive('forecast_horizon_s', horizon)
+    if not isinstance(channel, dict) or not isinstance(channel.get('exceedance'), dict):
+        raise ValueError('Expected a monitoring channel with an exceedance record')
+    alert = channel['exceedance']
+    status = alert.get('status')
+    if not isinstance(status, str) or status not in ('calibrated', 'insufficient_calibration'):
+        raise ValueError('Unknown alert calibration status')
+    if status == 'insufficient_calibration':
+        if alert.get('alert') is not None:
+            raise ValueError('Uncalibrated alert cannot be scored')
         return
-    probability,limit=alert.get('window_probability'),alert.get('limit')
-    if alert.get('status')!='calibrated' or not _finite(probability) or not 0<=probability<=1:
-        raise ValueError('Calibrated alert requires a probability in [0, 1]')
-    if not _finite(limit) or limit!=channel.get('assumed_limit') or type(alert.get('alert')) is not bool:
+    probability = in_range('window_probability', alert.get('window_probability'), 0, 1)
+    threshold = in_range('alert_probability', alert.get('alert_probability'), 0, 1, low_inclusive=False)
+    limit = finite('limit', alert.get('limit'))
+    if limit != finite('assumed_limit', channel.get('assumed_limit')):
         raise ValueError('Alert limit must match the channel criterion')
-    threshold=alert.get('alert_probability')
-    if not _finite(threshold) or not 0<threshold<=1 or alert['alert']!=(probability>=threshold):
+    expected_alert = within_limit(threshold, probability)
+    if alert.get('alert') is not expected_alert:
         raise ValueError('Alert decision must follow its declared probability threshold')
-    truth=channel.get('truth',{});times,values=truth.get('times',[]),truth.get('values',[])
-    if (not values or len(times)!=len(values) or times!=channel.get('forecast',{}).get('times')
-            or not all(_finite(v) for v in values) or any(not now<t<=now+horizon for t in times)):
+
+    truth, forecast = channel.get('truth'), channel.get('forecast')
+    if not isinstance(truth, dict) or not isinstance(forecast, dict):
+        raise ValueError('Alert scoring requires withheld truth and a forecast')
+    times = finite_values('truth.times', truth.get('times'))
+    values = finite_values('truth.values', truth.get('values'))
+    grid = finite_values('forecast.times', forecast.get('times'))
+    if (values.ndim != 1 or not values.size or times.shape != values.shape
+            or not np.array_equal(times, grid) or np.any(times <= now) or np.any(times > now + horizon)):
         raise ValueError('Alert scoring requires withheld truth on the full forecast grid')
-    observed=max(truth['values'])>limit
-    if alert.get('observed_exceedance')!=observed or alert.get('outcome')!=_OUTCOMES[(alert['alert'],observed)]:
+    observed = not within_limit(values.max(), limit)
+    outcome = alert.get('outcome')
+    if (alert.get('observed_exceedance') is not observed or not isinstance(outcome, str)
+            or outcome != _OUTCOMES[(expected_alert, observed)]):
         raise ValueError('Stored alert outcome differs from withheld truth')
 
 
@@ -468,6 +494,7 @@ def _screening_forecast(screening):
 
 
 def _alerts(screening):
+    """Render the alert records from a screening dictionary checked by bind_screening."""
     rows,counts=[],{key:0 for key in _OUTCOMES.values()}
     for scenario in screening['demo']['scenarios']:
         for frame in scenario['frames']:
@@ -485,8 +512,9 @@ def _alerts(screening):
                     'not evaluated' if observed is None else ('yes' if observed else 'no'),
                     escape(alert.get('outcome','not_scored').replace('_',' '))])
     if not rows:return ''
-    text='<h4>Causal exceedance alerts</h4><p>At each NOW the history-only forecast is back-tested at earlier origins whose full 120 s window ends before NOW. '
-    text+='The fraction of those error trajectories that carry the current forecast above the provisional limit is the window probability; an alert is raised at or above the pre-declared threshold. '
+    text='<h4>Causal exceedance alerts</h4><p>Back-tests use earlier origins whose full 120 s window ends at or before NOW. '
+    text+='The window probability is the fraction of back-test error trajectories that lift the current forecast above the provisional limit. '
+    text+='Within roundoff, a load at the limit counts as no exceedance and a probability at the declared threshold triggers an alert. '
     text+=f"Scored against withheld truth: hits {counts['hit']}, misses {counts['miss']}, false alarms {counts['false_alarm']}, correct negatives {counts['correct_negative']}. "
     text+='Back-test windows overlap and are not independent trials; the traces are sampled at the monitoring interval, so short peaks between samples are not seen.</p>'
     text+=_table(['Case','NOW (s)','Channel','Provisional limit (kN)','Window probability (-)','Alert','Observed exceedance','Outcome'],rows)
