@@ -28,14 +28,17 @@ class StressState:
 
     def von_mises(self) -> float:
         """Calculate Von Mises equivalent stress."""
-        return np.sqrt(
-            0.5 * (
-                (self.sigma_x - self.sigma_y)**2 +
-                (self.sigma_y - self.sigma_z)**2 +
-                (self.sigma_z - self.sigma_x)**2 +
-                6 * (self.tau_xy**2 + self.tau_xz**2 + self.tau_yz**2)
-            )
+        sx = _v.finite("sigma_x", self.sigma_x)
+        sy = _v.finite("sigma_y", self.sigma_y)
+        sz = _v.finite("sigma_z", self.sigma_z)
+        xy = _v.finite("tau_xy", self.tau_xy)
+        xz = _v.finite("tau_xz", self.tau_xz)
+        yz = _v.finite("tau_yz", self.tau_yz)
+        equivalent = math.sqrt(
+            0.5 * ((sx - sy)**2 + (sy - sz)**2 + (sz - sx)**2)
+            + 3 * (xy**2 + xz**2 + yz**2)
         )
+        return _v.finite("von_mises", equivalent)
 
     def principal_stresses(self) -> Tuple[float, float, float]:
         """Calculate principal stresses."""

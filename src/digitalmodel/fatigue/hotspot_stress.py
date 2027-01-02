@@ -26,12 +26,12 @@ References
 """
 
 import math
-from typing import List, Optional, Tuple, Union
+from typing import Annotated, List, Optional, Tuple, Union
 
 import numpy as np
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 from digitalmodel.common.inputs import require_inputs
-from digitalmodel.common.validate import positive
+from digitalmodel.common.validate import finite, positive
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
@@ -39,6 +39,16 @@ _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 # ---------------------------------------------------------------------------
 # Pydantic models
 # ---------------------------------------------------------------------------
+
+def _reading(value: object) -> float:
+    try:
+        return finite("reading", value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
+
+_Reading = Annotated[float, BeforeValidator(_reading)]
+
 
 class HotspotInput(BaseModel):
     """Input data for hotspot stress extrapolation.
@@ -56,9 +66,11 @@ class HotspotInput(BaseModel):
         ``"linear"`` (2-point) or ``"quadratic"`` (3-point).
         Default ``"linear"``.
     """
-    plate_thickness: float
-    distances: List[float]
-    stresses: List[float]
+    model_config = ConfigDict(revalidate_instances="always")
+
+    plate_thickness: _Reading = Field(gt=0)
+    distances: List[_Reading]
+    stresses: List[_Reading]
     method: str = "linear"
 
 
@@ -130,12 +142,10 @@ def extrapolate_hotspot_linear(
     -------
     HotspotResult
     """
-    require_inputs(  # #6291: NaN passed through; t = 0 divided by zero
-        plate_thickness=(plate_thickness, 'positive'),
-        stress_at_04t=(stress_at_04t, 'finite'),
-        stress_at_10t=(stress_at_10t, 'finite'),
-    )
-    hs = 1.67 * stress_at_04t - 0.67 * stress_at_10t
+    plate_thickness = positive("plate_thickness", plate_thickness)
+    stress_at_04t = finite("stress_at_04t", stress_at_04t)
+    stress_at_10t = finite("stress_at_10t", stress_at_10t)
+    hs = finite("hotspot_stress", 1.67 * stress_at_04t - 0.67 * stress_at_10t)
     d1 = 0.4 * plate_thickness
     d2 = 1.0 * plate_thickness
     gradient = (stress_at_04t - stress_at_10t) / (d2 - d1)
@@ -144,7 +154,7 @@ def extrapolate_hotspot_linear(
         hotspot_stress=round(hs, 3),
         method="Linear extrapolation (DNV-RP-C203 Eq. 4.1)",
         read_points={"0.4t": stress_at_04t, "1.0t": stress_at_10t},
-        gradient=round(gradient, 4),
+        gradient=round(finite("gradient", gradient), 4),
     )
 
 
@@ -203,6 +213,7 @@ def extrapolate_hotspot(inp: HotspotInput) -> HotspotResult:
     -------
     HotspotResult
     """
+    inp = HotspotInput.model_validate(inp)
     distances = np.asarray(inp.distances, dtype=float)
     stresses = np.asarray(inp.stresses, dtype=float)
 
@@ -220,18 +231,31 @@ def extrapolate_hotspot(inp: HotspotInput) -> HotspotResult:
     else:
         raise ValueError(f"Unknown method '{inp.method}'. Use 'linear' or 'quadratic'.")
 
-    coeffs = np.polyfit(distances, stresses, degree)
+    if distances[0] < 0 or np.any(np.diff(distances) <= 0):
+        raise ValueError("distances must be nonnegative and strictly increasing")
+    try:
+        with np.errstate(over="raise", invalid="raise", divide="raise"):
+            coeffs, _, rank, _, _ = np.polyfit(distances, stresses, degree, full=True)
+    except (FloatingPointError, np.linalg.LinAlgError) as exc:
+        raise ValueError("hotspot fit failed for these distances and stresses") from exc
+    if rank < degree + 1:
+        raise ValueError("hotspot fit is rank deficient")
+    if not np.all(np.isfinite(coeffs)):
+        raise ValueError("hotspot fit must have finite coefficients")
     poly = np.poly1d(coeffs)
-    hs = float(poly(0.0))
+    hs = finite("hotspot_stress", poly(0.0))
 
     # Gradient at weld toe = derivative at x=0
     deriv = np.polyder(poly)
-    grad = float(deriv(0.0))
+    grad = finite("gradient", deriv(0.0))
 
-    read_pts = {
-        f"{d/inp.plate_thickness:.1f}t": s
-        for d, s in zip(distances, stresses)
-    }
+    # Rounding the labels to tenths can overwrite a distinct measurement.
+    read_pts = {}
+    for d, s in zip(distances, stresses):
+        ratio = finite("normalised distance", float(d) / inp.plate_thickness)
+        read_pts[f"{ratio}t"] = s
+    if len(read_pts) != len(distances):
+        raise ValueError("normalised distances must remain distinct")
 
     return HotspotResult(
         hotspot_stress=round(hs, 3),

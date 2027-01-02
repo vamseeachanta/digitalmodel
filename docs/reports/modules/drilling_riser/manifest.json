@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "02055b7b3aca5ef180b211152282904c79cf06c92610144725ee6cde89a9e010",
     "changes.json": "bc9bf0e3f31354d523ce0d8b3ac0fae16833a8c4ea5e7411bf0177883193315b",
-    "index.html": "0d76a27fb073f1747b6480cc5f8005c7202c1a4d3c9c276288e53cde40a8183d",
+    "index.html": "36cb3a95c018955cc794989d75cd49ba3264ef66b84e9fa7abe0d5160b0206ef",
     "results.json": "dd2e2d8b4e3a0b088d28b310d772b00363914625e9b6d370155ea65711ddd2fd"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -15,7 +15,7 @@
     "src/digitalmodel/drilling_riser/assembly.py": "e536ae7b0e2ad0d0ac46e841efe6864b78e0e59cf7992a574149ebd471fbaf47",
     "src/digitalmodel/drilling_riser/conductor_capacity.py": "4bcdf1992480e54cc2b181e2e37ed3938014733e2a7ca16fd4bef7d90df223ec",
     "src/digitalmodel/drilling_riser/conductor_response.py": "28fec021580dd320d824f6bc8dd77cd5a1395067f369b86372976dd4ff1817f4",
-    "src/digitalmodel/drilling_riser/damping.py": "5a75e73f0b0984192d70c4acc05a3adf359b961838707eecd8c3658c83f50a9f",
+    "src/digitalmodel/drilling_riser/damping.py": "05eef4e20e6c51ffda4a89ad042fda895e947e0d36e280c2e8a555056b20659c",
     "src/digitalmodel/drilling_riser/drift_off.py": "c41b419b15330c2ec35bc9178789e00300ad342a9c4827408b886831c180cd8f",
     "src/digitalmodel/drilling_riser/drift_off_config.yml": "7fc4015083ef04feeefe869962c292fbee4bc50360b0afe5feb2efaeb8ab1b89",
     "src/digitalmodel/drilling_riser/heave_response.py": "98bbf64bd584bbbdc4af01408d9fe2db51201ac61caa1c824c0cd02d68b13779",
@@ -29,7 +29,7 @@
     "src/digitalmodel/drilling_riser/response_correction.py": "c9aba1faaf20c52fa7b43239ffb1f59f3fb9c1b09eb6c6f0af454478c80ca9c2",
     "src/digitalmodel/drilling_riser/riser_properties.py": "d4c7d8bd7f4ee3544466eddf87dcf1c45c042286f01503a11b6769b044a04a64",
     "src/digitalmodel/drilling_riser/section.py": "784ff212158306e766ce006327b0571568148b8fa993605e65942fbeb53f0c86",
-    "src/digitalmodel/drilling_riser/stackup.py": "1846acc1957a876755ae3bc302be2646346f27d8a70f463322616da75bfe9482",
+    "src/digitalmodel/drilling_riser/stackup.py": "95e6d72cfdc04c43e46d5ce1c88ad9a374aebebd9cd6d4336304895036b64ae4",
     "src/digitalmodel/drilling_riser/tool_passage.py": "b0d3a100400f77afda458c6d20f43e1a6b7657a21c8ee86b3517e174db45e5f4",
     "src/digitalmodel/residual/model.py": "72a90edff0105970c359b4dac9f7ce3813c25a412aa12d91e1a1af4fa7e3ddd2",
     "src/digitalmodel/subsea/mooring_analysis/designer.py": "67fe3e1c2bb0841b450320bee553c5573049ea888a9c075758567b15c1762ff4",

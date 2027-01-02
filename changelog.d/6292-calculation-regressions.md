@@ -1,0 +1,1 @@
+- Pin riser, fatigue and structural calculations to worked values and reject invalid inputs and arithmetic overflow that could hide a failed check.

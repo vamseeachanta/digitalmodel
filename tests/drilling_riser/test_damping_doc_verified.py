@@ -6,6 +6,8 @@ References:
 - Rayleigh damping theory for structural dynamics
 """
 
+import math
+
 import pytest
 
 from digitalmodel.drilling_riser.damping import (
@@ -52,8 +54,26 @@ class TestRayleighDampingCoefficients:
         )
         # alpha = 2*zeta*w1*w2/(w1+w2) = 2*0.03*0.5*2.0/2.5 = 0.024
         # beta = 2*zeta/(w1+w2) = 2*0.03/2.5 = 0.024
-        assert alpha == pytest.approx(0.024, rel=0.02)
-        assert beta == pytest.approx(0.024, rel=0.02)
+        assert alpha == pytest.approx(0.024, rel=1e-12)
+        assert beta == pytest.approx(0.024, rel=1e-12)
+        # w1*w2 = 1 above makes alpha equal beta, so a swapped return
+        # passed. Asymmetric case, from zeta = alpha/(2w) + beta*w/2 set
+        # equal at both frequencies: alpha = 2*0.02*0.3*1.5/1.8 = 0.01,
+        # beta = 2*0.02/1.8 = 0.0222222.
+        alpha, beta = rayleigh_damping_coefficients(0.3, 1.5, 0.02)
+        assert alpha == pytest.approx(0.01, rel=1e-12)
+        assert beta == pytest.approx(0.04 / 1.8, rel=1e-12)
+
+    def test_small_frequencies_preserve_mass_term(self):
+        # Equal frequencies give alpha = zeta*w and beta = zeta/w.
+        alpha, beta = rayleigh_damping_coefficients(1e-200, 1e-200, 0.1)
+        assert alpha == pytest.approx(1e-201, abs=0, rel=1e-12)
+        assert beta == pytest.approx(1e199)
+
+    def test_nonfinite_coefficients_rejected(self):
+        # Equal frequencies give alpha = zeta*w = 1e318, beyond binary64.
+        with pytest.raises(ValueError):
+            rayleigh_damping_coefficients(1e10, 1e10, 1e308)
 
     def test_alpha_positive(self):
         """Mass-proportional coefficient must be positive."""
@@ -76,16 +96,34 @@ class TestRayleighDampingCoefficients:
 class TestModalDampingEquivalent:
     """Compute equivalent modal damping from Rayleigh coefficients."""
 
-    def test_modal_damping_at_target_frequency(self):
-        """At mid-frequency, damping should approximate target zeta."""
+    def test_modal_damping_between_targets(self):
+        """At the geometric mean frequency the damping ratio is minimal."""
         # For omega_1=0.5, omega_2=2.0, zeta=0.03:
         alpha, beta = rayleigh_damping_coefficients(0.5, 2.0, 0.03)
         freq_hz = 1.0 / (2 * 3.14159)  # omega=1.0 rad/s
         result = modal_damping_equivalent(alpha, beta, freq_hz)
         # At omega=1.0: zeta = alpha/(2*omega) + beta*omega/2
         # = 0.024/2 + 0.024*1/2 = 0.012 + 0.012 = 0.024
-        # (slightly less than 0.03 because omega=1.0 is not exactly mid)
-        assert 0.01 < result < 0.06
+        # (less than 0.03: between the two target frequencies the
+        # Rayleigh damping ratio dips below the target).
+        # omega = 2*pi/(2*3.14159) = 1.0000008, so zeta = 0.012/omega
+        # + 0.012*omega = 0.024 to 12 digits. The old band 0.01 to 0.06
+        # also passed alpha/omega (0.036) and a dropped beta term (0.012).
+        assert result == pytest.approx(0.024, rel=1e-9)
+
+    def test_modal_damping_at_target_frequency(self):
+        # At 0.3 rad/s, alpha/(2w) = 1/60 and beta*w/2 = 1/300.
+        result = modal_damping_equivalent(0.01, 0.04 / 1.8, 0.3 / (2 * math.pi))
+        assert result == pytest.approx(0.02, rel=1e-12)
+
+    def test_large_modal_frequency_preserves_mass_term(self):
+        # At alpha = omega and beta = 0 the ratio is 1/2.
+        assert modal_damping_equivalent(1e308, 0, 1e308 / (2 * math.pi)) == pytest.approx(0.5)
+
+    def test_modal_damping_overflow(self):
+        # beta*pi*f = 1e10 * pi * 1e308 exceeds binary64.
+        with pytest.raises(ValueError):
+            modal_damping_equivalent(0.01, 1e10, 1e308)
 
     def test_modal_damping_increases_with_alpha(self):
         """Higher mass-proportional damping increases modal damping."""

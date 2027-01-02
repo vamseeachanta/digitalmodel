@@ -61,8 +61,19 @@ class TestLinearExtrapolation:
             stress_at_04t=200.0,
             stress_at_10t=180.0,
         )
-        # gradient = (200-180)/(25.0-10.0) = (200-180)/(0.6*25) = 20/15 = 1.333
-        assert result.gradient > 0
+        # Read-out points at 0.4t = 10 mm and 1.0t = 25 mm:
+        # gradient = (200 - 180) / (25 - 10) = 20 / 15 = 1.3333 MPa/mm
+        # (the result rounds to 4 decimals). A sign check alone also
+        # passes a wrong lever arm such as (d2 + d1).
+        assert result.gradient == pytest.approx(1.3333, abs=5e-5)
+
+    def test_linear_refuses_boolean(self):
+        with pytest.raises(TypeError):
+            extrapolate_hotspot_linear(True, 200, 180)
+
+    def test_linear_refuses_overflow(self):
+        with pytest.raises(ValueError):
+            extrapolate_hotspot_linear(25, 1.1e308, 180)
 
     def test_linear_result_method_string(self):
         """Result method should mention linear and DNV-RP-C203."""
@@ -128,9 +139,51 @@ class TestExtrapolateHotspot:
             method="linear",
         )
         result = extrapolate_hotspot(inp)
-        # The polynomial fit at x=0 should be close to the DNV formula
-        # Not exact due to different extrapolation method (polyfit vs coefficients)
-        assert result.hotspot_stress == pytest.approx(213.3, abs=1.5)
+        # Two points fix the line exactly: slope = (180 - 200) / (25 - 10)
+        # = -4/3 MPa/mm, so the value at the weld toe (x = 0) is
+        # 200 + (4/3) * 10 = 213.333 MPa (the result rounds to 3 decimals).
+        # The exact weights for 0.4t and 1.0t are 5/3 and -2/3; the helper's
+        # rounded coefficients 1.67 / 0.67 give 213.4 instead.
+        # A tolerance of 1.5 MPa also passed a fit evaluated at x = 1 mm (212.0).
+        assert result.hotspot_stress == pytest.approx(213.333, abs=5e-4)
+
+    @pytest.mark.parametrize("field, bad", [
+        ("plate_thickness", 0), ("plate_thickness", np.nan),
+        ("plate_thickness", True), ("distances", [-1, 25]),
+        ("distances", [10, 1e308]), ("distances", [10, 10]), ("distances", [25, 10]),
+        ("stresses", [np.nan, 180]), ("stresses", [True, 180]),
+        ("stresses", ["200", 180]), ("stresses", [1e308, -1e308]),
+    ])
+    def test_invalid_fit(self, field, bad):
+        data = dict(plate_thickness=25, distances=[10, 25], stresses=[200, 180])
+        data[field] = bad
+        with pytest.raises(ValueError):
+            extrapolate_hotspot(HotspotInput(**data))
+
+    @pytest.mark.parametrize("field", ["plate_thickness", "distances", "stresses"])
+    def test_numpy_boolean_reading(self, field):
+        data = dict(plate_thickness=25, distances=[10, 25], stresses=[200, 180])
+        data[field] = np.bool_(True) if field == "plate_thickness" else [np.bool_(True), 25]
+        with pytest.raises(ValueError):
+            HotspotInput(**data)
+
+    def test_changed_reading_is_rechecked(self):
+        inp = HotspotInput(plate_thickness=25, distances=[10, 25], stresses=[200, 180])
+        inp.stresses[0] = True
+        with pytest.raises(ValueError):
+            extrapolate_hotspot(inp)
+
+    def test_rank_deficient_fit_is_refused(self):
+        inp = HotspotInput(plate_thickness=25, distances=[1, np.nextafter(1., 2.)],
+                           stresses=[200, 180])
+        with pytest.raises(ValueError, match="rank"):
+            extrapolate_hotspot(inp)
+
+    def test_distinct_readings_survive_normalisation(self):
+        inp = HotspotInput(plate_thickness=25, distances=[0, 1], stresses=[200, 180])
+        result = extrapolate_hotspot(inp)
+        assert result.hotspot_stress == 200
+        assert result.read_points == {"0.0t": 200, "0.04t": 180}
 
     def test_general_quadratic_needs_three_points(self):
         """Quadratic with only 2 points should raise ValueError."""
