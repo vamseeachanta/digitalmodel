@@ -1,0 +1,1 @@
+- `field_development.schematic_generator`: `generate_field_schematic` refuses an unknown `development_type` override by name instead of drawing a subsea tieback (part of #7104).
