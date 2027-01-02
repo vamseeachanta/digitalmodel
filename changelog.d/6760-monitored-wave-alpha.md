@@ -1,0 +1,1 @@
+- `wave_alpha_factor` uses DNV-OS-H101 (October 2011) Table 4-4 for forecasts calibrated under D300 through 24 h. Table 4-5 requires Level A and `b710_confirmed=True` to confirm that the on-site meteorologist issued or verified the forecast (#6760 item 3).
