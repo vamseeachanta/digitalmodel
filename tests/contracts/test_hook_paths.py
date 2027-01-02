@@ -165,6 +165,7 @@ def test_python_inline_program_is_not_a_path(tmp_path):
 
 
 def test_gitleaks_configuration_exists_and_extends_defaults():
+    """Accept a local TOML config with defaults and at most the reviewed path list."""
     argument = _gitleaks_config_path()
     assert _path_stays_in_repository(
         argument, ROOT
@@ -172,10 +173,51 @@ def test_gitleaks_configuration_exists_and_extends_defaults():
     path = ROOT / argument
     assert path.is_file(), "Gitleaks configuration must exist in the repository"
     config = tomllib.loads(path.read_text(encoding="utf-8"))
+    assert set(config) <= {"title", "extend", "rules"}
+    assert set(config["extend"]) == {"useDefault"}
     assert config["extend"]["useDefault"] is True
-    assert "path" not in config["extend"]
-    assert "rules" not in config
-    assert "allowlist" not in config
+    rules = config.get("rules", [])
+    assert isinstance(rules, list) and len(rules) <= 1
+    for rule in rules:
+        assert set(rule) == {"id", "allowlist"}, rule.get("id")
+        assert rule["id"] == "generic-api-key"
+        assert set(rule["allowlist"]) == {"description", "paths"}, rule["id"]
+        allow = rule["allowlist"]
+        assert isinstance(allow["description"], str) and allow["description"].strip()
+        # A prefix check misses alternation and optional characters. Review
+        # every exemption alongside the reason in .gitleaks.toml.
+        assert allow["paths"] == [
+            r"^\.legal-deny-list\.yaml$",
+            r"^atlases/",
+            r"^docs/(audits|reports)/",
+            r"^scripts/reports/build_structural_analysis_module_report\.py$",
+            r"^tests/infrastructure/validation/test_cache_identity_categorical\.py$",
+            r"^docs/(benchmarks|registry|research|standards)/",
+            r"^examples/workflows/",
+            r"^scripts/audits/duplicate_engines/pipe_pressure\.py$",
+            r"^src/digitalmodel/(cathodic_protection/engine_adapter|code_sensitivity/morison|"
+            r"lookup/submerged_weight|orcaflex/mooring_design)\.py$",
+            r"^tests/(data_systems/test_ttr_design_bases_7292|lookup/test_submerged_weight_lookup|"
+            r"pipelay/test_reeling_eca_inputs|riser_capability/test_database_register|"
+            r"riser_database/test_public_examples)\.py$",
+        ], "Unreviewed generic-api-key path exemptions"
+
+
+@pytest.mark.parametrize("pattern", ["^a|.", "^s?.", r"^docs/|\.py$", "^src*"])
+def test_unreviewed_generic_paths_are_rejected(tmp_path, monkeypatch, pattern):
+    """Even a literal-looking prefix can exempt unrelated repository paths."""
+    (tmp_path / ".gitleaks.toml").write_text(
+        '[extend]\nuseDefault = true\n[[rules]]\nid = "generic-api-key"\n'
+        '[rules.allowlist]\ndescription = "Public identifiers"\n'
+        f"paths = ['{pattern}']\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setitem(globals(), "ROOT", tmp_path)
+    monkeypatch.setitem(
+        globals(), "_hooks", lambda: {"gitleaks": {"args": ["--config", ".gitleaks.toml"]}}
+    )
+    with pytest.raises(AssertionError, match="Unreviewed generic-api-key"):
+        test_gitleaks_configuration_exists_and_extends_defaults()
 
 
 def test_security_hook_identifiers_regression_pin():

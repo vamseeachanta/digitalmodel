@@ -1,4 +1,27 @@
 title = "Repository secret scanning"
 
+# Gitleaks 8.21.2 defaults for the pre-commit hook and the Secret scan workflow.
+# CI reads this file and .gitleaksignore from the base commit and ignores inline exceptions.
 [extend]
 useDefault = true
+
+# The generic rule flags hashes and identifiers in these paths. The exemption also
+# covers future values there. Other rules still apply. Give a reason for each path.
+[[rules]]
+id = "generic-api-key"
+[rules.allowlist]
+description = "SHA-256 file hashes and public identifiers, not credentials"
+paths = [
+  # SHA-256 hashes of denied terms, provenance records and generated report files
+  '''^\.legal-deny-list\.yaml$''',
+  '''^atlases/''',
+  '''^docs/(audits|reports)/''',
+  '''^scripts/reports/build_structural_analysis_module_report\.py$''',
+  '''^tests/infrastructure/validation/test_cache_identity_categorical\.py$''',
+  # Citation, code-provision, material and case keys such as "dnv-st-f101..." or a reference's author and year
+  '''^docs/(benchmarks|registry|research|standards)/''',
+  '''^examples/workflows/''',
+  '''^scripts/audits/duplicate_engines/pipe_pressure\.py$''',
+  '''^src/digitalmodel/(cathodic_protection/engine_adapter|code_sensitivity/morison|lookup/submerged_weight|orcaflex/mooring_design)\.py$''',
+  '''^tests/(data_systems/test_ttr_design_bases_7292|lookup/test_submerged_weight_lookup|pipelay/test_reeling_eca_inputs|riser_capability/test_database_register|riser_database/test_public_examples)\.py$''',
+]
