@@ -23,6 +23,7 @@ from digitalmodel.structural.pipe_capacity.common.PipeCapacity import CFR_30_Par
 from digitalmodel.units import Q_
 from digitalmodel.well.tubulars.casing import collapse_pressure
 from assetutilities.common.update_deep import update_deep_dictionary
+from digitalmodel.common import validate
 
 
 def _extract_year_from_code(specification_code):
@@ -228,6 +229,8 @@ class DNVWallThickness:
         if E <= 0.0 or fy <= 0.0:
             return None
         ovality = self.design_factors["external_pressure"]["ovality"]
+        # Domain: a finite nonnegative real; NaN, None, booleans and text refused.
+        ovality = validate.non_negative("ovality", ovality)
         alpha_fab = self.design_factors["external_pressure"]["alpha_fab"]
         d_over_t = D / thickness
         t_over_d = thickness / D

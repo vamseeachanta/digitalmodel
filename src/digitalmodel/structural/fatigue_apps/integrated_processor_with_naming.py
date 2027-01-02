@@ -9,16 +9,17 @@ naming convention: {config}_FC{###}_Strut{#}_{type}.csv
 import numpy as np
 import pandas as pd
 import logging
+from numbers import Integral
 from pathlib import Path
-from typing import Dict, List, Tuple, Optional
-from dataclasses import dataclass, replace
+from typing import List, Tuple, Optional
+from dataclasses import replace
 
-from digitalmodel.common.validate import non_negative_values
-from .integrated_processor import _overall_life, _select_conditions, _validate_batch, _validate_condition
+from digitalmodel.common.validate import in_range, non_negative_values, positive
+from .integrated_processor import _overall_life, _select_conditions, _validate_batch
 from .strut_foundation_processor import ProductionDataHandler, LoadScaler, FatigueCondition, SeaState
 from .rainflow_counter import RainflowCounter
-from .fatigue_damage_calculator import FatigueDamageCalculator, SNCurveParameters
-from .file_namer import FatigueFileNamer, OverallFileNamer, create_output_structure
+from .fatigue_damage_calculator import FatigueDamageCalculator
+from .file_namer import create_output_structure
 
 logger = logging.getLogger(__name__)
 
@@ -71,22 +72,29 @@ class IntegratedFatigueProcessorWithNaming:
         self.output_path = Path(output_path)
     
     def process_single_condition(self, config_name: str, condition: FatigueCondition, 
-                                strut_num: int, save_intermediate: bool = True) -> dict:
+                                strut_num: int, save_intermediate: bool = True) -> Optional[dict]:
         """Process a single fatigue condition (legacy format)"""
         return self._process_condition_base(config_name, condition, strut_num, save_intermediate, 'legacy')
     
     def process_single_sea_state(self, config_name: str, sea_state: SeaState, 
-                                strut_num: int, save_intermediate: bool = True) -> dict:
+                                strut_num: int, save_intermediate: bool = True) -> Optional[dict]:
         """Process a single sea state (new SS format)"""
         return self._process_condition_base(config_name, sea_state, strut_num, save_intermediate, 'new')
     
     def _process_condition_base(self, config_name: str, condition, 
                                strut_num: int, save_intermediate: bool = True, 
-                               format_type: str = 'legacy') -> dict:
+                               format_type: str = 'legacy') -> Optional[dict]:
+        """Use a configured name, a validated strut load case and a Boolean export flag.
+
+        Legacy conditions have integer IDs and sea states have text IDs.
+        Missing histories or empty rainflow ranges cannot establish life.
         """
-        Process a single condition (fatigue condition or sea state) with proper file naming
-        """
-        _validate_condition(condition)
+        if not isinstance(save_intermediate, (bool, np.bool_)):
+            raise TypeError("save_intermediate must be a Boolean")
+        if format_type not in ("legacy", "new"):
+            raise ValueError("Expected legacy or new format_type")
+        if not isinstance(config_name, str) or config_name not in self.namers:
+            raise ValueError("Unknown config_name")
         # Get file namer for this configuration
         namer = self.namers[config_name]
         
@@ -101,28 +109,27 @@ class IntegratedFatigueProcessorWithNaming:
             effective_tension, metadata = self.load_scaler.process_fatigue_condition(
                 config_name, condition, strut_num
             )
-            condition_id = condition.id  # 1, 2, 3, etc.
+            condition_id = int(condition.id)  # Normalise NumPy integer IDs for the file namer.
             condition_name = f"FC{condition.id:03d}"
         
         if len(effective_tension) == 0:
             logger.warning(f"No data for {config_name} {condition_name} Strut{strut_num}")
             return None
         
-        # Save combined tension if requested
+        tension_ranges, cycle_counts = self.rainflow_counter.count_cycles(effective_tension)
+        if not len(tension_ranges):
+            return None
+
         if save_intermediate:
             combined_file = namer.get_combined_filename(condition_id, strut_num)
             df_combined = pd.DataFrame({
-                'Time': np.arange(len(effective_tension)) * 0.1,
+                'Time': metadata['time_s'],
                 'Effective_Tension_kN': effective_tension,
                 'Wind_Scale': metadata['wind_scale_factor'],
                 'Wave_Scale': metadata['wave_scale_factor']
             })
             df_combined.to_csv(combined_file, index=False)
-        
-        # Step 2: Rainflow counting
-        tension_ranges, cycle_counts = self.rainflow_counter.count_cycles(effective_tension)
-        
-        if save_intermediate and len(tension_ranges) > 0:
+
             rainflow_file = namer.get_rainflow_filename(condition_id, strut_num)
             df_rainflow = pd.DataFrame({
                 'Tension_Range_kN': tension_ranges,
@@ -139,12 +146,12 @@ class IntegratedFatigueProcessorWithNaming:
         
         # Scale to annual damage
         seconds_per_year = 365.25 * 24 * 3600
-        sample_seconds = len(effective_tension) * 0.1  # 0.1s timestep
+        sample_seconds = metadata['duration_s']
         annual_damage = weighted_damage * (seconds_per_year / sample_seconds)
         fatigue_life = 1 / annual_damage if annual_damage > 0 else float('inf')
         
         # Save damage results if requested
-        if save_intermediate and len(stress_ranges) > 0:
+        if save_intermediate:
             damage_file = namer.get_damage_filename(condition_id, strut_num)
             df_damage = pd.DataFrame({
                 'Stress_Range_MPa': stress_ranges,
@@ -168,7 +175,7 @@ class IntegratedFatigueProcessorWithNaming:
             'max_tension': float(np.max(effective_tension)),
             'min_tension': float(np.min(effective_tension)),
             'mean_tension': float(np.mean(effective_tension)),
-            'max_stress_range': float(np.max(stress_ranges)) if len(stress_ranges) > 0 else 0,
+            'max_stress_range': float(np.max(stress_ranges)),
             'damage': damage,
             'weighted_damage': weighted_damage,
             'annual_damage': annual_damage,
@@ -180,136 +187,89 @@ class IntegratedFatigueProcessorWithNaming:
     def process_configuration(self, config_name: str, struts: List[int] = None,
                             conditions: List[FatigueCondition] = None,
                             save_intermediate: bool = True) -> Tuple[List[dict], dict]:
+        """Run validated legacy conditions on distinct positive integer struts.
+
+        Use a configured name and a Boolean export flag. Defaults select eight
+        struts and the first three legacy conditions.
         """
-        Process a complete configuration with proper file naming
-        """
-        if struts is None:
-            struts = list(range(1, 9))
-        
         if conditions is None:
-            conditions = self.fatigue_conditions[:3]  # First 3 for testing
-        _validate_batch(struts, conditions)
-        
-        logger.info(f"\nProcessing {config_name}")
-        config = self.data_handler.configurations[config_name]
-        logger.info(f"Description: {config.description}")
-        logger.info(f"Weight: {config.weight}%")
-        
-        # Get file namer
-        namer = self.namers[config_name]
-        
-        # Process all combinations
-        results = []
-        missing = []
-        for condition in conditions:
-            for strut_num in struts:
-                logger.info(f"  Processing FC{condition.id:03d} - Strut{strut_num}")
-                result = self.process_single_condition(
-                    config_name, condition, strut_num, save_intermediate
-                )
-                if result:
-                    results.append(result)
-                else:
-                    missing.append(f"{config_name} FC{condition.id:03d} Strut{strut_num}")
-        
-        # Create configuration summary
-        if results:
-            df_results = pd.DataFrame(results)
-            
-            # Save configuration summary with proper naming
-            summary_file = namer.get_summary_filename()
-            
-            # Group by strut to find critical strut
-            strut_summary = _strut_summary(df_results)
-            
-            # Find critical strut
-            critical_strut_idx = strut_summary['fatigue_life_years'].idxmin()
-            critical_strut = strut_summary.loc[critical_strut_idx, 'strut']
-            min_life = strut_summary.loc[critical_strut_idx, 'fatigue_life_years']
-            
-            # Save configuration summary
-            strut_summary.to_csv(summary_file, index=False)
-            
-            config_summary = {
-                'weight_pct': config.weight,
-                'critical_strut': f"Strut{critical_strut}",
-                'min_fatigue_life': min_life,
-                'strut_lives': {f"Strut{s}": life for s, life in 
-                              zip(strut_summary['strut'], strut_summary['fatigue_life_years'])},
-                'missing_contributions': missing
-            }
-            
-            return results, config_summary
-        
-        return [], {}
-    
+            conditions = self.fatigue_conditions[:3]
+        return self._process_configuration(config_name, struts, conditions, save_intermediate, False)
+
     def process_configuration_with_sea_states(self, config_name: str, struts: List[int] = None,
                                               sea_states: List[SeaState] = None,
                                               save_intermediate: bool = True) -> Tuple[List[dict], dict]:
+        """Run all loaded sea states or the supplied nonempty selection.
+
+        Use a configured name, distinct positive integer struts (default 1–8)
+        and a Boolean export flag. The selected occurrences may total up to 100%.
         """
-        Process a complete configuration using new sea state naming convention
-        """
-        if struts is None:
-            struts = list(range(1, 9))
-        
         if sea_states is None:
-            sea_states = self.sea_states[:4]  # First 4 sea states (SS001-SS004)
-        _validate_batch(struts, sea_states)
-        
-        logger.info(f"\nProcessing {config_name} with Sea States")
+            sea_states = self.sea_states
+        return self._process_configuration(config_name, struts, sea_states, save_intermediate, True)
+
+    def _process_configuration(self, config_name, struts, cases, save_intermediate, use_sea_states):
+        """Summarize a configured batch only where all selected cases contributed.
+
+        Use positive integer struts, Boolean flags and validated conditions or
+        sea states. Configuration weight and occurrence are percentages.
+        """
+        if not isinstance(config_name, str) or config_name not in self.data_handler.configurations:
+            raise ValueError("Unknown config_name")
+        if not isinstance(save_intermediate, (bool, np.bool_)) or not isinstance(use_sea_states, bool):
+            raise TypeError("save_intermediate and use_sea_states must be Boolean")
+        if struts is None:
+            struts = range(1, 9)
+        if not len(struts):
+            raise ValueError("Expected at least one strut")
+        for number in struts:
+            positive("strut_num", number)
+            if not isinstance(number, Integral):
+                raise ValueError("strut_num must be an integer")
+        _validate_batch(struts, cases)
         config = self.data_handler.configurations[config_name]
-        logger.info(f"Description: {config.description}")
-        logger.info(f"Weight: {config.weight}%")
-        
-        # Get file namer
-        namer = self.namers[config_name]
-        
-        # Process all combinations
+        weight = in_range("weight_pct", config.weight, 0, 100)
+        run = self.process_single_sea_state if use_sea_states else self.process_single_condition
         results = []
         missing = []
-        for sea_state in sea_states:
-            for strut_num in struts:
-                logger.info(f"  Processing {sea_state.id} - Strut{strut_num}")
-                result = self.process_single_sea_state(
-                    config_name, sea_state, strut_num, save_intermediate
-                )
+        gaps = dict.fromkeys(struts, 0)
+        for case in cases:
+            for number in struts:
+                result = run(config_name, case, number, save_intermediate)
                 if result:
                     results.append(result)
                 else:
-                    missing.append(f"{config_name} {sea_state.id} Strut{strut_num}")
-        
-        # Create configuration summary
-        if results:
-            df_results = pd.DataFrame(results)
-            
-            # Save configuration summary with proper naming
-            summary_file = namer.get_summary_filename()
-            
-            # Group by strut to find critical strut
-            strut_summary = _strut_summary(df_results)
-            
-            # Find critical strut
-            critical_strut_idx = strut_summary['fatigue_life_years'].idxmin()
-            critical_strut = strut_summary.loc[critical_strut_idx, 'strut']
-            min_life = strut_summary.loc[critical_strut_idx, 'fatigue_life_years']
-            
-            # Save configuration summary
-            strut_summary.to_csv(summary_file, index=False)
-            
-            config_summary = {
-                'weight_pct': config.weight,
-                'critical_strut': f"Strut{critical_strut}",
-                'min_fatigue_life': min_life,
-                'strut_lives': {f"Strut{s}": life for s, life in 
-                              zip(strut_summary['strut'], strut_summary['fatigue_life_years'])},
-                'missing_contributions': missing,
-                'naming_convention': 'new'
-            }
-            
-            return results, config_summary
-        
-        return [], {}
-    
+                    label = case.id if use_sea_states else f"FC{case.id:03d}"
+                    missing.append(f"{config_name} {label} Strut{number}")
+                    gaps[number] += 1
+
+        summary_file = self.namers[config_name].get_summary_filename()
+        if not results and not summary_file.exists():
+            return [], {}
+
+        # Keep individual measurements, but never sum a partial year as a life.
+        complete = [row for row in results if not gaps[row["strut"]]]
+        rows = pd.DataFrame(complete, columns=["strut", "annual_damage"])
+        summary = _strut_summary(rows).set_index("strut").reindex(struts)
+        summary["missing_contributions"] = pd.Series(gaps)
+        summary.to_csv(summary_file)
+        if not results:
+            return [], {}
+
+        lives = {f"Strut{number}": life for number, life in summary["fatigue_life_years"].items()
+                 if not gaps[number]}
+        critical = None if missing else min(lives, key=lives.get)
+        config_summary = {
+            "weight_pct": weight,
+            "critical_strut": critical,
+            "min_fatigue_life": lives.get(critical),
+            "strut_lives": lives,
+            "missing_contributions": missing,
+        }
+        if use_sea_states:
+            config_summary["naming_convention"] = "new"
+        return results, config_summary
+
     def run_complete_analysis(self, struts: List[int] = None, 
                             max_conditions: int = None,
                             save_intermediate: bool = True,
@@ -406,12 +366,13 @@ class IntegratedFatigueProcessorWithNaming:
 
 
 def main(data_path=None, use_sea_states=False, *, stress_table_path=None):
-    """Main execution with proper naming convention
-    
-    Args:
-        data_path: Path to data directory
-        use_sea_states: If True, use new SS001-SS004 naming; if False, use legacy FC001-FC003
+    """Run named exports for a data directory or default discovery.
+
+    Supply a Boolean sea-state flag and the path of a kN-to-MPa table.
+    The demonstration uses all sea states or the first three legacy cases.
     """
+    if not isinstance(use_sea_states, (bool, np.bool_)):
+        raise TypeError("use_sea_states must be a Boolean")
     logger.info("=" * 60)
     naming_type = "NEW SS NAMING CONVENTION" if use_sea_states else "LEGACY FC NAMING CONVENTION"
     logger.info(f"FATIGUE ANALYSIS WITH {naming_type}")
@@ -422,17 +383,9 @@ def main(data_path=None, use_sea_states=False, *, stress_table_path=None):
     data_handler = ProductionDataHandler(base_path=data_path, sample_timesteps=1000)
     processor = IntegratedFatigueProcessorWithNaming(data_handler, stress_table_path=stress_table_path)
     
-    # Run complete analysis
-    if use_sea_states:
-        max_conditions = 4  # Process SS001-SS004
-        logger.info("Using new SS naming convention (SS001-SS004)")
-    else:
-        max_conditions = 3  # Process first 3 FC conditions
-        logger.info("Using legacy FC naming convention (FC001-FC003)")
-    
     df_results, config_summaries = processor.run_complete_analysis(
         struts=[1, 2],  # Process first 2 struts
-        max_conditions=max_conditions,
+        max_conditions=None if use_sea_states else 3,
         save_intermediate=True,  # Save all intermediate files
         use_sea_states=use_sea_states
     )
@@ -441,7 +394,10 @@ def main(data_path=None, use_sea_states=False, *, stress_table_path=None):
     for config_name, summary in config_summaries.items():
         logger.info(f"\n{config_name}:")
         logger.info(f"  Critical Strut: {summary['critical_strut']}")
-        logger.info(f"  Min Fatigue Life: {summary['min_fatigue_life']:.2f} years")
+        if summary["min_fatigue_life"] is None:
+            logger.info("  Min Fatigue Life: withheld (missing contributions)")
+        else:
+            logger.info(f"  Min Fatigue Life: {summary['min_fatigue_life']:.2f} years")
         naming_convention = summary.get('naming_convention', 'legacy')
         logger.info(f"  Naming Convention: {naming_convention}")
         for strut, life in summary['strut_lives'].items():

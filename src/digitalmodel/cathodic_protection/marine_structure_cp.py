@@ -223,10 +223,10 @@ class StructuralZone(BaseModel):
     zone_name: str = Field(..., description="Zone identifier")
     exposure_zone: ExposureZone = Field(..., description="Exposure zone type")
     surface_area_m2: float | None = Field(
-        default=None, gt=0, description="Steel surface area [m²] for non-concrete zones"
+        default=None, strict=True, gt=0, description="Steel surface area [m²] for non-concrete zones"
     )
     reinforcement_area_m2: float | None = Field(
-        default=None,
+        default=None, strict=True,
         gt=0,
         description="Steel reinforcement surface area [m²] for concrete-embedded zones",
     )
@@ -234,7 +234,7 @@ class StructuralZone(BaseModel):
         default=None, description="Named anode family assigned to this CP-active zone"
     )
     depth_m: float = Field(
-        default=0.0,
+        default=0.0, strict=True,
         ge=0.0,
         description=(
             "Representative water depth of the zone [m]; selects the "
@@ -242,7 +242,7 @@ class StructuralZone(BaseModel):
         ),
     )
     coating_breakdown_factor: float | None = Field(
-        default=None,
+        default=None, strict=True,
         ge=0.0,
         le=1.0,
         description=(
@@ -850,6 +850,8 @@ def retrofit_assessment(
         ("utilization_factor", utilization_factor),
     ):
         non_negative(name, value)
+    if not 0 < utilization_factor <= 1:
+        raise ValueError("utilization_factor must be in (0, 1]")
     finite("protection_threshold_V", protection_threshold_V)
     # Metal consumed so far (Faraday) and the usable mass still available
     mass_consumed = kernel.mass_consumed(
@@ -859,16 +861,17 @@ def retrofit_assessment(
         0.0, original_anode_mass_kg * utilization_factor - mass_consumed
     )
 
+    remaining_design = max(0.0, design_life_years - elapsed_years)
     # Remaining life from the usable mass
     if mean_current_A > 0:
         remaining_life = (usable_remaining * anode_capacity_Ah_kg) / (
             mean_current_A * _HOURS_PER_YEAR
         )
     else:
-        remaining_life = design_life_years - elapsed_years
+        remaining_life = remaining_design
 
-    remaining_design = design_life_years - elapsed_years
-    shortfall_years = max(0, remaining_design - remaining_life)
+    shortfall_years = (0.0 if within_limit(remaining_design, remaining_life)
+                       else remaining_design - remaining_life)
 
     # Additional mass needed for remaining design life (Eq. 2 requirement)
     additional_mass = 0.0
@@ -917,6 +920,8 @@ def retrofit_assessment(
                 f"to cover remaining {remaining_design:.0f} year design life."
                 f"{not_evaluated_note}"
             )
+    elif remaining_design == 0:
+        recommendation = "Design life expired. Reassess before continued service." + not_evaluated_note
     elif potential_ok is None:
         recommendation = (
             f"Anode mass adequate for the remaining design life. "

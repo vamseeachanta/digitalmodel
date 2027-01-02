@@ -156,3 +156,39 @@ def test_equivalent_string_matches_the_lines_tension_and_removes_the_lateral_tie
     assert m_v["InnerBarrel"].StaticResult("Wall tension", ofx.oeEndA) * 1000 == pytest.approx(top, rel=0.01)
     assert abs(m_l["InnerBarrel"].StaticResult("Effective tension", ofx.oeEndB)) * 1000 < 0.01 * top
     assert r_l["ufj_angle_deg"] > 0
+
+
+def _staged(spec, initial, hold, defaults=False):
+    from digitalmodel.drilling_riser.global_model.events import anti_recoil_stages
+    data = spec.model_dump()
+    data["recoil"] = {"stages": anti_recoil_stages(t0_n=initial, hold_n=hold)}
+    if not defaults:
+        data["dynamics"] = {"build_up_s": 10, "duration_s": 100}
+    return build_generic_spec(RiserGlobalModelSpec.model_validate(data))
+
+
+def _forces(model):
+    return [w["properties"]["StageMode, StageValue"] for w in model["generic"]["winches"]]
+
+
+def test_failed_vertical_tensioner():
+    model = _vertical()
+    model.tensioners.failed_count = 1
+    assert _forces(build_generic_spec(model))[0][0][1] == pytest.approx(3000*5/6 + 273.583)
+
+
+def test_recoil_barrel_weight():
+    rows = _forces(_staged(_vertical(), 3e6, 2270620))
+    assert rows[0][-1][1] == pytest.approx(2270.620 + 273.583)
+
+
+def test_recoil_survivors(spec):
+    spec.tensioners.failed_count = 1
+    rows = _forces(_staged(spec, 2.5e6, 2.25e6))
+    assert len(rows) == 5
+    assert sum(line[-1][1] for line in rows)*13.8/math.hypot(13.8, 1.95) == pytest.approx(2250)
+
+
+def test_default_recoil_stages(spec):
+    model = _staged(spec, 3e6, 2.25e6, defaults=True)
+    assert model["simulation"]["stages"] == [10] + [0.5]*5 + [97.5]

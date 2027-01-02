@@ -484,3 +484,26 @@ def test_depth_band_helper_is_used_for_submerged():
     assert at_300 is not None
     assert DepthBand.M100_300.value in at_300.citation.note
     assert at_300.value == 0.090
+
+
+def test_retrofit_utilization_limit():
+    with pytest.raises(ValueError, match="utilization"):
+        retrofit_assessment(100, 1, 25, 1, -0.9, utilization_factor=1.2)
+
+
+def test_retrofit_exact_capacity():
+    # 219 * 0.9 * 2000 = 3 * 15 * 8760 Ah
+    result = retrofit_assessment(219, 1, 15, 3, -0.9)
+    assert not result.is_retrofit_needed and result.additional_anodes_needed == 0
+
+
+def test_retrofit_expired():
+    result = retrofit_assessment(100, 26, 25, 0, -0.9)
+    assert result.remaining_anode_life_years == 0
+    assert "reassess" in result.recommendation.lower()
+
+
+def test_boolean_breakdown():
+    with pytest.raises(ValueError, match="coating_breakdown_factor"):
+        StructuralZone(zone_name="steel", exposure_zone=ExposureZone.SUBMERGED,
+                       surface_area_m2=1000, coating_breakdown_factor=False)

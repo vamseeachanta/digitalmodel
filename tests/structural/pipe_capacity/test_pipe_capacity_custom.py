@@ -1918,3 +1918,55 @@ class TestPipeCapacityF201:
         )
         assert t_min > 0.0
         assert p > 0.0
+
+
+@pytest.mark.parametrize("ovality", [
+    -0.005, float("nan"), None, True, np.bool_(False), np.timedelta64(1), 0.005j, "0.005",
+])
+def test_ovality_domain(ovality):
+    dnv = DNVWallThickness(_make_dnv_cfg(od=10, wt=0.5), "Outer_Pipe", 0, "DNV-OS-F101-2013")
+    dnv.design_factors["external_pressure"]["ovality"] = ovality
+    with pytest.raises((TypeError, ValueError), match="ovality"):
+        dnv.get_collapse_pressure(0.5)
+
+
+@pytest.mark.parametrize("factory,code", [
+    (_make_cfr_cfg, "30 CFR Part 250"), (_make_api_std_2rd_cfg, "API STD 2RD-2013")
+])
+def test_external_overpressure_burst_wall(factory, code):
+    cfg = factory(od=10, p_internal=0, p_external=2000)
+    wall, _ = PipeCapacity(cfg).internal_pressure_specification_code_based_evaluation(
+        0, "Outer_Pipe", code, 0.5)
+    assert wall == 0
+
+
+@pytest.mark.parametrize("factory,code", [
+    (_make_cfr_cfg, "30 CFR Part 250"), (_make_api_std_2rd_cfg, "API STD 2RD-2013")
+])
+@pytest.mark.parametrize("p_int,p_ext", [
+    (float("nan"), 0.0), (2000.0, float("nan")), (np.nan, np.nan),
+    (True, 0.0), (None, 0.0), (np.timedelta64(5, "s"), 0.0), (1 + 2j, 0.0),
+])
+def test_missing_pressure_is_refused_not_zero_wall(factory, code, p_int, p_ext):
+    """Review round 2 point 1: NaN pressure must not become a zero burst wall."""
+    cfg = factory(od=10, p_internal=0, p_external=0)
+    cfg["Design"][0]["InternalPressure"]["Outer_Pipe"] = p_int
+    cfg["Design"][0]["ExternalPressure"]["Outer_Pipe"] = p_ext
+    with pytest.raises((ValueError, TypeError), match="Pressure"):
+        PipeCapacity(cfg).internal_pressure_specification_code_based_evaluation(
+            0, "Outer_Pipe", code, 0.5)
+
+
+@pytest.mark.parametrize("factory,code", [
+    (_make_cfr_cfg, "30 CFR Part 250"), (_make_api_std_2rd_cfg, "API STD 2RD-2013")
+])
+def test_numpy_integer_pressure_accepted(factory, code):
+    ref = factory(od=10, p_internal=2000, p_external=0)
+    cfg = factory(od=10, p_internal=2000, p_external=0)
+    cfg["Design"][0]["InternalPressure"]["Outer_Pipe"] = np.int32(2000)
+    cfg["Design"][0]["ExternalPressure"]["Outer_Pipe"] = np.int32(0)
+    got = PipeCapacity(cfg).internal_pressure_specification_code_based_evaluation(
+        0, "Outer_Pipe", code, 0.5)
+    want = PipeCapacity(ref).internal_pressure_specification_code_based_evaluation(
+        0, "Outer_Pipe", code, 0.5)
+    assert got[0] == pytest.approx(want[0]) and got[0] > 0

@@ -27,6 +27,12 @@ def router(cfg):
              "checks_csv": "flange_analysis_checks.csv",
              "report_html": "flange_analysis_report.html"}
     paths = {key: directory / options.get(key, name) for key, name in names.items()}
+    source_path = Path(cfg.get("_config_file_path", "input.yml"))
+    if not source_path.is_absolute():
+        source_path = config_dir / source_path
+    targets = [source_path, *paths.values()]
+    if len({path.resolve() for path in targets}) != len(targets):
+        raise ValueError("configuration and flange outputs must have distinct paths")
     for key, path in paths.items():
         result[key] = _display_path(path, config_dir)
     canonical_input = json.dumps(settings, sort_keys=True, allow_nan=False)

@@ -2,20 +2,24 @@
 """
 Production Data Processor for Strut Foundation Fatigue Analysis
 Processes 4 vessel configurations with rainflow counting and fatigue damage calculation
-Using 100-second samples (1000 timesteps) for efficient processing
+Use up to 1000 samples by default and measure exposure from their timestamps.
 """
 
 import os
+import re
 import pandas as pd
 import numpy as np
+from numbers import Integral
 from pathlib import Path
 from typing import Dict, List, Tuple, Optional
-import json
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass
 import logging
-from datetime import datetime
 
-from digitalmodel.structural.fatigue_apps._reference_csv import RepeatedHeaderError, read_unique_csv
+from digitalmodel.common.validate import finite, finite_values, positive
+from digitalmodel.structural.fatigue_apps._reference_csv import read_unique_csv
+from digitalmodel.structural.fatigue_apps._reference_inputs import (
+    _validate_condition, condition_rows, elapsed_seconds, time_column,
+)
 
 # Set up logging
 logging.basicConfig(
@@ -54,6 +58,16 @@ class SeaState:
     occurrence: float  # percentage
     description: str = ""
 
+# Bare labels are the original kN schema. Require a complete match so a
+# compound or conflicting unit anywhere in the header cannot be discarded.
+_LEGACY_KN = {"Effective Vessel End", "Effective Tension at Vessel End"}
+_TENSION_HEADERS = _LEGACY_KN | {
+    f"{name} {unit}"
+    for name in _LEGACY_KN | {"Vessel End Effective Tension", "Effective Tension (FST Vessel End)"}
+    for unit in ("(kN)", "[kN]")
+}
+
+
 class ProductionDataHandler:
     """Handles production data loading and processing"""
     
@@ -64,7 +78,7 @@ class ProductionDataHandler:
         
         Args:
             base_path: Base path to production data (if None, auto-detect)
-            sample_timesteps: Number of timesteps to use (100 seconds at 0.1s = 1000 steps)
+            sample_timesteps: Maximum number of samples per history
         """
         # Use sample_data if production path doesn't exist
         if base_path is None:
@@ -131,7 +145,7 @@ class ProductionDataHandler:
             # Legacy: fsts_l015_mwl_wind01_Strut1.csv
             parts = filename.replace('.csv', '').split('_mwl_')
             if len(parts) == 2:
-                ref_part = parts[1].split('_')[0]  # Get 'REF_WIND01', 'wind01', etc.
+                ref_part = parts[1].rsplit('_Strut', 1)[0]  # Get 'REF_WIND01', 'wind01', etc.
                 
                 # Check for new naming convention
                 if ref_part.startswith('REF_WIND'):
@@ -209,55 +223,39 @@ class ProductionDataHandler:
     
     def load_strut_data(self, config_name: str, ref_name: str, strut_num: int,
                        use_sample: bool = True) -> Tuple[np.ndarray, np.ndarray]:
+        """Read finite seconds and signed kN for one positive integer strut.
+
+        Names are nonblank filename components. The sampling flag is Boolean.
+        Require one vessel-end column. The two bare legacy names denote kN.
         """
-        Load effective tension data for a specific strut
-        
-        Production format: {config}_mwl_{reference}_Strut{#}.csv
-        
-        Returns:
-            Tuple of (time_array, tension_array)
-        """
-        # Build filename according to production pattern
-        filename = f"{config_name}_mwl_{ref_name}_Strut{strut_num}.csv"
-        file_path = self.base_path / filename
-        
+        for name, value in (("config_name", config_name), ("ref_name", ref_name)):
+            if (not isinstance(value, str) or not value.strip()
+                    or re.search(r'[\\/:*?"<>|\x00-\x1f]', value)):
+                raise ValueError(f"{name} must be a filename component")
+        positive("strut_num", strut_num)
+        if not isinstance(strut_num, Integral):
+            raise ValueError("strut_num must be an integer")
+        if not isinstance(use_sample, (bool, np.bool_)):
+            raise TypeError("use_sample must be a Boolean")
+
+        file_path = self.base_path / f"{config_name}_mwl_{ref_name}_Strut{strut_num}.csv"
         if not file_path.exists():
             logger.warning(f"File does not exist: {file_path}")
             return np.array([]), np.array([])
-        
-        try:
-            # Read CSV with proper encoding
-            df = read_unique_csv(file_path, encoding='latin-1')
-            
-            # Find the correct column for effective tension at FST vessel end
-            vessel_end_columns = [col for col in df.columns if 'Vessel End' in col and 'Effective' in col]
-            
-            if not vessel_end_columns:
-                # Try alternative column names
-                vessel_end_columns = [col for col in df.columns if 'FST' in col and 'Vessel' in col]
-            
-            if vessel_end_columns:
-                tension_col = vessel_end_columns[0]
-            else:
-                logger.warning(f"Could not find vessel end tension column in {file_path}")
-                return np.array([]), np.array([])
-            
-            # Get time and tension data
-            time_data = df.iloc[:, 0].values  # First column is usually time
-            tension_data = df[tension_col].values
-            
-            # Use sample if requested
-            if use_sample and len(time_data) > self.sample_timesteps:
-                time_data = time_data[:self.sample_timesteps]
-                tension_data = tension_data[:self.sample_timesteps]
-            
-            return time_data, tension_data
-            
-        except RepeatedHeaderError:
-            raise
-        except Exception as e:
-            logger.error(f"Error loading {file_path}: {e}")
-            return np.array([]), np.array([])
+
+        df = read_unique_csv(file_path, encoding="latin-1")
+        columns = [
+            col for col in df
+            if ("Vessel End" in col and "Effective" in col)
+            or ("FST" in col and "Vessel" in col)
+        ]
+        if len(columns) != 1 or columns[0].strip() not in _TENSION_HEADERS:
+            raise ValueError(f"{file_path}: expected one vessel-end tension in kN, got {columns}")
+        if use_sample:
+            df = df.iloc[:self.sample_timesteps]
+        return (finite_values("time", df[time_column(df, file_path)]),
+                finite_values("tension", df[columns[0]]))
+
 
 class LoadScaler:
     """Handles load scaling and combination"""
@@ -279,47 +277,39 @@ class LoadScaler:
             # Create sample fatigue conditions for testing
             return self.create_sample_fatigue_conditions()
         
-        df = read_unique_csv(fatigue_file)
-        conditions = []
-        
-        for _, row in df.iterrows():
-            conditions.append(FatigueCondition(
-                id=int(row.get('Row', len(conditions) + 1)),
-                wind_speed=float(row.get('Wind Speed (m/s)', 5.0)),
-                wind_dir=float(row.get('Wind Dir (°)', 0.0)),
-                hs=float(row.get('Hs (m)', 0.15)),
-                tp=float(row.get('Tp (s)', 2.0)),
-                wave_dir=float(row.get('Wave Dir (°)', 0.0)),
-                occurrence=float(row.get('Occurrence (%)', 1.0))
-            ))
-        
-        return conditions
-    
+        return [FatigueCondition(*row) for row in condition_rows(fatigue_file)]
+
     def load_sea_states(self) -> List[SeaState]:
-        """Load sea states using new SS naming convention"""
-        sea_state_file = Path("input/sea_states.csv")
-        
-        if not sea_state_file.exists():
-            # Create sample sea states for testing based on verification framework
+        """Read nonempty sea states, using samples only when the file is absent.
+
+        Require finite directions, nonnegative wind and wave height, positive
+        period for waves (otherwise nonnegative) and occurrence in [0, 100]%.
+        Sea_State_ID is optional nonblank text. Description is optional.
+        """
+        path = Path("input/sea_states.csv")
+        if not path.exists():
             return self.create_sample_sea_states()
-        
-        df = pd.read_csv(sea_state_file)
+
+        df = read_unique_csv(path)
+        fields = ("Wind Speed (m/s)", "Wind Dir (°)", "Hs (m)", "Tp (s)",
+                  "Wave Dir (°)", "Occurrence (%)")
+        missing = [field for field in fields if field not in df]
+        if missing:
+            raise ValueError(f"Missing required sea-state columns: {', '.join(missing)}")
+        if df.empty:
+            raise ValueError("Expected sea-state rows matching the CSV header")
+
         sea_states = []
-        
-        for _, row in df.iterrows():
-            sea_states.append(SeaState(
-                id=str(row.get('Sea_State_ID', f'SS{len(sea_states)+1:03d}')),
-                wind_speed=float(row.get('Wind Speed (m/s)', 5.0)),
-                wind_dir=float(row.get('Wind Dir (°)', 0.0)),
-                hs=float(row.get('Hs (m)', 0.15)),
-                tp=float(row.get('Tp (s)', 2.0)),
-                wave_dir=float(row.get('Wave Dir (°)', 0.0)),
-                occurrence=float(row.get('Occurrence (%)', 1.0)),
-                description=str(row.get('Description', ''))
-            ))
-        
+        for number, row in enumerate(df.to_dict("records"), 1):
+            state_id = row.get("Sea_State_ID", f"SS{number:03d}")
+            if not isinstance(state_id, str) or not state_id.strip() or "\0" in state_id:
+                raise ValueError("Expected a nonblank Sea_State_ID without NUL")
+            values = [finite(field, row[field]) for field in fields]
+            state = SeaState(state_id, *values, description=str(row.get("Description", "")))
+            _validate_condition(state)
+            sea_states.append(state)
         return sea_states
-    
+
     def create_sample_sea_states(self) -> List[SeaState]:
         """Create sample sea states based on verification framework mapping"""
         sea_states = [
@@ -460,22 +450,40 @@ class LoadScaler:
         
         return best_ref or ""
     
-    def process_fatigue_condition(self, config_name: str, condition: FatigueCondition,
-                                 strut_num: int) -> Tuple[np.ndarray, Dict]:
-        """Process a single fatigue condition by combining scaled wind and wave references (legacy)"""
-        
-        # Calculate scaling factors
-        wind_scale = (condition.wind_speed / self.base_wind_speed) ** 2
-        wave_scale = condition.hs / self.base_hs
-        
-        # Select closest references
-        wind_ref = self.select_closest_reference(config_name, 'wind', condition.wind_dir)
-        wave_ref = self.select_closest_reference(config_name, 'wave', condition.wave_dir, condition.tp)
-        
+    def process_fatigue_condition(self, config_name: str, condition: FatigueCondition | SeaState,
+                                  strut_num: int) -> Tuple[np.ndarray, Dict]:
+        """Scale two aligned finite kN histories for a positive integer strut.
+
+        Supply a nonblank configuration, integer condition or named sea state,
+        finite directions, nonnegative wind speed and wave height, positive period
+        for waves (otherwise nonnegative) and occurrence in [0, 100] percent.
+        The returned seconds grid is strictly increasing and may be irregular.
+        """
+        if not isinstance(config_name, str) or not config_name.strip() or "\0" in config_name:
+            raise ValueError("Expected a nonblank config_name without NUL")
+        positive("strut_num", strut_num)
+        if not isinstance(strut_num, Integral):
+            raise ValueError("strut_num must be an integer")
+        _validate_condition(condition)
+        if isinstance(condition, SeaState):
+            if not isinstance(condition.id, str) or not condition.id.strip() or "\0" in condition.id:
+                raise ValueError("Expected a nonblank sea state id without NUL")
+            # Sea states use the zero-degree baseline. Selection already prefers REF_*01.
+            wind_ref = self.select_closest_reference(config_name, 'wind', 0.0)
+            wave_ref = self.select_closest_reference(config_name, 'wave', 0.0)
+            metadata = {'sea_state_id': condition.id, 'description': condition.description,
+                        'naming_convention': 'new'}
+        else:
+            finite("condition id", condition.id)
+            if not isinstance(condition.id, Integral):
+                raise ValueError("condition id must be an integer")
+            wind_ref = self.select_closest_reference(config_name, 'wind', condition.wind_dir)
+            wave_ref = self.select_closest_reference(config_name, 'wave', condition.wave_dir, condition.tp)
+            metadata = {'fatigue_condition': int(condition.id)}
+
         if not wind_ref or not wave_ref:
-            logger.warning(f"Could not find references for FC{condition.id:03d}")
             return np.array([]), {}
-        
+
         # Load reference data
         time_wind, tension_wind = self.data_handler.load_strut_data(config_name, wind_ref, strut_num)
         time_wave, tension_wave = self.data_handler.load_strut_data(config_name, wave_ref, strut_num)
@@ -483,19 +491,19 @@ class LoadScaler:
         if len(tension_wind) == 0 or len(tension_wave) == 0:
             return np.array([]), {}
         
-        # Ensure same length
-        min_len = min(len(tension_wind), len(tension_wave))
-        tension_wind = tension_wind[:min_len]
-        tension_wave = tension_wave[:min_len]
+        duration = elapsed_seconds(time_wind, time_wave)
         
-        # Scale and combine
-        scaled_wind = tension_wind * wind_scale
-        scaled_wave = tension_wave * wave_scale
-        effective_tension = scaled_wind + scaled_wave
-        
-        # Metadata
-        metadata = {
-            'fatigue_condition': condition.id,
+        wind_scale = (condition.wind_speed / self.base_wind_speed) ** 2
+        wave_scale = condition.hs / self.base_hs
+        wind = finite_values("wind tension", tension_wind)
+        wave = finite_values("wave tension", tension_wave)
+        if wind.shape != np.shape(time_wind) or wave.shape != wind.shape:
+            raise ValueError("Expected one wind and wave tension per timestamp")
+        effective_tension = wind * wind_scale + wave * wave_scale
+
+        metadata.update({
+            'time_s': time_wind,
+            'duration_s': duration,
             'wind_reference': wind_ref,
             'wave_reference': wave_ref,
             'wind_scale_factor': wind_scale,
@@ -504,78 +512,25 @@ class LoadScaler:
             'hs': condition.hs,
             'tp': condition.tp,
             'occurrence_pct': condition.occurrence
-        }
-        
-        return effective_tension, metadata
-    
-    def process_sea_state(self, config_name: str, sea_state: SeaState,
-                         strut_num: int) -> Tuple[np.ndarray, Dict]:
-        """Process a single sea state using new SS naming convention
-        
-        Uses REF_WIND01 and REF_WAVE01 as baseline references for scaling
-        """
-        
-        # Calculate scaling factors based on REF_WIND01 and REF_WAVE01 baselines
-        wind_scale = (sea_state.wind_speed / self.base_wind_speed) ** 2
-        wave_scale = sea_state.hs / self.base_hs
-        
-        # Always use REF_WIND01 and REF_WAVE01 as references for new convention
-        wind_ref = self.select_closest_reference(config_name, 'wind', 0.0)  # 0° for REF_WIND01
-        wave_ref = self.select_closest_reference(config_name, 'wave', 0.0)  # 0° for REF_WAVE01
-        
-        # Prefer new naming format
-        ref_files = self.data_handler.get_reference_files(config_name)
-        if 'REF_WIND01' in ref_files.get('wind', []):
-            wind_ref = 'REF_WIND01'
-        if 'REF_WAVE01' in ref_files.get('wave', []):
-            wave_ref = 'REF_WAVE01'
-        
-        if not wind_ref or not wave_ref:
-            logger.warning(f"Could not find references for {sea_state.id}")
-            return np.array([]), {}
-        
-        # Load reference data
-        time_wind, tension_wind = self.data_handler.load_strut_data(config_name, wind_ref, strut_num)
-        time_wave, tension_wave = self.data_handler.load_strut_data(config_name, wave_ref, strut_num)
-        
-        if len(tension_wind) == 0 or len(tension_wave) == 0:
-            return np.array([]), {}
-        
-        # Ensure same length
-        min_len = min(len(tension_wind), len(tension_wave))
-        tension_wind = tension_wind[:min_len]
-        tension_wave = tension_wave[:min_len]
-        
-        # Scale and combine
-        scaled_wind = tension_wind * wind_scale
-        scaled_wave = tension_wave * wave_scale
-        effective_tension = scaled_wind + scaled_wave
-        
-        # Metadata
-        metadata = {
-            'sea_state_id': sea_state.id,
-            'wind_reference': wind_ref,
-            'wave_reference': wave_ref,
-            'wind_scale_factor': wind_scale,
-            'wave_scale_factor': wave_scale,
-            'wind_speed': sea_state.wind_speed,
-            'hs': sea_state.hs,
-            'tp': sea_state.tp,
-            'occurrence_pct': sea_state.occurrence,
-            'description': sea_state.description,
-            'naming_convention': 'new'
-        }
-        
+        })
         return effective_tension, metadata
 
+    def process_sea_state(self, config_name: str, sea_state: SeaState,
+                          strut_num: int) -> Tuple[np.ndarray, Dict]:
+        """Use the same validated strut inputs with a named baseline sea state."""
+        if not isinstance(sea_state, SeaState):
+            raise TypeError("Expected a SeaState")
+        return self.process_fatigue_condition(config_name, sea_state, strut_num)
+
+
 def main(data_path=None):
-    """Main execution function"""
+    """Export measured seconds and combined kN from a data directory or default discovery."""
     logger.info("=" * 60)
     logger.info("STRUT FOUNDATION FATIGUE ANALYSIS - SAMPLE IMPLEMENTATION")
     logger.info("=" * 60)
     
     # Initialize handlers
-    data_handler = ProductionDataHandler(base_path=data_path, sample_timesteps=1000)  # 100 seconds
+    data_handler = ProductionDataHandler(base_path=data_path, sample_timesteps=1000)
     scaler = LoadScaler(data_handler)
     
     # Create output directories
@@ -626,7 +581,7 @@ def main(data_path=None):
                     output_file = config_output / f"FC{condition.id:03d}_Strut{strut_num}_combined.csv"
                     
                     df_output = pd.DataFrame({
-                        'time_s': np.arange(len(effective_tension)) * 0.1,
+                        'time_s': metadata.pop('time_s'),
                         'effective_tension_kN': effective_tension
                     })
                     df_output.to_csv(output_file, index=False)

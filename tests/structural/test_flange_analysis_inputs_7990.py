@@ -56,3 +56,40 @@ def test_number_too_large_for_a_float_is_a_value_error():
 def test_non_mapping_input_is_a_value_error(settings):
     with pytest.raises(ValueError, match="mapping"):
         analyze(settings)
+
+
+def test_bolt_interference():
+    case = deepcopy(CASE)
+    case["geometry"]["t"] = 4
+    case["bolts"]["count"] = 72  # 20.25 sin(pi/72) = 0.883 in < 1 in
+    with pytest.raises(ValueError, match="spacing"):
+        analyze(case)
+
+
+@pytest.mark.parametrize("missing", [None, []])
+def test_missing_hub_thickness(missing):
+    from digitalmodel.structural.flange_analysis.factors import hub_factors
+    with pytest.raises(ValueError, match="g0"):
+        hub_factors(g0=missing, g1=missing, h=0.375, h0=12**0.5)
+
+
+def test_boolean_pressure():
+    import numpy as np
+    case = deepcopy(CASE)
+    case["design"]["P"] = np.bool_(True)
+    with pytest.raises(ValueError, match="design.P"):
+        analyze(case)
+
+
+@pytest.mark.parametrize("names", [
+    {"report_html": "./input.yml"}, {"summary_json": "shared", "checks_csv": "./shared"},
+])
+def test_output_collision(tmp_path, names):
+    from digitalmodel.structural.flange_analysis.workflow import router
+    source = tmp_path / "input.yml"
+    source.write_text("preserve")
+    case = {**CASE, "outputs": {"directory": ".", **names}}
+    with pytest.raises(ValueError, match="distinct"):
+        router({"flange_analysis": case, "_config_file_path": source, "_config_dir_path": tmp_path})
+    assert source.read_text() == "preserve"
+    assert list(tmp_path.iterdir()) == [source]

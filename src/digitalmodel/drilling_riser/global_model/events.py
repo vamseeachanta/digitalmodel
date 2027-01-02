@@ -83,8 +83,9 @@ def wave_drift_force_n(v: DriftVessel, *, hs_m: float, tp_s: float, heading_deg:
     _v.non_negative("hs_m", hs_m)
     _v.non_negative("tp_s", tp_s)
     _v.finite("heading_deg", heading_deg)
-    if hs_m <= 0 or tp_s <= 0:
+    if hs_m <= 0:
         return 0.0, 0.0
+    _v.positive("tp_s", tp_s)
     lam = G * tp_s ** 2 / (2 * math.pi)
     r = 1.0 / (1.0 + (lam / (2.0 * v.beam_m)) ** 2)
     q = RHO_W * G * hs_m ** 2 / 16.0 * r
@@ -114,21 +115,25 @@ def drift_trajectory(v: DriftVessel, env: DriftEnvironment, *, duration_s: float
     ucx, ucy = env.current_m_s * c, env.current_m_s * s
     x = y = 0.0
     vx, vy = initial_speed_m_s * c, initial_speed_m_s * s
-    n = int(round(duration_s / dt_s))
+    n = math.ceil(duration_s / dt_s)
     out = {"t": [0.0], "x": [0.0], "y": [0.0], "vx": [vx], "vy": [vy]}
     for i in range(1, n + 1):
-        t = (i - 1) * dt_s
+        t = out["t"][-1]
+        end = min(i * dt_s, duration_s)
+        if end <= t:
+            break
+        step = end - t
         # thrust at the step midpoint (exact for the linear ramp in the closed-form check)
-        th = thrust_n * min(1.0, (t + 0.5 * dt_s) / drive_off_ramp_s) if thrust_n else 0.0
+        th = thrust_n * min(1.0, (t + 0.5 * step) / drive_off_ramp_s) if thrust_n else 0.0
         rx, ry = ucx - vx, ucy - vy
         fx = fwx + fdx + ax_c * abs(rx) * rx + th * c
         fy = fwy + fdy + ay_c * abs(ry) * ry + th * s
         vx0, vy0 = vx, vy
-        vx += fx / mx * dt_s
-        vy += fy / my * dt_s
-        x += 0.5 * (vx0 + vx) * dt_s
-        y += 0.5 * (vy0 + vy) * dt_s
-        out["t"].append(round(i * dt_s, 9))
+        vx += fx / mx * step
+        vy += fy / my * step
+        x += 0.5 * (vx0 + vx) * step
+        y += 0.5 * (vy0 + vy) * step
+        out["t"].append(end)
         out["x"].append(x)
         out["y"].append(y)
         out["vx"].append(vx)

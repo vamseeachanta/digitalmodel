@@ -236,10 +236,12 @@ def beam_model(spec: RiserGlobalModelSpec, *, max_element_m: float = 1.0):
     for s, link in zip(spec.riser, ref["riser_chain"]):
         n = _split(s, max_element_m)
         le = s.length_m / n
-        dt = (link["te_top_n"] - link["te_bottom_n"]) / n
-        for k in range(n):
-            segs.append(BeamSegment(le, s.ei_nm2, link["te_top_n"] - k * dt,
-                                    link["te_top_n"] - (k + 1) * dt, mass_per_m(s, z, le)))
+        element = s.model_copy(update={"length_m": le})
+        tension = link["te_top_n"]
+        for _ in range(n):
+            weight = submerged_weight_n(element, top_z_m=z, rho_water=rho_w, rho_contents=rho_c)
+            segs.append(BeamSegment(le, s.ei_nm2, tension, tension - weight, mass_per_m(s, z, le)))
+            tension -= weight
             z -= le
     return segs, ring_node
 

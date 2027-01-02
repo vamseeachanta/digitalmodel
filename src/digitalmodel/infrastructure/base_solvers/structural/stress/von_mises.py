@@ -214,6 +214,8 @@ class VonMisesSolver(StructuralSolver):
                 self.material_properties
             )
 
+            if not np.isfinite(element_stresses["max_stress"]):
+                raise ValueError(f"nonfinite stress for element {elem_id}")
             # Store results
             self.stress_results[elem_id] = {
                 'axial_stress': float(element_stresses['axial_stress']),
@@ -318,7 +320,7 @@ class VonMisesSolver(StructuralSolver):
             'status': 'completed',
             'num_elements': len(self.elements),
             'num_nodes': len(self.nodes),
-            'max_displacement': float(np.max(np.abs(self.results['displacements']))),
+            'max_displacement': float(np.max(np.abs(self.results['displacements'][::2]))),
             'max_von_mises_stress': self.max_stress,
             'yield_strength': self.material_properties['sigma_y'],
             'min_safety_factor': self.min_safety_factor,

@@ -97,6 +97,7 @@ from digitalmodel.cathodic_protection.anode_sizing import (
     AnodeUtilization,
     FinalAnodeGeometry,
     _long_flush,
+    fresh_short_flush_area,
     calculate_anode_resistance,
     final_anode_geometry,
     governing_case,
@@ -275,8 +276,10 @@ def _section(cfg: Mapping[str, Any], *path: str) -> Mapping[str, Any]:
     """Nested mapping at ``path`` (empty mapping when absent)."""
     node: Any = cfg
     for key in path:
-        node = node.get(key, {}) if isinstance(node, Mapping) else {}
-    return node if isinstance(node, Mapping) else {}
+        node = node.get(key, {})
+        if not isinstance(node, Mapping):
+            raise ValueError(f"{key} must be a mapping")
+    return node
 
 
 def _require(section: Mapping[str, Any], key: str, where: str) -> Any:
@@ -286,8 +289,15 @@ def _require(section: Mapping[str, Any], key: str, where: str) -> Any:
 
 
 def _positive(value: Any, name: str) -> float:
-    """Require a finite positive real quantity, including NumPy real scalars."""
-    return validate.positive(name, value)
+    """Require a finite positive real quantity, including NumPy real scalars.
+
+    A wrong type (boolean, None, text, complex, timedelta) is reported as the
+    ValueError every other project-input check raises.
+    """
+    try:
+        return validate.positive(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def _lookup(table: Mapping[str, Any], raw: Any, what: str) -> Any:
@@ -697,6 +707,9 @@ def _b401_final_geometry(
             "final_exposed_area_m2 supersedes final_length_m/length_final and final_radius_m "
             "for a bracelet"
         )
+    if (kind is AnodeType.FLUSH_MOUNT and radius is not None
+            and initial.width_m is not None and 2 * radius > initial.width_m):
+        raise ValueError("final_radius_m implies a width exceeding fresh width_m")
     if width is not None and radius is not None:
         raise ValueError("final_width_m supersedes final_radius_m for a flush-mounted anode")
 
@@ -736,9 +749,10 @@ def _b401_anode_geometry(
         _require(anode, "individual_anode_mass_kg", "anode"),
         "inputs.anode.individual_anode_mass_kg",
     )
-    density = _positive(
-        anode.get("density_kg_m3", kernel.ANODE_DENSITY_ALZNI), "density"
-    )
+    material = _lookup(_MATERIAL_BY_NAME, anode.get("material", "aluminium"), "anode material")
+    # Cathwell, Zinc sacrificial anodes, physical properties (kg/m³).
+    default_density = 7130.0 if material is AnodeMaterial.ZINC else kernel.ANODE_DENSITY_ALZNI
+    density = _positive(anode.get("density_kg_m3", default_density), "density")
     radius_in = _optional_anode_number(anode, "radius_m")
     r_initial = (
         radius_in if radius_in is not None
@@ -750,6 +764,11 @@ def _b401_anode_geometry(
         _optional_anode_number(anode, "thickness_m"),
         _optional_anode_number(anode, "exposed_area_m2"),
     )
+    if (kind is AnodeType.FLUSH_MOUNT and initial.thickness_m is not None
+            and initial.exposed_area_m2 is None):
+        width = initial.width_m or 2 * r_initial
+        if not _long_flush(L, width, initial.thickness_m):
+            initial = initial._replace(exposed_area_m2=fresh_short_flush_area(L, width, initial.thickness_m))
     resolved = resolve_anode_utilization(
         utilization, edition, kind, L, r_initial, initial.width_m, initial.thickness_m
     )
@@ -906,7 +925,7 @@ def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
         n_verified = n_mass
         count_source = "mass"
     else:
-        count_in = validate.positive("inputs.anode.count", anode["count"])
+        count_in = _positive(anode["count"], "inputs.anode.count")
         if not count_in.is_integer():
             raise ValueError("inputs.anode.count must be a positive integer")
         n_verified = int(count_in)
@@ -1057,7 +1076,7 @@ def _f103_field_joint_coating(
         ) from None
 
 
-def _f103_number(value: Any, path: str) -> float:
+def _number(value: Any, path: str) -> float:
     """Read a finite project input without interpreting a boolean as a number."""
     try:
         return validate.finite(path, value)
@@ -1104,7 +1123,9 @@ def _f103_input(
     material_name = str(anode.get("material", "aluminium"))
 
     if "seawater_resistivity_ohm_m" in environment:
-        rho = environment["seawater_resistivity_ohm_m"]
+        rho = validate.positive(
+            "seawater_resistivity_ohm_m", environment["seawater_resistivity_ohm_m"]
+        )
     elif "seawater_resistivity_ohm_cm" in environment:
         rho = validate.positive(
             "seawater_resistivity_ohm_cm", environment["seawater_resistivity_ohm_cm"]
@@ -1122,7 +1143,7 @@ def _f103_input(
         kwargs["field_joint_infill"] = infill
     for key in ("surface_temperature_C", "anode_surface_temperature_C", "anode_surface_temperature_c"):
         if key in anode:
-            temperature = _f103_number(anode[key], f"inputs.anode.{key}")
+            temperature = _number(anode[key], f"inputs.anode.{key}")
             if kwargs.get("anode_surface_temperature_c", temperature) != temperature:
                 raise ValueError("Conflicting inputs.anode surface temperature values")
             kwargs["anode_surface_temperature_c"] = temperature
@@ -1134,7 +1155,7 @@ def _f103_input(
         # a buried anode's surface temperature. For 2010 (ambient values only)
         # the table check then rejects fluid above 30 C instead of silently
         # sizing at ambient.
-        kwargs["anode_surface_temperature_c"] = _f103_number(
+        kwargs["anode_surface_temperature_c"] = _number(
             _require(pipeline, "internal_fluid_temperature_C", "pipeline"),
             "inputs.pipeline.internal_fluid_temperature_C",
         )
@@ -1148,33 +1169,43 @@ def _f103_input(
         "field_joint_length_m",
     ):
         if key in pipeline:
-            kwargs[key] = _require(pipeline, key, "pipeline")
+            value = _require(pipeline, key, "pipeline")
+            if key != "concrete_weight_coating" and isinstance(value, bool):
+                raise ValueError(f"{key} must be numeric")
+            kwargs[key] = value
     for src, dst in (
         ("thickness_m", "bracelet_thickness_m"),
         ("exposed_area_m2", "bracelet_exposed_area_m2"),
     ):
         if src in anode:
-            kwargs[dst] = _require(anode, src, "anode")
+            kwargs[dst] = _number(_require(anode, src, "anode"), src)
 
     inp = BraceletDesignInput(
-        outer_diameter_m=_require(pipeline, "outer_diameter_m", "pipeline"),
-        wall_thickness_m=_require(pipeline, "wall_thickness_m", "pipeline"),
-        length_m=_require(pipeline, "length_m", "pipeline"),
+        outer_diameter_m=_number(_require(pipeline, "outer_diameter_m", "pipeline"), "outer_diameter_m"),
+        wall_thickness_m=_number(_require(pipeline, "wall_thickness_m", "pipeline"), "wall_thickness_m"),
+        length_m=_number(_require(pipeline, "length_m", "pipeline"), "length_m"),
         linepipe_coating=_lookup(
             _LINEPIPE_COATING_BY_NAME, coating_name, "coating_type"
         ),
         field_joint_coating=fjc,
         exposure=exposure,
-        fluid_temperature_c=_require(
-            pipeline, "internal_fluid_temperature_C", "pipeline"
+        fluid_temperature_c=_number(
+            _require(pipeline, "internal_fluid_temperature_C", "pipeline"),
+            "inputs.pipeline.internal_fluid_temperature_C",
         ),
-        design_life_years=design_data.get("design_life", 25.0),
+        design_life_years=_positive(
+            design_data.get("design_life", 25.0), "design_life"
+        ),
         seawater_resistivity_ohm_m=rho,
-        steel_resistivity_ohm_m=pipeline.get("resistivity_ohm_m", STEEL_RESISTIVITY),
+        steel_resistivity_ohm_m=_number(
+            pipeline.get("resistivity_ohm_m", STEEL_RESISTIVITY), "resistivity_ohm_m"
+        ),
         anode_material=_lookup(_MATERIAL_BY_NAME, material_name, "anode material"),
-        bracelet_net_mass_kg=_require(anode, "individual_anode_mass_kg", "anode"),
-        bracelet_length_m=_require(anode, "length_m", "anode"),
-        delta_E_me_V=design.get("metallic_voltage_drop_V", DEFAULT_METALLIC_VOLTAGE_DROP_V),
+        bracelet_net_mass_kg=_number(_require(anode, "individual_anode_mass_kg", "anode"), "individual_anode_mass_kg"),
+        bracelet_length_m=_number(_require(anode, "length_m", "anode"), "length_m"),
+        delta_E_me_V=_number(
+            design.get("metallic_voltage_drop_V", DEFAULT_METALLIC_VOLTAGE_DROP_V), "metallic_voltage_drop_V"
+        ),
         **kwargs,
     )
     names = {
@@ -1279,7 +1310,7 @@ def _run_f103(
     anode = _section(cfg, "inputs", "anode")
     design = _section(cfg, "inputs", "design")
     margin_path = "inputs.design.design_margin"
-    margin = _f103_number(design.get("design_margin", 1.0), margin_path)
+    margin = _number(design.get("design_margin", 1.0), margin_path)
     if margin < 1.0:
         raise ValueError(f"{margin_path} must be at least 1.0, got {margin}")
     if names["anode_surface_temperature_source"] == "fluid_temperature_default":
@@ -1307,7 +1338,7 @@ def _run_f103(
     n_pitch = 0
     if "max_spacing_m" in anode:
         path = "inputs.anode.max_spacing_m"
-        project_pitch = _f103_number(anode["max_spacing_m"], path)
+        project_pitch = _number(anode["max_spacing_m"], path)
         if project_pitch <= 0:
             raise ValueError(f"{path} must be positive, got {project_pitch}")
         count_ratio = inp.length_m / project_pitch
@@ -1325,7 +1356,7 @@ def _run_f103(
     u = res.utilisation_factor
     citations = res.citations
     if u_in is not None:
-        u = _f103_number(u_in, "inputs.anode.utilization_factor")
+        u = _number(u_in, "inputs.anode.utilization_factor")
         if not 0.0 < u <= 1.0:
             raise ValueError(
                 f"inputs.anode.utilization_factor must be in (0, 1], got {u}"
@@ -1349,6 +1380,8 @@ def _run_f103(
             n = n_pitch
             governing = "spacing"
         spacing = inp.length_m / n
+        if spacing < inp.bracelet_length_m:
+            raise ValueError(f"{n} bracelets do not fit on length_m={inp.length_m:g} m")
         res = res.model_copy(
             update={
                 "citations": citations,
@@ -1472,9 +1505,17 @@ def _run_abs_ships_legacy(cfg: dict[str, Any]) -> dict[str, Any]:
 
 
 def _run_abs_offshore(cfg: dict[str, Any]) -> dict[str, Any]:
+    anode = _section(cfg, "inputs", "anode")
+    design = _section(cfg, "inputs", "design_data")
+    structure = _section(cfg, "inputs", "structure")
+    _positive(design.get("design_life", 25.0), "design_life")
+    _positive(_require(structure, "surface_area_m2", "structure"), "surface_area_m2")
+    if _number(structure.get("water_depth_m", 50.0), "water_depth_m") < 0:
+        raise ValueError("water_depth_m must be nonnegative")
+    if _positive(anode.get("utilisation_factor", 0.8), "utilisation_factor") > 1:
+        raise ValueError("utilisation_factor must be at most 1")
     _legacy_solver().ABS_gn_offshore_2018(cfg)
     results: dict[str, Any] = cfg["results"]
-    anode = _section(cfg, "inputs", "anode")
     net_mass = anode.get("individual_anode_mass_kg")
     if net_mass is None:
         net_mass = _section(anode, "physical_properties").get("net_weight")

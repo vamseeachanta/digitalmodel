@@ -216,6 +216,7 @@ class RainflowCounter:
         # Create bins
         if self.bin_width:
             bin_edges = np.arange(0, np.max(ranges) + self.bin_width, self.bin_width)
+            bin_edges[-1] = max(bin_edges[-1], np.max(ranges))
         else:
             bin_edges = np.linspace(0, np.max(ranges), n_bins + 1)
         
@@ -287,8 +288,20 @@ class RainflowCounter:
         """
         input_dir = Path(input_dir)
         files = sorted(input_dir.glob(pattern))
+        outputs = [self.output_dir / f"{path.stem}_cycles.csv" for path in files]
+        resolved = {path.resolve() for path in outputs}
+        if len(resolved) != len(files):
+            raise ValueError("duplicate cycle output paths")
+        # unit.npz writes unit_cycles.csv; that name may itself be an input.
+        overwritten = sorted(str(path) for path in resolved & {f.resolve() for f in files})
+        if overwritten:
+            raise ValueError(f"cycle output paths would overwrite batch inputs: {overwritten}")
         summary_path = self.output_dir / "rainflow_summary.csv"
         _check_report_path(summary_path, "file,label,total_cycles,unique_ranges,max_range,mean_range,weighted_mean")
+        # A file outside the selected pattern (unit_cycles.csv under *.npz) may
+        # still be a load history: only a prior cycle report may be replaced.
+        for output in outputs:
+            _check_report_path(output, "# Rainflow Cycle Counting Results")
         
         logger.info(f"Processing {len(files)} files from {input_dir}")
         
@@ -299,9 +312,7 @@ class RainflowCounter:
             result = self.process_scaled_load_file(file_path)
             
             # Save individual results
-            output_file = self.output_dir / f"{result['label']}_cycles.csv"
-            _check_report_path(output_file, "# Rainflow Cycle Counting Results")
-            self.save_cycle_data(result, output_file)
+            self.save_cycle_data(result, outputs[i])
             
             # Add to summary
             results.append({

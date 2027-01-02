@@ -53,6 +53,9 @@ class PipelineSideInput(BaseModel):
 
     @model_validator(mode="after")
     def validate_joint_area(self) -> "PipelineSideInput":
+        if (self.field_joint_length_m is not None and self.field_joint_count is None
+                and not self.field_joint_area_fraction):
+            raise ValueError("field_joint_count or area fraction required with field_joint_length_m")
         if self.field_joint_count is not None:
             if self.field_joint_length_m is None:
                 raise ValueError("field_joint_length_m is required with field_joint_count")

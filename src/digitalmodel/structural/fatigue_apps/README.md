@@ -172,7 +172,57 @@ data_path/
 
 ### Required CSV Formats
 
+For reference conditions, named sea states and wind and wave histories, give
+every record the same number of fields as the header. A trailing comma adds
+a field. Quote text containing commas. Blank lines are ignored, and named
+headers must be unique after trimming whitespace.
+
+#### Wind and wave histories
+
+Supply finite vessel-end effective tensions in kN and one seconds column named
+`time`, `Time (s)`, `time [s]`, `Time s` or `time_s`. A leading row index is ignored
+only when it has its own header cell, which may be blank.
+The selected wind and wave samples must share at least two finite, strictly
+increasing timestamps. Spacing may vary. A combined CSV keeps the original
+timestamps, including a nonzero start. Annual damage uses the elapsed time
+from the first selected sample to the last. If rainflow finds no ranges, the
+condition is incomplete and cannot establish fatigue life.
+
+For flat files such as `{config}_mwl_REF_WIND01_Strut2.csv` and
+`{config}_mwl_REF_WAVE01_Strut2.csv`, supply one vessel-end tension column.
+Use `Effective Vessel End (kN)`. The exact legacy names `Effective Vessel End`
+and `Effective Tension at Vessel End` assume kN. The loader rejects competing
+columns, unsupported labels and other units, regardless of column order.
+
+#### Named sea states (`input/sea_states.csv`)
+
+Each row needs all six physical columns shown below for fatigue conditions,
+from `Wind Speed (m/s)` through `Occurrence (%)`. Supply finite numbers,
+nonnegative wind speed and wave height, a positive period for nonzero waves
+(otherwise nonnegative), and occurrence between 0 and 100 percent inclusive.
+Named headers must be unique. `Sea_State_ID` and `Description` are optional.
+An absent file selects demonstration states. The default sea-state batch
+includes all rows. Explicit selections can cover part of a year.
+
+If any selected case is missing or has no ranges, the named processor leaves
+annual damage and life blank for that strut in the summary CSV and records the
+count in `missing_contributions`. It withholds the configuration minimum and
+critical strut. Complete struts and individual case results remain available.
+A wholly incomplete batch produces no new strut summary and clears life
+values in an existing one.
+
 #### Fatigue Conditions (`fatigue_conditions.csv`)
+
+The reference and strut readers also accept the header
+`condition_id,wind_speed,wind_direction,hs,tp,wave_direction,occurrence_pct`.
+Both formats require an integer identifier and finite numeric fields.
+The readers trim surrounding whitespace before matching headings. Supply
+each field once. For example, `occurrence_pct` and `Occurrence (%)` name the
+same field. The reference processor checks CSV rows and directly supplied
+conditions before scaling. Wind speed and wave height must be nonnegative.
+Period must be positive for nonzero waves and otherwise nonnegative.
+Directions must be finite and occurrence must be in [0, 100] percent.
+
 ```csv
 Row,Wind Speed (m/s),Wind Dir (°),Hs (m),Tp (s),Wave Dir (°),Occurrence (%)
 1,5.0,0,0.15,1.93,0,7.76
@@ -309,3 +359,8 @@ For issues or questions:
 - Create an issue in the repository
 - Refer to the specification documents in `specs/modules/fatigue-analysis/`
 - Check the task summary for current development status
+
+## Continual improvement
+
+Keep the reference and integrated readers under the same regression tests
+as new history export formats are added.

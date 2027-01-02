@@ -21,16 +21,21 @@ from typing import Dict, List, Tuple, Optional, Any
 from dataclasses import dataclass, asdict
 import logging
 from datetime import datetime
+
+from digitalmodel.structural.fatigue_apps._reference_inputs import (
+    _validate_condition, condition_rows, elapsed_seconds, time_column,
+)
 import json
 from decimal import Decimal, InvalidOperation
 from fractions import Fraction
+from numbers import Integral
 
-from digitalmodel.structural.fatigue_apps._reference_csv import RepeatedHeaderError, read_unique_csv
+from digitalmodel.structural.fatigue_apps._reference_csv import read_unique_csv
 
 # Import existing modules
 from .rainflow_counter import RainflowCounter
 from .fatigue_damage_calculator import FatigueDamageCalculator, SNCurveParameters
-from digitalmodel.common.validate import non_negative_values
+from digitalmodel.common.validate import finite, finite_values, non_negative_values, positive
 
 logger = logging.getLogger(__name__)
 
@@ -255,30 +260,15 @@ class ReferenceSeaStateProcessor:
         logger.info(f"S-N Curve: {sn_curve.name}, SCF: {scf}")
     
     def load_fatigue_conditions(self, conditions_file: Optional[str] = None) -> List[FatigueCondition]:
+        """Read a nonblank CSV path or use sample conditions when omitted.
+
+        Rows require an integer ID and the same physical inputs as
+        process_fatigue_condition.
         """
-        Load fatigue conditions from CSV file
-        
-        Args:
-            conditions_file: Path to conditions CSV (optional)
-            
-        Returns:
-            List of fatigue conditions
-        """
-        if conditions_file and Path(conditions_file).exists():
-            df = read_unique_csv(conditions_file)
-            conditions = []
-            
-            for _, row in df.iterrows():
-                conditions.append(FatigueCondition(
-                    id=int(row.get('Row', len(conditions) + 1)),
-                    wind_speed=float(row.get('Wind Speed (m/s)', 5.0)),
-                    wind_dir=float(row.get('Wind Dir (°)', 0.0)),
-                    hs=float(row.get('Hs (m)', 0.15)),
-                    tp=float(row.get('Tp (s)', 2.0)),
-                    wave_dir=float(row.get('Wave Dir (°)', 0.0)),
-                    occurrence=float(row.get('Occurrence (%)', 1.0))
-                ))
-            
+        if conditions_file is not None:
+            conditions = [FatigueCondition(*row) for row in condition_rows(conditions_file)]
+            for condition in conditions:
+                _validate_condition(condition)
             logger.info(f"Loaded {len(conditions)} fatigue conditions from {conditions_file}")
             return conditions
         else:
@@ -309,54 +299,36 @@ class ReferenceSeaStateProcessor:
         return conditions
     
     def load_strut_data(self, config_name: str, ref_dir: str, strut_num: int) -> Tuple[np.ndarray, np.ndarray]:
+        """Read finite seconds and vessel-end tensions for a positive integer strut.
+
+        Configuration and reference directories must be nonblank names without
+        NUL characters. Missing files or missing vessel-end columns give no data.
+        Malformed CSV records and unusable samples raise an error.
         """
-        Load effective tension data for a specific strut
-        
-        Args:
-            config_name: Configuration name
-            ref_dir: Reference directory name
-            strut_num: Strut number (1-8)
-            
-        Returns:
-            Tuple of (time, tension) arrays
-        """
+        for name, value in (("config_name", config_name), ("ref_dir", ref_dir)):
+            if not isinstance(value, str) or not value.strip() or "\0" in value:
+                raise ValueError(f"{name} must be a nonblank directory name without NUL")
+        positive("strut_num", strut_num)
+        if not isinstance(strut_num, Integral):
+            raise ValueError("strut_num must be an integer")
         file_path = self.data_path / config_name / ref_dir / f"Strut{strut_num}.csv"
-        
         if not file_path.exists():
             logger.warning(f"File not found: {file_path}")
             return np.array([]), np.array([])
-        
-        try:
-            df = read_unique_csv(file_path, encoding='latin-1')
-            
-            # Find vessel end tension column
-            vessel_columns = [col for col in df.columns 
-                            if 'Vessel End' in col and 'Effective' in col]
-            if not vessel_columns:
-                vessel_columns = [col for col in df.columns 
-                                if 'FST' in col and 'Vessel' in col]
-            
-            if vessel_columns:
-                tension_col = vessel_columns[0]
-                time_data = df.iloc[:, 0].values
-                tension_data = df[tension_col].values
-                
-                # Apply timestep limit if specified
-                if self.sample_timesteps:
-                    time_data = time_data[:self.sample_timesteps]
-                    tension_data = tension_data[:self.sample_timesteps]
-                
-                return time_data, tension_data
-            else:
-                logger.error(f"No vessel end tension column found in {file_path}")
-                return np.array([]), np.array([])
-                
-        except RepeatedHeaderError:
-            raise
-        except Exception as e:
-            logger.error(f"Error loading {file_path}: {e}")
+
+        df = read_unique_csv(file_path, encoding="latin-1")
+        vessel_columns = [col for col in df if "Vessel End" in col and "Effective" in col]
+        if not vessel_columns:
+            vessel_columns = [col for col in df if "FST" in col and "Vessel" in col]
+        if not vessel_columns:
+            logger.error(f"No vessel end tension column found in {file_path}")
             return np.array([]), np.array([])
-    
+
+        if self.sample_timesteps:
+            df = df.iloc[:self.sample_timesteps]
+        return (finite_values("timestamp", df[time_column(df, file_path)]),
+                finite_values("tension", df[vessel_columns[0]]))
+
     def select_reference_seastate(self, config_name: str, condition: FatigueCondition) -> Tuple[str, str]:
         """
         Select closest reference seastates for wind and wave
@@ -432,17 +404,22 @@ class ReferenceSeaStateProcessor:
                                  config_name: str,
                                  condition: FatigueCondition,
                                  strut_num: int) -> Optional[FatigueResult]:
+        """Scale one condition for a nonblank configuration and positive integer strut.
+
+        Require an integer ID, finite directions, nonnegative wind speed and
+        wave height, positive period for waves (otherwise nonnegative) and
+        occurrence in [0, 100] percent. Missing or flat histories return None.
         """
-        Process a single fatigue condition for one strut
-        
-        Args:
-            config_name: Configuration name
-            condition: Fatigue condition
-            strut_num: Strut number
-            
-        Returns:
-            FatigueResult or None if processing fails
-        """
+        if not isinstance(config_name, str) or not config_name.strip() or "\0" in config_name:
+            raise ValueError("Expected a nonblank config_name without NUL")
+        positive("strut_num", strut_num)
+        if not isinstance(strut_num, Integral):
+            raise ValueError("strut_num must be an integer")
+        _validate_condition(condition)
+        finite("condition id", condition.id)
+        if not isinstance(condition.id, Integral):
+            raise ValueError("condition id must be an integer")
+
         # Calculate scaling factors
         wind_scale = (condition.wind_speed / self.base_wind_speed) ** 2
         wave_scale = condition.hs / self.base_hs
@@ -455,16 +432,13 @@ class ReferenceSeaStateProcessor:
             return None
         
         # Load reference data
-        _, wind_tension = self.load_strut_data(config_name, wind_ref, strut_num)
-        _, wave_tension = self.load_strut_data(config_name, wave_ref, strut_num)
+        wind_time, wind_tension = self.load_strut_data(config_name, wind_ref, strut_num)
+        wave_time, wave_tension = self.load_strut_data(config_name, wave_ref, strut_num)
         
         if len(wind_tension) == 0 or len(wave_tension) == 0:
             return None
         
-        # Ensure same length
-        min_len = min(len(wind_tension), len(wave_tension))
-        wind_tension = wind_tension[:min_len]
-        wave_tension = wave_tension[:min_len]
+        duration = elapsed_seconds(wind_time, wave_time)
         
         # Scale and combine tensions
         scaled_wind = wind_tension * wind_scale
@@ -474,17 +448,17 @@ class ReferenceSeaStateProcessor:
         # Apply rainflow counting
         tension_ranges, cycle_counts = self.rainflow_counter.count_cycles(effective_tension)
         
+        # No cycles cannot establish life (the calculator refuses empty bins).
         if len(tension_ranges) == 0:
             return None
-        
-        # Convert to stress
+
         stress_ranges = self.stress_converter.convert_array(tension_ranges)
         
         # Calculate fatigue damage
         damage_result = self.fatigue_calculator.calculate_fatigue_life(
             stress_ranges=stress_ranges,
             cycle_counts=cycle_counts,
-            time_duration=min_len * 0.1,  # 0.1s timestep
+            time_duration=duration,
             occurrence_weight=condition.occurrence / 100.0
         )
         
@@ -496,7 +470,7 @@ class ReferenceSeaStateProcessor:
             max_tension=float(np.max(effective_tension)),
             min_tension=float(np.min(effective_tension)),
             mean_tension=float(np.mean(effective_tension)),
-            max_stress_range=float(np.max(stress_ranges)) if len(stress_ranges) > 0 else 0,
+            max_stress_range=float(np.max(stress_ranges)),
             damage=damage_result['damage'],
             weighted_damage=damage_result['weighted_damage'],
             annual_damage=damage_result['annual_damage'],
@@ -537,10 +511,11 @@ class ReferenceSeaStateProcessor:
                 logger.debug(f"  Processing FC{condition.id:03d} - Strut{strut_num}")
                 
                 result = self.process_fatigue_condition(config_name, condition, strut_num)
-                if result:
-                    config_results.append(result)
-                    self.results.append(result)
-                    strut_damages[f"Strut{strut_num}"] += result.annual_damage
+                if result is None:
+                    return {}
+                config_results.append(result)
+                strut_damages[f"Strut{strut_num}"] += result.annual_damage
+        self.results.extend(config_results)
         
         # Calculate configuration fatigue life
         strut_lives = {}
@@ -605,7 +580,8 @@ class ReferenceSeaStateProcessor:
         Returns:
             True if successful
         """
-        # Set defaults
+        self.results.clear()
+        self.summary.clear()
         if conditions is None:
             conditions = self.load_fatigue_conditions()
         
@@ -625,15 +601,18 @@ class ReferenceSeaStateProcessor:
         # Process each configuration
         config_summaries = []
         
+        if not conditions or not strut_nums or not config_names:
+            return False
         for config_name in config_names:
             if config_name not in self.configurations:
-                logger.warning(f"Unknown configuration: {config_name}")
-                continue
-            
+                self.results.clear()
+                return False
             summary = self.process_configuration(config_name, conditions, strut_nums)
-            if summary:
-                config_summaries.append(summary)
-        
+            if not summary:
+                self.results.clear()
+                return False
+            config_summaries.append(summary)
+
         # Calculate overall fatigue life
         overall_life = self.calculate_overall_fatigue_life(config_summaries)
         

@@ -17,6 +17,7 @@ section boundaries; along ``Conductor`` (with a foundation) every 5 m over the t
 
 from __future__ import annotations
 
+import math
 from typing import Any, Iterable, Sequence
 from digitalmodel.common import validate as _v
 
@@ -56,8 +57,14 @@ def half_cycle_histogram(half_cycles: Iterable[float], *, n_bins: int = DEFAULT_
 COUNTER = "digitalmodel.fatigue.rainflow:rainflow_count (pyLife four-point, residue as half cycles)"
 
 
+def _check_history(series):
+    if not len(series) or not all(math.isfinite(x) for x in series):
+        raise ValueError("stress history must contain finite samples")
+
+
 def half_cycles(series) -> list[float]:
     """Half-cycle ranges of ``series`` by the conforming counter (a full cycle is two half cycles)."""
+    _check_history(series)
     import numpy as np
 
     from digitalmodel.fatigue.rainflow import rainflow_count
@@ -74,8 +81,7 @@ def half_cycles(series) -> list[float]:
 
 def peak_to_valley_ok(half_cycles: Sequence[float], series: Sequence[float], *, rtol: float = INVARIANT_RTOL) -> bool:
     """The largest half-cycle range equals the span of the history (residuals retained as half cycles)."""
-    if not series:
-        return True
+    _check_history(series)
     span = max(series) - min(series)
     top = max(half_cycles) if len(half_cycles) else 0.0
     return abs(top - span) <= rtol * max(abs(span), 1.0)

@@ -178,8 +178,8 @@ def test_weights_applied_to_summary(cli_case, tmp_path):
     (tmp_path / "weights.csv").write_text("configuration,weight_pct\nfsts_l015,100\n", encoding="utf-8")
     assert cli_case("--weights", "weights.csv")
     data = json.loads((tmp_path / "out/configuration_summary.json").read_text(encoding="utf-8"))
-    # One 100 MPa cycle every 0.3 s for the full year.
-    assert data["fsts_l015"]["min_fatigue_life"] == pytest.approx(1040000 * 0.3 / 31557600)
+    # One 100 MPa cycle in the 0.2 s between the first and last timestamps (0 to 0.2 s).
+    assert data["fsts_l015"]["min_fatigue_life"] == pytest.approx(1040000 * 0.2 / 31557600)
     assert data["fsts_l015"]["weight_pct"] == 100
 
 
@@ -222,7 +222,7 @@ def test_condition_aliases(cli_case, tmp_path):
     path.write_text("condition_id,Wind Speed (m/s),occurrence_pct\n2,10,100\n", encoding="utf-8")
     assert cli_case("--conditions", str(path))
     row = pd.read_csv(tmp_path / "out/fatigue_analysis_results.csv").iloc[0]
-    assert row.annual_damage == pytest.approx(31557600 / 0.3 / 1040000)
+    assert row.annual_damage == pytest.approx(31557600 / 0.2 / 1040000)  # 0 to 0.2 s elapsed
     assert row.condition_id == 2
 
 
@@ -244,8 +244,8 @@ def test_documented_condition_headings(cli_case, tmp_path):
     path.write_text(DOCUMENTED + "2,10,0,0.1,2,0,0.1\n", encoding="utf-8")
     assert cli_case("--conditions", str(path))
     row = pd.read_csv(tmp_path / "out/fatigue_analysis_results.csv").iloc[0]
-    # 10 m/s keeps the 100 MPa range: 31557600 / 0.3 / 1040000 * 0.001 per year.
-    assert row.annual_damage == pytest.approx(31557600 / 0.3 / 1040000 * 0.001)
+    # 10 m/s keeps the 100 MPa range: 31557600 / 0.2 / 1040000 * 0.001 per year.
+    assert row.annual_damage == pytest.approx(31557600 / 0.2 / 1040000 * 0.001)
     assert row.condition_id == 2
 
 
@@ -344,7 +344,7 @@ def test_signed_directions_normalized_before_selection(cli_case, tmp_path):
         assert cli_case("--conditions", str(path))
     rows = pd.read_csv(tmp_path / "out/fatigue_analysis_results.csv")
     assert rows.max_stress_range.tolist() == pytest.approx([100, 100])
-    life = 1_040_000 * 0.3 / (31_557_600 * 0.001)
+    life = 1_040_000 * 0.2 / (31_557_600 * 0.001)  # 0.2 s elapsed
     assert rows.fatigue_life_years.tolist() == pytest.approx([life, life])
     assert [(c.kwargs["wind_dir"], c.kwargs["wave_dir"]) for c in make.call_args_list] == [
         (270, 270), (270, 270)]
@@ -400,8 +400,8 @@ def test_signed_reference_directories(cli_case, tmp_path, source):
         f"1,{condition.format(-90)},0.1\n2,{condition.format(270)},0.1\n", encoding="utf-8")
     assert cli_case("--conditions", str(path))
     rows = pd.read_csv(tmp_path / "out/fatigue_analysis_results.csv")
-    # Each request gives one 100 MPa cycle in three samples at unit scaling.
-    annual = 31_557_600 / (3 * 0.1) * 0.001 / 1_040_000
+    # Each request gives one 100 MPa cycle in 0.2 s (timestamps 0 to 0.2 s) at unit scaling.
+    annual = 31_557_600 / 0.2 * 0.001 / 1_040_000
     assert rows.max_stress_range.tolist() == pytest.approx([100, 100])
     assert rows.annual_damage.tolist() == pytest.approx([annual, annual])
     assert rows.fatigue_life_years.tolist() == pytest.approx([1 / annual, 1 / annual])

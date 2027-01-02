@@ -63,7 +63,7 @@ class SpacingResult(ScreeningResult):
 
 
 def _validate(value: float, name: str, *, zero: bool = False) -> float:
-    if not math.isfinite(value) or value < 0 or (value == 0 and not zero):
+    if isinstance(value, bool) or not math.isfinite(value) or value < 0 or (value == 0 and not zero):
         raise AttenuationValidationError(f"{name} must be finite and {'nonnegative' if zero else 'positive'}")
     return value
 

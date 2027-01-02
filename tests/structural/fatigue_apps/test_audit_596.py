@@ -155,7 +155,7 @@ def test_valid_csv_one_cycle(processors, tmp_path, header):
     assert condition == CASE
     row = plain.process_fatigue_condition("cfg", condition, np.int32(1))
     assert row["damage"] == pytest.approx(100**3 / 10**12)
-    assert row["fatigue_life_years"] == pytest.approx(0.3 * 10**6 / (365.25 * 86400))
+    assert row["fatigue_life_years"] == pytest.approx(0.2 * 10**6 / (365.25 * 86400))
 
 
 @pytest.mark.parametrize("header", [
@@ -173,7 +173,7 @@ def test_slash_separates_batch_label(processors, tmp_path, header):
     path.write_text(f"Time (s),{header}\n0,0\n0.1,100\n0.2,0\n")
     (row,), summary = batch.main(processor=processors[0], strut_nums=[np.int32(1)])
     damage = 100**3 / 10**12
-    annual = damage * (365.25 * 86400) / (3 * 0.1)
+    annual = damage * (365.25 * 86400) / (0.2 - 0.0)
     assert row["damage"] == pytest.approx(damage)
     assert row["annual_damage"] == pytest.approx(annual)
     assert summary["cfg"]["strut_lives"]["Strut1"] == pytest.approx(1 / annual)

@@ -244,3 +244,38 @@ def test_public_regression_fixture_contains_no_source_identity_or_absolute_path(
     assert not {"source_path", "document_number", "client", "operator", "project"} & {
         line.split(":", 1)[0].strip() for line in text.splitlines() if ":" in line
     }
+
+
+def _bare_bank(length, count, cable, area, densities):
+    data = _input(length_m=length, installed=count)
+    data.max_anode_count = 60  # includes both sides of the 59-anode threshold
+    bank = data.banks[0]
+    bank.anode.cable_resistance_ohm = cable
+    bank.structure.area_m2 = area
+    for phase, density in zip(("initial", "mean", "final"), densities):
+        setattr(bank.structure, phase + "_breakdown_factor", 1.0)
+        setattr(bank.structure, phase + "_current_density_A_m2", density)
+    return design_anode_bank_cp(data).banks[0]
+
+
+def test_initial_far_potential():
+    bank = _bare_bank(1500, 40, 0.005, 130, (0.20, 0.10, 0.12))
+    # Initial voltage drop = 30.24115 * 0.00812232 + 4.24115 * 5.36101e-6 * 1500
+    assert bank.status.result == "FAIL"
+    assert bank.sides[0].far_potential_V == pytest.approx(-0.77027, abs=5e-6)
+    assert bank.anode_requirements["recommended_anode_count"] == 59
+
+
+def test_mean_cable_limit():
+    bank = _bare_bank(100, 3, 0.15, 10, (0.08, 0.20, 0.08))
+    assert bank.current_demand_A.total.mean > 0.25 / 0.15
+    assert bank.status.result == "FAIL"
+    assert bank.anode_requirements["search_outcome"] == "cable_limited_impossible"
+
+
+def test_partial_joint_geometry():
+    side = _input(length_m=200).banks[0].sides[0].model_dump()
+    side.update(field_joint_coating="none+4E(1)", field_joint_length_m=0.6)
+    with pytest.raises(ValueError, match="field_joint_count"):
+        PipelineSideInput(**side)
+    assert PipelineSideInput(**{**side, "field_joint_area_fraction": 0.048})
