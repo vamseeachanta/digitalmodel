@@ -2,16 +2,16 @@
   "artifacts": {
     "README.md": "7c708a4a78ce3b539e95dc6b366356009437c59c078629a81bd393b5cbb99f5c",
     "changes.json": "9b3369abd40bc343f201952e6c045ff91bf21ccca05d427411d4dbf42d14ad6f",
-    "index.html": "06ce24e413aeb01d240a129e5cc3cae11e70e2c3dfd8b1e48a681ec5045d2d96",
+    "index.html": "b381af41032c686180e6323a4c08bc3403db3ebbed1ceb959ed5aa0fa98edcd9",
     "results.json": "6c30c3c1c7de2ea2e6cbdfbe95196a8659b94b48d83747a98f6c90e73c17d06c"
   },
-  "config_sha256": "2dfb0428200cba3253a555bbfc657c0a76accb5e506fe78aae97778fc61f3dee",
+  "config_sha256": "154f5ceb06e3dd007c5968d49d912a47a7b320ce93f3b0de68ed53b12742e52d",
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reusable/report_from_config.py",
   "generator_sha256": "58fce9e7465f7b10db3a3a8820c6d77b009248799d4e8b805f26936609006c57",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "e658056263b7f7c44ae5120497d300e069b92c4d1ca52ca088b696ac93b1d4e7",
-  "reviewed_source_revision": "4da882684faacf597924961173e666981ceef939",
+  "reviewed_source_revision": "c264f79061330ac9e890d90b6e57b2e705bdb3e6",
   "schema_version": 1,
   "slug": "drilling",
   "sources": {
@@ -30,7 +30,7 @@
     "src/digitalmodel/well/drilling/pore_pressure.py": "4e1204f9393903823a02710b85d4d1929b2d94d3f14ed6fddbeda309f3da33b6",
     "src/digitalmodel/well/drilling/rig_calcs.py": "a4495dfc7f7efe171bffefb8d6b4b3ba5a09d29f1d21d2ca44221abacb01ad53",
     "src/digitalmodel/well/drilling/rop_models.py": "187ccdffb1aba56b158143c89258b60f0c964bd0031cb48385bd78caa3e4e6bb",
-    "src/digitalmodel/well/drilling/swab_surge.py": "780aba9fde4adff4faa3415b69d89b3bc22e1957c26d7f256acc1fcb8cc19a04",
+    "src/digitalmodel/well/drilling/swab_surge.py": "7ba2ecd60d1f1b0cfb852eb9f6302d1f784d9b184654c3ac8c829b619e8cd6ce",
     "tests/reporting/test_drilling_module_report.py": "4112b31c16a592e28caa0eeaaa1bf3c971acab50d85eedb5960dcce16d4be758",
     "tests/well/drilling/test_annular_flow_length_7856.py": "1de443f4180bc1fcef458646f7c3ee47a51001f1982a55747efa028a5359021f",
     "tests/well/drilling/test_annular_friction_5434.py": "91a18586b342f4c81a6684a15e80db0377b8116c1d7fa899991850f178d29ae4",

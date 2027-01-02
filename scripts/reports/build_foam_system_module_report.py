@@ -17,7 +17,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import module_report_kit as kit  # noqa: E402
 
 PACKAGE = "src/digitalmodel/foam_system"
-# Keep the independent revision L digest checks at build time.
+# Revision L changed these inputs after the revision K baseline. Revision M
+# binds them, with the package, to main commit 7d4f22b0 (#8673); the pins
+# keep a later edit from rebuilding the report without a review.
 REVISION_L_SOURCES = {
     "src/digitalmodel/foam_system/workflow.py":
         "64193fed7f9507392f191dea54a40fa9996539e14cb54514af9e04e5c526c5a9",
@@ -38,8 +40,7 @@ SPEC = kit.ReportSpec(
     sources=[f"{PACKAGE}/{name}.py" for name in
              ("__init__", "sizing", "criteria_library", "pump_redundancy")] + [
                  f"{PACKAGE}/data/foam_criteria_library.yml",
-                 *REVISION_L_SOURCES,
-             ],
+             ] + list(REVISION_L_SOURCES),
     changes=[{"revision": "A", "date": "2026-12-25", "change":
               "Initial module report for #7993: public API inventory of foam_system, a synthetic "
               "two-area deck worked by hand through demand, concentrate, proportioner and "
@@ -115,14 +116,19 @@ SPEC = kit.ReportSpec(
              {"revision": "L", "date": "2026-12-30", "change":
               "Checks workflow.router and its three CSVs for two and four hoses [H8, H9]. "
               "Fixes F12 (input coercion) and F13 (incomplete checks). Earlier values stand. "
-              "The reviewed commit on main holds all revision L inputs, including the updated "
-              "workflow, usage guide and sizing tests."}],
+              "The reviewed revision covers K. The manifest binds the updated workflow, "
+              "usage guide and sizing tests by digest."},
+             {"revision": "M", "date": "2027-01-02", "change":
+              "Binds the report to main commit 7d4f22b0 (#8673), which holds the revision L "
+              "workflow, usage guide and sizing tests and every other bound source. The "
+              "reviewed revision now covers all four public modules. No reported value changes."}],
     readme_intro=("inventories the public API of `src/digitalmodel/foam_system`, works the\n"
                   "`sizing` core on a synthetic two-area deck against hand calculations and\n"
                   "works `pump_redundancy` on a synthetic four-system set and\n"
                   "`criteria_library` on a synthetic library. Revision L runs `workflow.router`\n"
                   "and checks the demand, run and terminal CSVs against H8 and H9. Four hoses\n"
                   "exceed the pump and proportioner flow ratings. F1 to F13 are recorded.\n"
+                  "Revision M binds the report to main commit 7d4f22b0 (#8673).\n"
                   "All rates are synthetic (assumed) and\n"
                   "values from NFPA 11, the FSS Code or class rules are `NOT_EVALUATED`."),
 )
@@ -364,7 +370,7 @@ def criteria_library(work):
 
 
 def sections(data):
-    """Render the complete canonical results mapping returned by calculate()."""
+    """The ten section bodies."""
     d, c, n = data["demand"], data["concentrate"], data["network"]
     t = n["terminals"]
     pr = data["pump_redundancy"]
@@ -420,7 +426,7 @@ def sections(data):
         "of 4000 L/min [H9]. Both flow checks fail despite positive head margin. "
         "Screening result. Verify with a qualified engineer before use.</p>"
         f"<p>The <code>foam_system.sizing</code> functions reproduce hand calculations for a synthetic two-area deck. The drill floor governs at {d['governing_area_flow_lpm']:.3f} L/min, and the hose streams bring the design solution flow to {d['design_solution_flow_lpm']:.3f} L/min [H1]. The 3 % concentrate with a 100 % reserve totals {c['total_l']:.3f} L [H2]. The proportioner runs at {data['proportioner']['utilization_percent']:.3f} % of its rated flow [H3]. The Hazen-Williams network needs {t['HELIDECK']['required_pump_head_m']:.3f} m at the helideck, which leaves {n['head_margin_m']:.3f} m of the pump's synthetic 120 m rated head [H4]. Three fixes refuse non-finite and impossible inputs (F1 to F3), two keep the concentrate on the demand's fire scenario (F4, F5) and one flags runs in the transition range (F6). The pump redundancy screen counts {len(pr['independent_set'])} independent systems that each deliver {pr['required_flow_lpm']:.3f} L/min at 100 m, FP-A and FP-B; FP-C shares FP-A's generator and FP-D is short of flow [H6]. One fix makes the screen treat differently spelt names of one source as one source (F7). A row selected by key from a synthetic criteria library sizes a 300 m² deck at {lib['area_flow_lpm']:.3f} L/min [H7]; three fixes make the library loader refuse a key written twice (F8) and a boolean or quoted rate (F9), and keep a null note empty (F10). One fix refuses protected areas whose names coincide (F11). No rate in this report comes from a standard, and the standard values are NOT_EVALUATED.</p>",
-        f"<p>Main commit <code>{SPEC.reviewed_revision}</code> holds the reviewed sources for revision L. The package screens foam and fire-water systems. This report works the <code>sizing</code> core (demand, concentrate, the proportioner check and the tree-network hydraulics), the fire-water pump redundancy screen, the cited criteria library loader and the routed workflow [W].</p>{inventory}",
+        f"<p>Revision M was reviewed at <code>{SPEC.reviewed_revision}</code>, the main commit that holds every bound source. The package screens foam and fire-water systems. This report works the <code>sizing</code> core (demand, concentrate, the proportioner check and the tree-network hydraulics), the fire-water pump redundancy screen, the cited criteria library loader and the routed workflow [W].</p>{inventory}",
         "<p>All equipment ratings, rates, durations and scenarios are synthetic (assumed). They are the same deck as the module test <code>tests/fire_safety/test_foam_system_sizing.py</code>, but here the citation is marked SYNTHETIC instead of naming a standard.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
             ("Helideck", "300 m², 6.5 L/min/m², 10 min", "Synthetic"),
