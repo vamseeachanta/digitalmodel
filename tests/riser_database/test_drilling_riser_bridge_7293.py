@@ -516,3 +516,62 @@ def test_generated_ring_accepts_numpy_integer_height(tmp_path):
     ModularModelGenerator.from_spec(ProjectInputSpec(**spec)).generate(tmp_path)
     ring, = yaml.safe_load((tmp_path / "includes" / "06_riser_buoys.yml").read_text())["6DBuoys"]
     assert ring["Height"] == 6 and ring["Mass"] == 0.001 and ring["Volume"] == 0
+
+
+# Flex joint at the riser base (Orcina B01, 07_lines.yml, Flex Joint Rigid
+# Piece End B: 120, OrcaFlex connection bending stiffness, kN.m/deg assumed).
+_FLEX = "lower_end_bending_stiffness_kn_m_per_deg"
+
+
+def _generated_end_b_stiffness(tmp_path, case):
+    spec = bridge_mod.to_modular_spec(case, bridge=_bridge())
+    ModularModelGenerator.from_spec(ProjectInputSpec(**spec)).generate(tmp_path)
+    line, = yaml.safe_load(
+        (tmp_path / "includes" / "07_riser_lines.yml").read_text())["Lines"]
+    key = next(k for k in line if k.startswith("ConnectionxBendingStiffness"))
+    return line[key][1][0]
+
+
+def test_riser_base_carries_the_cited_flex_joint_stiffness(tmp_path):
+    source = drs._source_dir(drs.stackup_row(ROW))
+    native = next(item for item in drs._read_include(source, "07_lines.yml")["Lines"]
+                  if item["Name"] == "Flex Joint Rigid Piece")
+    key = next(k for k in native if k.startswith("ConnectionxBendingStiffness"))
+    assert native[key][1][0] == 120
+    written = _generated_end_b_stiffness(tmp_path, drs.base_case_spec(ROW))
+    assert math.isclose(written, 120.0, rel_tol=1e-12)
+    spec = bridge_mod.to_modular_spec(drs.base_case_spec(ROW), bridge=_bridge())
+    # The modular schema holds kN.m/rad: 120 x 180 / pi = 6875.4935 kN.m/rad.
+    assert spec["riser"]["lines"][0]["end_b"]["bending_stiffness"] == pytest.approx(
+        6875.4935, abs=1e-4)
+
+
+@pytest.mark.parametrize("value", [np.int32(120), np.float64(120.0), Decimal("120")])
+def test_numpy_and_decimal_flex_joint_stiffness_match_python(tmp_path, value):
+    case = drs.base_case_spec(ROW)
+    case["structure"]["flex_joint"][_FLEX] = value
+    assert math.isclose(_generated_end_b_stiffness(tmp_path, case), 120.0, rel_tol=1e-12)
+
+
+@pytest.mark.parametrize("bad", [
+    0, 0.0, -120.0, 1e308, math.nan, math.inf, True, np.bool_(True), None, "120",
+    "not established: no value", 120 + 0j, np.ma.masked,
+    np.datetime64("2026-01-01"), np.timedelta64(1, "s")])
+def test_invalid_flex_joint_stiffness_is_refused(bad):
+    case = drs.base_case_spec(ROW)
+    case["structure"]["flex_joint"][_FLEX] = bad
+    with pytest.raises(ValueError, match="flex_joint"):
+        bridge_mod.to_modular_spec(case, bridge=_bridge())
+
+
+def test_a_case_without_a_flex_joint_is_refused():
+    case = drs.base_case_spec(ROW)
+    del case["structure"]["flex_joint"]
+    with pytest.raises(ValueError, match="flex_joint"):
+        bridge_mod.to_modular_spec(case, bridge=_bridge())
+
+
+def test_smallest_positive_flex_joint_stiffness_is_written(tmp_path):
+    case = drs.base_case_spec(ROW)
+    case["structure"]["flex_joint"][_FLEX] = 0.1 * 3  # built like a caller: 0.30000000000000004
+    assert math.isclose(_generated_end_b_stiffness(tmp_path, case), 0.3, rel_tol=1e-9)

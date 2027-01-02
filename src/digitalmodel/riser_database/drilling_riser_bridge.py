@@ -34,7 +34,14 @@ dictionary in OrcaFlex units (m, te, kN):
   current. The profile needs two or more rows with increasing depth,
   non-negative factors and zero rotation, because the modular current
   carries no rotation column. A non-zero speed without a direction and a
-  profile in the case is refused.
+  profile in the case is refused;
+* the flex joint as the riser End B connection bending stiffness: the case's
+  ``flex_joint.lower_end_bending_stiffness_kn_m_per_deg`` (B01: 120, read from
+  the lower end of the example's 0.25 m "Flex Joint Rigid Piece"; kN.m/deg
+  assumed), converted to the modular schema's kN.m/rad. The rigid piece and
+  the Flex Joint buoy are lumped into the riser base: the spring acts at the
+  riser base, 0.25 m above the source's fixed point. A missing flex joint, or
+  a stiffness that is not a finite positive real (gap text included), is refused.
 
 The plan radius of the tensioner points and the top elevation are caller
 inputs (``BRIDGE_KEYS``); :func:`source_tensioner_geometry` reads them from
@@ -63,8 +70,9 @@ MODULAR_BRIDGE_GAPS = (
     "the slip joint, the drill string and the moonpool guides are not written",
     "the choke and kill lines add their effective mass only; their drag, bending and axial "
     "stiffness are not carried",
-    "the flex joint and the LMRP and BOP are not written: the riser base is a pinned seabed "
-    "anchor at the riser base height",
+    "the LMRP and BOP are not written. The riser base is a seabed anchor at the riser base "
+    "height, with the flex joint stiffness as its bending stiffness. The source's 0.25 m "
+    "flex joint rigid piece and its Flex Joint buoy are lumped into that anchor",
     "the case wave is written as one regular train 'Wave 1' (type, height, period, heading "
     "and, for a Dean stream wave, the stream function order); a case without an order gets "
     "the generator's default",
@@ -229,7 +237,8 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
             Contents density and wave height must be non-negative. Counts
             must be finite whole numbers (including 2.0), non-negative for
             choke and kill lines and positive for tensioners. The B01 ring
-            has zero volume.
+            has zero volume. The flex joint stiffness
+            (kN.m/deg) must be a finite positive real.
         bridge: Every key of ``BRIDGE_KEYS``: segment length (m), plan
             radius of the tensioner points about the riser axis (m), riser
             top elevation above mean water level (m), seabed normal and
@@ -244,7 +253,8 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
             base would lie below the seabed, or the generated link length
             is outside the cited tensioner table, or the case current has a
             non-zero speed without a direction and a profile, or a profile
-            the bridge cannot write (see the module docstring).
+            the bridge cannot write (see the module docstring), or the
+            flex joint stiffness is missing or not a finite positive real.
     """
     validate_case_spec(case)
     missing = [k for k in BRIDGE_KEYS if k not in bridge]
@@ -267,6 +277,17 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
     depth = _number("water_depth_m", env["water_depth_m"], validate.positive)
     top_z = b["top_elevation_m"]
     ring = _tensioner_ring(s.get("tensioner_ring"), top_z)
+    flex = s.get("flex_joint")
+    if not isinstance(flex, dict) or "lower_end_bending_stiffness_kn_m_per_deg" not in flex:
+        raise ValueError("structure.flex_joint.lower_end_bending_stiffness_kn_m_per_deg "
+                         "is required")
+    flex_key = "flex_joint.lower_end_bending_stiffness_kn_m_per_deg"
+    flex_kn_m_deg = _number(flex_key, flex["lower_end_bending_stiffness_kn_m_per_deg"],
+                            validate.positive)
+    # The modular schema holds kN.m/rad; its line builder writes kN.m/deg.
+    flex_kn_m_rad = flex_kn_m_deg / (math.pi / 180.0)
+    if not math.isfinite(flex_kn_m_rad):
+        raise ValueError(f"{flex_key} {flex_kn_m_deg} exceeds the numeric range")
     base_height = _number("riser base height", depth + top_z - length)
     if base_height < 0:
         raise ValueError(f"riser base {base_height:.3f} m is below the seabed: riser length "
@@ -373,7 +394,7 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
                 "end_a": {"type": "buoy", "name": _RING_NAME, "position": [0.0, 0.0, 0.0],
                           "declination": 180, "gamma": 180, "bending_stiffness": "Infinity"},
                 "end_b": {"type": "anchor", "position": [0.0, 0.0, base_height],
-                          "declination": 180},
+                          "declination": 180, "bending_stiffness": flex_kn_m_rad},
                 "sections": [{"line_type": "riser_main_tube", "length": length,
                               "segment_length": seg}],
                 "contents": {"density": mud / 1000.0},

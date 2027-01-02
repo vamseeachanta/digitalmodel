@@ -1,0 +1,1 @@
+- The drilling riser generator now writes the cited Orcina B01 flex joint stiffness (120, kN.m/deg assumed) at the riser base instead of a pinned end, and refuses a missing or invalid stiffness (#7293).
