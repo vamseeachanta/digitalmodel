@@ -17,13 +17,20 @@ Method (#1186), in the order applied:
        S(fc) = sum(W*|X|) / sum(W)   over FFT frequencies f > 0.
 
    The bandwidth coefficient b is a caller choice; no value is assumed.
+   The weight formula is assumed from the Konno and Ohmachi (1998) paper, not
+   checked against the publication: only its bibliographic record was
+   confirmed (doi:10.1785/BSSA0880010228).
 4. Combine the two horizontals, as the geometric mean sqrt(N*E) or the
    quadratic mean sqrt((N**2 + E**2)/2), and divide by the vertical
-   (Nakamura, 1989, QR of RTRI 30(1), 25-33).
+   (Nakamura, 1989, QR of RTRI 30(1), 25-33). This citation is assumed, not
+   checked against the publication: no publisher or bibliographic record of
+   the paper was confirmed.
 5. Statistics across windows treat the amplitude and f0 as lognormal (Cox,
    Cheng, Vantassel and Manuel, 2020, Geophys. J. Int. 221(3), 2170-2183):
-   median curve exp(mean(ln A)), sigma_ln = std(ln A) with ddof = 1, and the
-   same for the per-window peak frequency f0_i. f0_i is the output frequency
+   median curve exp(mean(ln A)), sigma_ln = std(ln A), and the same for the
+   per-window peak frequency f0_i. The sample standard deviation (ddof = 1) is
+   this module's choice, not taken from Cox et al. (2020), whose publisher
+   page does not state the estimator. f0_i is the output frequency
    of the largest ratio inside the caller's search band. The peak of the
    median curve inside the band is reported separately.
 

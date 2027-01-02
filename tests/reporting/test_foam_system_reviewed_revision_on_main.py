@@ -58,3 +58,17 @@ def test_reviewed_revision_is_on_main_and_holds_the_bound_bytes():
     revision = manifest["reviewed_source_revision"]
     assert kit._git("merge-base", "--is-ancestor", revision, ref).returncode == 0, \
         f"{revision} is not an ancestor of {ref}"
+
+
+def test_reviewed_revision_covers_every_package_module():
+    """Revision M (#7993): the reviewed revision checks every public module.
+
+    Revision L bound workflow.py only by a digest pin, so the reviewed revision
+    did not cover it. Every ``foam_system`` Python module must be a reviewed
+    source, so a new module cannot ship outside the check.
+    """
+    module = builder()
+    package = ROOT / module.PACKAGE
+    modules = {p.relative_to(ROOT).as_posix() for p in package.glob("*.py")}
+    assert modules, "no foam_system modules found"
+    assert modules <= set(module.SPEC.sources), sorted(modules - set(module.SPEC.sources))
