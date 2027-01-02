@@ -47,6 +47,12 @@ ALLOWED = {
     ("structural/fatigue/analysis.py", "total_damage < 0.1"): "band of the summary text",
     ("tug/stability_girting.py", "towline_force_t < crit"):
         "strict: no equilibrium heel is left at the critical towline force",
+    ("power/datacenter/abs_emergency_bilge.py", "big_enough >= BILGE_PUMP_MIN_COUNT"):
+        "count of pumps, an integer",
+    ("power/datacenter/abs_notation_survey.py", "persons <= BARGE_MAX_PERSONS"):
+        "whole number of persons, checked by _whole",
+    ("power/datacenter/abs_notation_survey.py", "capacity >= LIFERAFT_CAPACITY_SHARE * persons"):
+        "whole numbers of persons and a share of 1.00, exact",
 }
 
 
