@@ -1,0 +1,1 @@
+- `code_spread` compares one JSON case across registered code editions and reports the percentage spread, governing results and reasons in Markdown or JSON.

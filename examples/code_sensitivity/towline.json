@@ -1,0 +1,9 @@
+{
+  "module": "towline_mbl",
+  "code": "DNVGL-RU-SHIP Pt.5 Ch.10 (2020)",
+  "inputs": {
+    "bollard_pull_t": 60.0,
+    "dynamic_factor": 1.0,
+    "selected_mbl_t": 140.0
+  }
+}
