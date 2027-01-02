@@ -331,7 +331,7 @@ def test_energyplus_evaporator_flow_and_assumed_loop(
     assert result["pump_head_m"] == pytest.approx(head, abs=5e-6)
     assert result["pump_power"]["shaft_power_w"] == pytest.approx(shaft, abs=5e-5)
     assert any("IndirectAbsorptionChiller.dat" in ref for ref in result["references"])
-    assert any("hydraulic" in gap for gap in result["not_established"])
+    assert any("plant counts" in gap for gap in result["not_established"])
 
 
 def test_energyplus_previous_row_exceeds_water_range():
