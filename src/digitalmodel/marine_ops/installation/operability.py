@@ -1,9 +1,11 @@
 """Installation operability calculator.
 
 Determines Hs/Tp operational limits for a vessel from allowable crane-tip
-heave and crane-tip velocity. ``compute_operability`` does not apply the
-hook-load or tilt criteria and does not use the structure, so its boundary
-is motion-only and not structure-specific (#2131).
+heave and crane-tip velocity. By default ``compute_operability`` does not
+apply the hook-load or tilt criteria and does not use the structure, so its
+boundary is motion-only and not structure-specific (#2131). Given
+``added_mass_kg`` it also applies the hook-load factor of a fully submerged
+lift (``submerged_hook_load_factor``), which depends on the structure.
 
 Given a wave scatter diagram, computes percentage operability (weather
 window availability) for each vessel.
@@ -18,6 +20,7 @@ import numpy as np
 from collections.abc import Mapping
 from typing import Callable
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import non_negative, positive
 from .models import (
     Vessel,
     Structure,
@@ -28,8 +31,65 @@ from .crane_tip_motion import (
     crane_tip_raos,
     crane_tip_significant_motion,
     crane_tip_significant_velocity,
+    crane_tip_significant_acceleration,
 )
-from .splash_zone import splash_zone_assessment, InstallationCase
+from .splash_zone import (
+    _CHARACTERISTIC_PER_SIGNIFICANT,
+    splash_zone_assessment,
+    InstallationCase,
+)
+
+
+def submerged_hook_load_factor(
+    structure: Structure,
+    acceleration: float,
+    velocity: float,
+    added_mass_kg: float,
+    rho_w_kg_m3: float = 1025.0,
+) -> float:
+    """Hook-load factor of a fully submerged structure on a rigid wire.
+
+    DAF = 1 + F_hyd / W_sub, relative to the static submerged hook load
+    W_sub = ``structure.submerged_weight_N(rho)``, with
+    F_hyd = hypot((M + A33) a_c, 0.5 rho C_D A_p v_c^2). The mass and drag
+    peaks are a quarter period apart, so they are combined by root sum of
+    squares, in the form of the DNV-RP-H103 (2011) simplified method (clause
+    not re-checked here; assumed). a_c and v_c are 1.8 x
+    the significant (2 sigma) crane-tip vertical acceleration and velocity
+    (characteristic 3.6 sigma, as in ``splash_zone_assessment``). The
+    structure follows the crane tip: wire stretch and resonance, wave
+    kinematics at depth, rigging weight and snap loads are not included,
+    so the factor is a screening estimate and establishes no limit.
+
+    Accepted domain: ``acceleration``, ``velocity`` [m/s2, m/s, 2 sigma],
+    ``added_mass_kg`` (heave added mass A33) and ``structure.C_D`` are
+    finite real scalars >= 0; ``rho_w_kg_m3`` and
+    ``structure.A_projected_m2`` are finite and > 0; the structure fields
+    checked by ``Structure.submerged_weight_N`` as documented there.
+    Booleans, NaN, infinity, None, text, complex, datetime, timedelta and
+    masked values raise TypeError or ValueError.
+
+    Raises
+    ------
+    ValueError
+        If the submerged weight is not above zero: the structure floats and
+        has no static hook load.
+    """
+    a_c = _CHARACTERISTIC_PER_SIGNIFICANT * non_negative("acceleration", acceleration)
+    v_c = _CHARACTERISTIC_PER_SIGNIFICANT * non_negative("velocity", velocity)
+    a33 = non_negative("added_mass_kg", added_mass_kg)
+    rho = positive("rho_w_kg_m3", rho_w_kg_m3)
+    c_d = non_negative("C_D", structure.C_D)
+    area = positive("A_projected_m2", structure.A_projected_m2)
+    w_sub = structure.submerged_weight_N(rho)
+    if not w_sub > 0.0:
+        raise ValueError(
+            f"submerged weight {w_sub!r} N is not above zero: no static hook load"
+        )
+    mass = float(structure.mass_air_kg)
+    f_mass = (mass + a33) * a_c
+    f_drag = 0.5 * rho * c_d * area * v_c**2
+    return 1.0 + float(np.hypot(f_mass, f_drag)) / w_sub
 
 
 def hs_limit_for_criterion(
@@ -85,19 +145,29 @@ def compute_operability(
     criteria: InstallationCriteria,
     tp_range_s: np.ndarray,
     heading_deg: float = 0.0,
+    *,
+    added_mass_kg: float | None = None,
+    rho_w_kg_m3: float = 1025.0,
 ) -> OperabilityResult:
-    """Compute motion-only Hs limits and the governing motion criterion.
+    """Compute Hs limits per Tp and the governing criterion.
 
     For each Tp in the range, finds the maximum Hs at which crane-tip heave
     and crane-tip velocity are within ``criteria``. The governing criterion
     is whichever gives the lower mean limit.
 
-    The boundary is not structure-specific. ``structure`` is accepted for
-    the call signature but not used, and ``criteria.max_hook_load_factor``
-    and ``criteria.max_tilt_deg`` are not applied, so structures of
-    different mass, size or buoyancy give the same limits (#2131).
-    ``details`` records this in ``criteria_applied``,
+    By default the boundary is not structure-specific. ``structure`` is
+    accepted for the call signature but not used, and
+    ``criteria.max_hook_load_factor`` and ``criteria.max_tilt_deg`` are not
+    applied, so structures of different mass, size or buoyancy give the same
+    limits (#2131). ``details`` records this in ``criteria_applied``,
     ``criteria_not_applied`` and ``structure_dependent`` (False).
+
+    With ``added_mass_kg`` (heave added mass A33 of ``structure``, finite
+    and >= 0) the Hs limit also keeps ``submerged_hook_load_factor`` within
+    ``criteria.max_hook_load_factor`` for the fully submerged phase, with
+    ``rho_w_kg_m3`` (finite, > 0). ``details`` then holds
+    ``hs_limits_hook_load`` and ``structure_dependent`` is True; the tilt
+    criterion is still not applied. Splash-zone loads are not covered.
 
     Parameters
     ----------
@@ -117,6 +187,10 @@ def compute_operability(
     OperabilityResult
         Hs limits, governing criterion, and details.
     """
+    rho_w_kg_m3 = positive("rho_w_kg_m3", rho_w_kg_m3)
+    hook_load = added_mass_kg is not None
+    if hook_load:
+        added_mass_kg = non_negative("added_mass_kg", added_mass_kg)
     frequencies = _finite_real_1d(vessel.rao_frequencies, "rao_frequencies")
     if frequencies.size < 2 or np.any(np.diff(frequencies) <= 0):
         raise ValueError("rao_frequencies needs at least two strictly increasing values")
@@ -136,6 +210,7 @@ def compute_operability(
     # Evaluate Hs limits for each criterion across Tp range
     hs_limits_heave = np.zeros(len(tp_range_s))
     hs_limits_velocity = np.zeros(len(tp_range_s))
+    hs_limits_hook = np.zeros(len(tp_range_s))
 
     for i, tp in enumerate(tp_range_s):
         # Criterion 1: Crane tip heave
@@ -174,17 +249,36 @@ def compute_operability(
             vessel, heading_deg, velocity_fn, criteria.max_crane_tip_velocity_m_s, tp_s=tp
         )
 
+        if hook_load:
+            # Criterion 3 (opt-in): submerged hook-load factor
+            def hook_fn(hs: float, _tp=tp) -> float:
+                """Submerged hook-load factor for a given Hs."""
+                acc = crane_tip_significant_acceleration(
+                    heave_rao, hs, _tp, vessel.rao_frequencies
+                )
+                vel = crane_tip_significant_velocity(
+                    heave_rao, hs, _tp, vessel.rao_frequencies
+                )
+                return submerged_hook_load_factor(
+                    structure, acc, vel, added_mass_kg, rho_w_kg_m3
+                )
+
+            hs_limits_hook[i] = hs_limit_for_criterion(
+                vessel, heading_deg, hook_fn, criteria.max_hook_load_factor, tp_s=tp
+            )
+
+    limits = {
+        "crane_tip_heave": hs_limits_heave,
+        "crane_tip_velocity": hs_limits_velocity,
+    }
+    if hook_load:
+        limits["hook_load_factor"] = hs_limits_hook
+
     # Governing = minimum of all criteria
-    hs_combined = np.minimum(hs_limits_heave, hs_limits_velocity)
+    hs_combined = np.minimum.reduce(list(limits.values()))
 
-    # Determine governing criterion (which is more restrictive on average)
-    mean_heave_limit = np.mean(hs_limits_heave)
-    mean_velocity_limit = np.mean(hs_limits_velocity)
-
-    if mean_heave_limit <= mean_velocity_limit:
-        governing = "crane_tip_heave"
-    else:
-        governing = "crane_tip_velocity"
+    # Governing criterion: lowest mean limit; a tie keeps the earlier one
+    governing = min(limits, key=lambda k: float(np.mean(limits[k])))
 
     # DNV-ST-N001 alpha factor, in (0, 1] (checked by InstallationCriteria):
     # the forecast Hs limit is alpha x the operational limit.
@@ -192,23 +286,32 @@ def compute_operability(
 
     hs_limit = float(np.min(hs_combined))
 
+    applied = ("max_crane_tip_heave_m", "max_crane_tip_velocity_m_s")
+    not_applied = ("max_hook_load_factor", "max_tilt_deg")
+    details = {
+        "hs_limits_heave": hs_limits_heave,
+        "hs_limits_velocity": hs_limits_velocity,
+    }
+    if hook_load:
+        applied += ("max_hook_load_factor",)
+        not_applied = ("max_tilt_deg",)
+        details["hs_limits_hook_load"] = hs_limits_hook
+        details["added_mass_kg"] = added_mass_kg
+        details["rho_w_kg_m3"] = rho_w_kg_m3
+
     return OperabilityResult(
         hs_limit_m=hs_limit,
         tp_limits_s=hs_combined,
         governing_criterion=governing,
         operability_pct=0.0,  # Set by weather_window_operability()
         details={
-            "hs_limits_heave": hs_limits_heave,
-            "hs_limits_velocity": hs_limits_velocity,
+            **details,
             "hs_combined": hs_combined,
             "heading_deg": heading_deg,
             "tp_range_s": tp_range_s,
-            "criteria_applied": (
-                "max_crane_tip_heave_m",
-                "max_crane_tip_velocity_m_s",
-            ),
-            "criteria_not_applied": ("max_hook_load_factor", "max_tilt_deg"),
-            "structure_dependent": False,
+            "criteria_applied": applied,
+            "criteria_not_applied": not_applied,
+            "structure_dependent": hook_load,
         },
     )
 
