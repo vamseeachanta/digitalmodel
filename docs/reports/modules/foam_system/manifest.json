@@ -9,7 +9,7 @@
   "generator": "scripts/reports/build_foam_system_module_report.py",
   "generator_sha256": "ac3518c9ce80d55aab43886c6ebdbf29ba7ff25962ca0f130d7ebfad14056f38",
   "kit": "scripts/reports/module_report_kit.py",
-  "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
+  "kit_sha256": "cd9a859b2a33286344620db1051d59abff3bd4e826aa01eb00578683acc21882",
   "reviewed_source_revision": "7d4f22b0a3fcee59bbc253dce00db71a09512457",
   "schema_version": 1,
   "sources": {

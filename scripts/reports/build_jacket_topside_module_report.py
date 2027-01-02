@@ -15,8 +15,12 @@ import json
 import math
 from pathlib import Path
 import re
+import sys
 
 ROOT = Path(__file__).resolve().parents[2]
+KIT = ROOT / "scripts/reports/module_report_kit.py"
+sys.path.insert(0, str(KIT.parent))
+import module_report_kit as kit  # noqa: E402
 PACKAGE = "src/digitalmodel/structural/jacket_topside"
 REVIEWED_REVISION = "9ad87344bcc8a71591a5a9f86344291d9e6e870e"
 PACK = f"{PACKAGE}/docs/agent-pack.md"
@@ -468,7 +472,11 @@ def build(scratch, output_dir):
         "generator_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         "sources": {path: hashlib.sha256((ROOT / path).read_bytes()).hexdigest() for path in SOURCES},
         "artifacts": {name: hashlib.sha256((output_dir / name).read_bytes()).hexdigest() for name in outputs},
+        "kit": KIT.relative_to(ROOT).as_posix(),
+        "kit_sha256": hashlib.sha256(KIT.read_bytes()).hexdigest(),
     }
+    # Keep the reviewed digests while a pull request changes a bound source (#9788).
+    manifest.update(kit.review_baseline("jacket_topside", REVIEWED_REVISION, manifest["sources"]))
     (output_dir / "manifest.json").write_text(json_text(manifest), encoding="utf-8", newline="\n")
 
 

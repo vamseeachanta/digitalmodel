@@ -38,7 +38,8 @@ def main_ref(kit):
 
 
 def holds_bound_bytes(kit, ref, manifest):
-    for path, digest in manifest["sources"].items():
+    # A pull request changing a bound source keeps the reviewed digests (#9788).
+    for path, digest in kit.reviewed_digests(manifest)[0].items():
         shown = kit._git("show", f"{ref}:{path}")
         if shown.returncode or hashlib.sha256(shown.stdout).hexdigest() != digest:
             return False

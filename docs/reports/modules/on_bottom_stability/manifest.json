@@ -9,7 +9,7 @@
   "generator": "scripts/reports/build_on_bottom_stability_module_report.py",
   "generator_sha256": "adf0dca198a4271bf682ea82d9219874024559eaa76bca1f119de6149f220a4a",
   "kit": "scripts/reports/module_report_kit.py",
-  "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
+  "kit_sha256": "cd9a859b2a33286344620db1051d59abff3bd4e826aa01eb00578683acc21882",
   "reviewed_source_revision": "3bf22882c8eca0153300680b09f1d3da557e6412",
   "schema_version": 1,
   "sources": {

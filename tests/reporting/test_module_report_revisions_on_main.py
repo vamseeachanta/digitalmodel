@@ -8,7 +8,8 @@ that names one fails in any checkout holding only main's history. The PR gate
 checks ancestry for every explicit pin. For reports with byte checks it
 checks the builder inputs against both the delivery and the named revision.
 Package checks cover src/ while exact checks include scenarios, tests and style
-files. Only reports with a separate review contract can list later changes.
+files. A report may keep its reviewed digests and list the paths changed
+since, but only the change that modifies a path may add it to that list.
 The builder or its config must name the same revision. An intervening rebuild
 on main is usable only if the PR leaves its manifest and bound inputs untouched
 and adds no new files selected by the builder.
@@ -37,7 +38,6 @@ EXACT_REPORTS = {
     "process_piping", "subsea_pipeline", "technical_safety", "umbilicals", "well_access",
 }
 BYTE_CHECKED = EXACT_REPORTS.union(REPORTS)
-BASELINE_REPORTS = {"process_piping", "structural_analysis", "subsea_trees_connectors"}
 BEFORE_REBIND = "6e4f409e2ad4"  # #9750, before this PR corrects the well-access pin
 
 
@@ -184,6 +184,7 @@ def check_report_revisions(root):
     commits = set(history.stdout.splitlines())
     invalid = []
     manifests = list(report_manifests(root))
+    modified = modified_paths(root)
     origins = {Path(path).parent.name: origin for path, _, origin in manifests
                if Path(path).parent.name in BYTE_CHECKED and path.startswith("docs/reports/modules/")}
     declared = {**declared_inputs(root, {name for name, origin in origins.items() if origin == "tree"}),
@@ -220,24 +221,33 @@ def check_report_revisions(root):
         invalid.extend(f"{path} does not bind {source} declared by its builder"
                        for source in inputs if source not in current)
 
-        reviewed = current
-        if name in BASELINE_REPORTS:
-            if "changed_since_review" in report and "reviewed_sources" not in report:
-                invalid.append(f"{path} lists changed_since_review without reviewed_sources")
-            reviewed = report.get("reviewed_sources", current)
-            if not isinstance(reviewed, dict) or reviewed.keys() != current.keys():
-                scope = "bound" if name in EXACT_REPORTS else "package"
+        # A PR that changes a bound source keeps the reviewed main commit. Its
+        # rebuild records the reviewed digests and lists the changed paths.
+        reviewed, listed = current, []
+        if "changed_since_review" in report and "reviewed_sources" not in report:
+            invalid.append(f"{path} lists changed_since_review without reviewed_sources")
+        if "reviewed_sources" in report:
+            reviewed = report["reviewed_sources"]
+            listed = report.get("changed_since_review", [])
+            scope = "bound" if name in EXACT_REPORTS else "package"
+            if not isinstance(listed, list) or not all(isinstance(p, str) for p in listed):
+                invalid.append(f"{path} changed_since_review must list paths")
+                continue
+            # Only a path added since the review may lack a reviewed digest.
+            if not isinstance(reviewed, dict) or not set(reviewed) <= set(current) or any(
+                    source not in reviewed and (source not in listed or holds_path(root, revision, source))
+                    for source in current):
                 invalid.append(f"{path} review must cover every {scope} source")
                 continue
-            changed = sorted(source for source in current if current[source] != reviewed[source])
-            listed = report.get("changed_since_review", [])
-            if (not isinstance(listed, list) or not all(isinstance(p, str) for p in listed)
-                    or sorted(listed) != changed):
+            changed = sorted(source for source in current if current[source] != reviewed.get(source))
+            if sorted(listed) != changed:
                 invalid.append(f"{path} changed_since_review must list {changed}")
-        elif "reviewed_sources" in report or "changed_since_review" in report:
-            invalid.append(f"{path} does not support a separate reviewed baseline")
+            # A later PR cannot relabel drift that it did not make (#9583, #7331).
+            unmade = sorted(set(listed) - set(base_listed(root, path)) - modified[origin])
+            if unmade:
+                invalid.append(f"{path} changed_since_review lists {unmade}, which this change does not modify")
 
-        for source, digest in reviewed.items():
+        for source in current:
             if not source.strip() or "\0" in source or Path(source).is_absolute() or ".." in Path(source).parts:
                 invalid.append(f"{path} invalid source path {source!r}")
                 continue
@@ -250,14 +260,50 @@ def check_report_revisions(root):
                 data = file.read_bytes() if file.is_relative_to(root) and file.is_file() else None
             if data is None or not isinstance(current[source], str) or _digest(data) != current[source]:
                 invalid.append(f"{path} delivery does not match {source}")
+            if source not in reviewed:
+                continue
+            digest = reviewed[source]
             blob = subprocess.run(["git", "cat-file", "blob", f"{revision}:{source}"], cwd=root, capture_output=True)
             if blob.returncode or not isinstance(digest, str) or _digest(blob.stdout) != digest:
                 invalid.append(f"{path} {revision} does not hold {source} at SHA-256 {digest}")
     assert not invalid, (
         "A squash merge drops branch commits. Set the builder or config to the full SHA "
-        "of an origin/main commit holding the reviewed sources, or use source digests "
-        "where supported, then rebuild these reports. " + ", ".join(invalid)
+        "of an origin/main commit holding the reviewed sources, then rebuild these reports. "
+        "A pull request that changes a bound source keeps the reviewed revision and rebuilds: "
+        "the manifest then records reviewed_sources, the digests at that revision, and lists "
+        "the changed paths in changed_since_review. After the merge, rebind to the squash "
+        "commit and rebuild to clear both. " + ", ".join(invalid)
     )
+
+
+def holds_path(root, revision, source):
+    """True when a full commit ID string names a commit holding a relative path string."""
+    return subprocess.run(["git", "cat-file", "-e", f"{revision}:{source}"], cwd=root,
+                          capture_output=True).returncode == 0
+
+
+def base_listed(root, path):
+    """changed_since_review of a manifest path at the merge base of HEAD and main, else []."""
+    base = subprocess.check_output(["git", "merge-base", "HEAD", MAIN], cwd=root, text=True).strip()
+    shown = subprocess.run(["git", "show", f"{base}:{path}"], cwd=root, capture_output=True)
+    if shown.returncode:
+        return []
+    try:
+        listed = json.loads(shown.stdout).get("changed_since_review", [])
+    except (ValueError, AttributeError):
+        return []
+    return [p for p in listed if isinstance(p, str)] if isinstance(listed, list) else []
+
+
+def modified_paths(root):
+    """Paths changed since the merge base: by the checkout ("tree") and by main ("main")."""
+    base = subprocess.check_output(["git", "merge-base", "HEAD", MAIN], cwd=root, text=True).strip()
+
+    def names(*args):
+        return set(subprocess.check_output(["git", *args, "-z"], cwd=root, text=True).split("\0")[:-1])
+
+    tree = names("diff", "--name-only", "--no-renames", base) | names("ls-files", "--others", "--exclude-standard")
+    return {"tree": tree, "main": names("diff", "--name-only", "--no-renames", base, MAIN)}
 
 
 def test_report_revisions_survive_squash():
@@ -519,8 +565,9 @@ def test_gate_rejects_separate_well_access_baseline(replay):
     manifest["reviewed_sources"] = reviewed
     manifest["changed_since_review"] = [p for p in sources if sources[p] != reviewed[p]]
     assert len(manifest["changed_since_review"]) == 7
-    with pytest.raises(AssertionError, match="does not hold .*intervention_rates.py"):
+    with pytest.raises(AssertionError, match="which this change does not modify") as failure:
         replay("well_access", manifest)
+    assert "intervention_rates.py" in str(failure.value)
 
 
 def kit():
@@ -871,3 +918,154 @@ def test_exact_report_with_reviewed_baseline(tmp_path, extra, match):
     else:
         with pytest.raises(AssertionError, match=match):
             check_report_revisions(tmp_path)
+
+
+A2 = _digest(b"a = 2\n")
+
+
+def _code_change(revision, reviewed=None, changed=("src/pkg/a.py",), sources=None):
+    """Manifest after a PR changes src/pkg/a.py and rebuilds with the pin kept."""
+    manifest = _exact(revision, {"src/pkg/a.py": A2, "src/pkg/b.py": B} if sources is None else sources)
+    if reviewed is not False:
+        manifest["reviewed_sources"] = {"src/pkg/a.py": A, "src/pkg/b.py": B} if reviewed is None else reviewed
+        manifest["changed_since_review"] = list(changed)
+    return manifest
+
+
+def _commit(tmp_path, message):
+    subprocess.check_call(["git", "add", "-A"], cwd=tmp_path)
+    subprocess.check_call(["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                           "-c", "commit.gpgsign=false", "commit", "-qm", message], cwd=tmp_path)
+    head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=tmp_path, text=True).strip()
+    subprocess.check_call(["git", "update-ref", MAIN, head], cwd=tmp_path)
+    return head
+
+
+@pytest.mark.parametrize("report", ["jacket_topside", "drilling", "subsea_pipeline", "well_access", "capping_stack"])
+def test_code_change_with_rebuild_passes_then_rebinds(tmp_path, report):
+    """One PR changes a bound source and rebuilds; a later rebind clears the baseline (#9788)."""
+    declared = ("src/pkg/a.py", "src/pkg/b.py")
+    path = _gate_repo(tmp_path, report, _code_change, declared=declared)
+    (tmp_path / "src/pkg/a.py").write_bytes(b"a = 2\n")
+    check_report_revisions(tmp_path)
+
+    # Squash onto main. A later PR that leaves the report alone still passes.
+    squash = _commit(tmp_path, "squash")
+    check_report_revisions(tmp_path)
+
+    # Rebind to the squash commit: builder and manifest move together, baseline dropped.
+    builder = tmp_path / f"scripts/reports/build_{report}_module_report.py"
+    builder.write_text(f"REVIEWED_REVISION = {squash!r}\nSOURCES = {list(declared)!r}\n", encoding="utf-8")
+    path.write_text(json.dumps(_code_change(squash, reviewed=False)), encoding="utf-8")
+    check_report_revisions(tmp_path)
+
+
+@pytest.mark.parametrize("manifest,match", [
+    pytest.param(lambda r: _code_change(r, reviewed=False), "does not hold src/pkg/a.py", id="keep-pin-only"),
+    pytest.param(lambda r: {"sources": {"src/pkg/a.py": A2, "src/pkg/b.py": B}},
+                 "has no reviewed_source_revision", id="digest-only"),
+    pytest.param(lambda r: _code_change(r, changed=()), "changed_since_review must list", id="unlisted"),
+    pytest.param(lambda r: _code_change(r, reviewed={"src/pkg/a.py": A2, "src/pkg/b.py": B}),
+                 "does not hold src/pkg/a.py", id="reviewed-is-new-bytes"),
+    pytest.param(lambda r: _code_change(r, reviewed={"src/pkg/b.py": B}), "cover every bound source",
+                 id="reviewed-omits-existing-file"),
+    pytest.param(lambda r: _code_change(r, changed=[float("nan")]), "must list paths", id="nan-entry"),
+    pytest.param(lambda r: _code_change(r, reviewed=float("nan")), "cover every bound source", id="nan-baseline"),
+])
+def test_code_change_route_refuses_incomplete_records(tmp_path, manifest, match):
+    _gate_repo(tmp_path, "jacket_topside", manifest, declared=("src/pkg/a.py", "src/pkg/b.py"))
+    (tmp_path / "src/pkg/a.py").write_bytes(b"a = 2\n")
+    with pytest.raises(AssertionError, match=match):
+        check_report_revisions(tmp_path)
+
+
+def test_pr_cannot_list_drift_it_did_not_make(tmp_path):
+    """Main changed a.py after the pin. A later PR may not relabel it as changed since review."""
+    path = _gate_repo(tmp_path, "jacket_topside", _exact, declared=("src/pkg/a.py", "src/pkg/b.py"))
+    revision = json.loads(path.read_text(encoding="utf-8"))["reviewed_source_revision"]
+    _commit(tmp_path, "report")
+    (tmp_path / "src/pkg/a.py").write_bytes(b"a = 2\n")
+    _commit(tmp_path, "unreviewed code change on main")
+    path.write_text(json.dumps(_code_change(revision)), encoding="utf-8")
+    with pytest.raises(AssertionError, match=r"lists \['src/pkg/a.py'\], which this change does not modify"):
+        check_report_revisions(tmp_path)
+
+
+@pytest.mark.parametrize("tracked", [True, False])
+def test_code_change_may_add_a_bound_source(tmp_path, tracked):
+    """A path new since the review has no reviewed digest and is listed as changed."""
+    C = _digest(b"c = 1\n")
+    declared = ("src/pkg/a.py", "src/pkg/b.py", "src/pkg/c.py")
+    _gate_repo(tmp_path, "jacket_topside", lambda r: _code_change(
+        r, sources={"src/pkg/a.py": A, "src/pkg/b.py": B, "src/pkg/c.py": C},
+        reviewed={"src/pkg/a.py": A, "src/pkg/b.py": B}, changed=["src/pkg/c.py"]), declared=declared)
+    (tmp_path / "src/pkg/c.py").write_bytes(b"c = 1\n")
+    if tracked:
+        subprocess.check_call(["git", "add", "src/pkg/c.py"], cwd=tmp_path)
+    check_report_revisions(tmp_path)
+
+
+def _kit_repo(tmp_path, monkeypatch):
+    """A fresh kit whose ROOT is a temporary Git repository with one commit."""
+    module = kit()
+    monkeypatch.setattr(module, "ROOT", tmp_path)
+    (tmp_path / "src/pkg").mkdir(parents=True)
+    (tmp_path / "src/pkg/a.py").write_bytes(b"a = 1\n")
+    subprocess.check_call(["git", "init", "-q"], cwd=tmp_path)
+    return module, _commit(tmp_path, "sources")
+
+
+def test_kit_carries_the_reviewed_baseline(tmp_path, monkeypatch):
+    module, revision = _kit_repo(tmp_path, monkeypatch)
+    committed = tmp_path / "docs/reports/modules/x/manifest.json"
+    committed.parent.mkdir(parents=True)
+    committed.write_text(json.dumps({"reviewed_source_revision": revision, "sources": {"src/pkg/a.py": A}}))
+    C = _digest(b"c = 1\n")
+    assert module.review_baseline("x", revision, {"src/pkg/a.py": A}) == {}
+    first = module.review_baseline("x", revision, {"src/pkg/a.py": A2, "src/pkg/c.py": C})
+    assert first == {"reviewed_sources": {"src/pkg/a.py": A}, "changed_since_review": ["src/pkg/a.py", "src/pkg/c.py"]}
+    # A second rebuild reads its own manifest and keeps the same baseline.
+    committed.write_text(json.dumps({"reviewed_source_revision": revision,
+                                     "sources": {"src/pkg/a.py": A2, "src/pkg/c.py": C}, **first}))
+    assert module.review_baseline("x", revision, {"src/pkg/a.py": A2, "src/pkg/c.py": C}) == first
+    # Reverting the change, rebinding or a missing or malformed manifest records nothing.
+    assert module.review_baseline("x", revision, {"src/pkg/a.py": A}) == {}
+    assert module.review_baseline("x", "f" * 40, {"src/pkg/a.py": A2}) == {}
+    assert module.review_baseline("missing", revision, {"src/pkg/a.py": A2}) == {}
+    committed.write_text("[1, 2]")
+    assert module.review_baseline("x", revision, {"src/pkg/a.py": A2}) == {}
+    committed.write_text("{not json")
+    assert module.review_baseline("x", revision, {"src/pkg/a.py": A2}) == {}
+
+
+def test_kit_checks_the_reviewed_baseline_at_the_revision(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    module, revision = _kit_repo(tmp_path, monkeypatch)
+    spec = SimpleNamespace(reviewed_revision=revision, sources=["src/pkg/a.py", "src/pkg/c.py"])
+    C = _digest(b"c = 1\n")
+    manifest = {"reviewed_source_revision": revision, "sources": {"src/pkg/a.py": A2, "src/pkg/c.py": C},
+                "reviewed_sources": {"src/pkg/a.py": A}, "changed_since_review": ["src/pkg/a.py", "src/pkg/c.py"]}
+    module.check_reviewed_revision(spec, manifest)
+    assert module.reviewed_digests(manifest) == ({"src/pkg/a.py": A}, ["src/pkg/a.py", "src/pkg/c.py"])
+    for bad, match in [
+        ({"reviewed_sources": {"src/pkg/a.py": A2}}, "changed_since_review must list"),
+        ({"reviewed_sources": {"src/pkg/a.py": A2, "src/pkg/c.py": C}, "changed_since_review": []},
+         "has SHA-256"),
+        ({"changed_since_review": ["src/pkg/a.py"]}, "changed_since_review must list"),
+        ({"reviewed_sources": None}, "reviewed_sources must map"),
+        ({"reviewed_sources": float("nan")}, "reviewed_sources must map"),
+        ({"reviewed_sources": {"src/pkg/a.py": A, "src/pkg/z.py": A}}, "reviewed_sources must map"),
+        ({"changed_since_review": "src/pkg/a.py"}, "must list paths"),
+        ({"changed_since_review": [None, "src/pkg/c.py"]}, "must list paths"),
+        ({"changed_since_review": [float("nan")]}, "must list paths"),
+    ]:
+        with pytest.raises(AssertionError, match=match):
+            module.check_reviewed_revision(spec, {**manifest, **bad})
+    # A path that exists at the revision needs a reviewed digest.
+    spec.sources = ["src/pkg/a.py"]
+    with pytest.raises(AssertionError, match="has no reviewed digest"):
+        module.check_reviewed_revision(spec, {**manifest, "reviewed_sources": {}})
+    for sources in (None, float("nan"), [], "text"):
+        with pytest.raises(AssertionError, match="manifest sources must map"):
+            module.reviewed_digests({"sources": sources})

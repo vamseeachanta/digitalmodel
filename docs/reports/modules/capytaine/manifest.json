@@ -12,7 +12,7 @@
   "generator": "scripts/reports/build_capytaine_module_report.py",
   "generator_sha256": "ae73f543cc4e3b170b5453fa46cbf0cf9920199141ab8768506201776cebff66",
   "kit": "scripts/reports/module_report_kit.py",
-  "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
+  "kit_sha256": "cd9a859b2a33286344620db1051d59abff3bd4e826aa01eb00578683acc21882",
   "reviewed_source_revision": "ba85b4ddf9061487e6171899ac099076a17f5086",
   "reviewed_sources": {
     "src/digitalmodel/hydrodynamics/capytaine/__init__.py": "03901c2bc43967bb4e974e1c81bb316d1e1a64d91039a6cd1c683464be146266",
