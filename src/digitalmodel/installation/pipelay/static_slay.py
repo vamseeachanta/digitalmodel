@@ -14,7 +14,8 @@ no pressure or ovalisation effect on the moment-curvature relation. The firing
 line is horizontal and the lay tension acts along it. Results are a screening
 estimate; they are not installation qualification.
 
-Checks (``tests/installation/pipelay/test_static_slay.py``):
+Checks (``tests/installation/test_static_slay_9813.py`` and
+``tests/installation/test_static_slay.py``):
 
 * closed form: in deep water the sagbend curvature tends to the natural-catenary
   touchdown curvature w/H (the limit of the stiffened catenary as the bending
@@ -33,6 +34,7 @@ a self-convergence check.
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass, replace
 
 import numpy as np
@@ -117,6 +119,40 @@ def _case(*, outer_diameter_m, wall_thickness_m, smys_pa, water_depth_m, stinger
           tension_n, submerged_weight_n_per_m, coating_thickness_m, coating_density_kg_m3,
           stinger_exit_angle_deg, firing_line_height_m, youngs_modulus_pa,
           hardening_exponent, seabed_stiffness_n_per_m2) -> SlayCase:
+    """Build one case; every input is checked with ``digitalmodel.common.validate``.
+
+    Accepted domain: OD, wall, SMYS, E, depth, stinger radius, tension and
+    seabed stiffness finite and positive; coating thickness, coating density and
+    firing-line height finite and non-negative; submerged weight positive or
+    None; hardening exponent positive (the section needs at least 3) or None;
+    exit angle strictly between 0 and 90 degrees or None. The stinger tip must
+    lie above the seabed, with a rounding allowance of 1e-9 of the drop.
+    """
+    for name, value in (("outer_diameter_m", outer_diameter_m),
+                        ("wall_thickness_m", wall_thickness_m), ("smys_pa", smys_pa),
+                        ("water_depth_m", water_depth_m),
+                        ("stinger_radius_m", stinger_radius_m), ("tension_n", tension_n),
+                        ("youngs_modulus_pa", youngs_modulus_pa),
+                        ("seabed_stiffness_n_per_m2", seabed_stiffness_n_per_m2)):
+        _v.positive(name, value)
+    for name, value in (("coating_thickness_m", coating_thickness_m),
+                        ("coating_density_kg_m3", coating_density_kg_m3),
+                        ("firing_line_height_m", firing_line_height_m)):
+        _v.non_negative(name, value)
+    if submerged_weight_n_per_m is not None:
+        _v.positive("submerged_weight_n_per_m", submerged_weight_n_per_m)
+    if hardening_exponent is not None:
+        _v.positive("hardening_exponent", hardening_exponent)
+    if stinger_exit_angle_deg is not None:
+        angle = _v.in_range("stinger_exit_angle_deg", stinger_exit_angle_deg, 0, 90,
+                            low_inclusive=False, high_inclusive=False)
+        drop = float(stinger_radius_m) * (1 - math.cos(math.radians(angle)))
+        clearance = float(water_depth_m) + float(firing_line_height_m)
+        # R (1 - cos 60 deg) computes as 99.99999999999997 for R = 200 m: a tip
+        # exactly on the bed must not pass on a rounding error.
+        if drop >= clearance or math.isclose(drop, clearance, rel_tol=1e-9):
+            raise ValueError("stinger tip must clear the seabed: R (1 - cos angle) "
+                             "reaches the water depth plus the firing-line height")
     section = PipeSection(outer_diameter_m, wall_thickness_m, smys_pa, youngs_modulus_pa,
                           hardening_exponent)
     weight_in_air = None
@@ -402,3 +438,101 @@ def strain_table(*, sizes_in=TABLE_SIZES_IN, depths_m=TABLE_DEPTHS_M,
                     "touchdown_distance_m": round(r.touchdown_distance_m, 1),
                 })
     return rows
+
+
+def _peak_strain(result: StaticSlayResult) -> float:
+    """Largest of the overbend, tip (magnitude) and sagbend strains."""
+    tip = 0.0 if result.tip_strain is None else abs(result.tip_strain)
+    return max(result.overbend_strain, tip, result.sagbend_strain)
+
+
+MAX_GRID_POINTS = 10_000  # each solve takes about 0.1 s
+
+
+def first_passing_tension(*, strain_limit: float, lower_n: float, upper_n: float,
+                          step_n: float, tolerance_n: float | None = None,
+                          **pipe) -> StaticSlayResult | None:
+    """First lay tension on an ascending grid whose peak strain meets the limit.
+
+    The grid is ``lower_n + i * step_n`` for i = 0, 1, ..., with ``upper_n``
+    as the last point. The peak strain is the largest of the overbend, tip
+    (magnitude) and sagbend strains, so unlike :func:`required_tension` the
+    overbend and tip count too. No monotonicity is assumed; a pass band
+    narrower than ``step_n`` can be missed. Only when ``tolerance_n`` is given
+    is the first fail/pass interval bisected to it, keeping the passing side;
+    without it the answer is a grid point. None means no grid point passed.
+    Solver errors propagate. ``pipe`` takes the keyword arguments of
+    :func:`static_slay` except ``tension_n``.
+
+    Accepted domain (``digitalmodel.common.validate``): strain limit, bounds,
+    step and tolerance finite and positive, ``lower_n <= upper_n``, at most
+    10,000 grid points.
+    """
+    limit = _v.positive("strain_limit", strain_limit)
+    lo = _v.positive("lower_n", lower_n)
+    hi = _v.positive("upper_n", upper_n)
+    step = _v.positive("step_n", step_n)
+    tol = None if tolerance_n is None else _v.positive("tolerance_n", tolerance_n)
+    if "tension_n" in pipe:
+        raise TypeError("first_passing_tension takes no tension_n")
+    if lo > hi:
+        raise ValueError("lower_n must not exceed upper_n")
+    count = math.ceil((hi - lo) / step) + 1
+    if lo + step <= lo or count > MAX_GRID_POINTS:
+        raise ValueError(f"step_n gives more than {MAX_GRID_POINTS} grid points")
+    failed = None
+    for i in range(count):
+        result = static_slay(tension_n=min(lo + i * step, hi), **pipe)
+        if _peak_strain(result) <= limit:
+            if tol is not None and failed is not None:
+                while result.top_tension_n - failed > tol:
+                    mid = failed + (result.top_tension_n - failed) / 2
+                    if not failed < mid < result.top_tension_n:
+                        raise ValueError("tolerance_n is below floating-point resolution")
+                    trial = static_slay(tension_n=mid, **pipe)
+                    if _peak_strain(trial) <= limit:
+                        result = trial
+                    else:
+                        failed = mid
+            return result
+        failed = result.top_tension_n
+    return None
+
+
+@dataclass(frozen=True)
+class StrainLookup:
+    """Results keyed by (water depth m, lay tension N), with the peak-strain range."""
+
+    rows: dict
+    minimum_peak_strain: float
+    maximum_peak_strain: float
+
+
+def strain_lookup(*, water_depth_m: float, tension_n: float, depths_m, tensions_n,
+                  **pipe) -> StrainLookup:
+    """Solve every depth x tension pair; the user's own point is always included.
+
+    ``depths_m`` and ``tensions_n`` are one-dimensional iterables (empty is
+    allowed). The peak strain is the largest of overbend, tip magnitude and
+    sagbend. ``pipe`` takes the other keyword arguments of :func:`static_slay`.
+
+    Accepted domain (``digitalmodel.common.validate``): the user's depth and
+    tension finite and positive; axis values finite and positive
+    (``finite_values``); booleans, masked, missing, complex, date and text
+    values are refused.
+    """
+    depths = {_v.positive("water_depth_m", water_depth_m)}
+    tensions = {_v.positive("tension_n", tension_n)}
+    for name, axis, points in (("depths_m", depths_m, depths),
+                               ("tensions_n", tensions_n, tensions)):
+        if isinstance(axis, (str, bytes, bytearray, memoryview)) or not isinstance(
+                axis, Iterable):
+            raise TypeError(f"{name} must be an iterable of numbers")
+        values = _v.finite_values(name, axis if isinstance(axis, np.ndarray) else tuple(axis))
+        if values.ndim != 1 or np.any(values <= 0):
+            raise ValueError(f"{name} must be a one-dimensional axis of positive values")
+        points.update(float(v) for v in values.tolist())
+    rows = {(d, t): static_slay(water_depth_m=d, tension_n=t, **pipe)
+            for d in sorted(depths) for t in sorted(tensions)}
+    peaks = [_peak_strain(r) for r in rows.values()]
+    return StrainLookup(rows, min(peaks), max(peaks))

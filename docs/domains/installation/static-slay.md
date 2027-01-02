@@ -75,6 +75,49 @@ closed-form, conservation and self-convergence comparators.
 
 **Run time:** about 0.05 s for one case (test asserts under 1 s).
 
+## Tension search on all stations and depth-tension lookup
+
+`first_passing_tension` steps the lay tension up a grid, `lower_n`,
+`lower_n + step_n`, ... up to `upper_n` (always included), and returns the first
+result whose peak strain, the largest of the overbend, tip (magnitude) and
+sagbend strains, meets `strain_limit`. `required_tension` solves the sagbend
+only; this search also counts the overbend and the tip. It assumes no
+monotonic trend, so a pass band narrower than the step can be missed. Without
+`tolerance_n` the answer is a grid point. With it, the first fail/pass interval
+is bisected to that width, keeping the passing side. None means no grid point
+passed. `strain_lookup` solves every depth and tension pair of two axes and
+always adds the user's own depth and tension.
+
+Same pipe as the worked case, stinger exit angle 60 deg, depth 100 m, grid 150
+to 300 kN in 25 kN steps:
+
+| Strain limit (peak) | Tolerance | Answer | Overbend / tip / sagbend strain |
+|---|---|---:|---|
+| 0.15 % | none | 200 kN | 0.1087 / −0.0756 / 0.1404 % |
+| 0.15 % | 100 N | 191.0 kN | 0.1089 / −0.0765 / 0.1500 % |
+| 0.105 % | none | None | the overbend stays near 0.109 % at every tension |
+
+First passing tension on the worked-case pipe (tip strain hogging positive).
+For the 0.105 % limit on the sagbend alone, `required_tension` gives 245.2 kN,
+where the overbend is 0.109 %: the all-station search reports that no tension
+on the grid meets the limit, because the overbend is set by the stinger radius.
+
+Accepted input domain, checked with `digitalmodel.common.validate`: limit,
+bounds, step and tolerance finite and positive, `lower_n` not above `upper_n`,
+at most 10,000 grid points; lookup axes one-dimensional and finite and positive
+(`finite_values`). Booleans, masked or missing entries, NaN, complex, date,
+time-interval and text values are refused. `static_slay` now checks every
+numeric input the same way and refuses a stinger tip on or below the seabed
+(R (1 − cos angle) at or above the depth plus the firing-line height, with a
+rounding allowance of 1e-9 of the drop).
+
+**Vertical force and moment balance.** `tests/installation/test_static_slay.py`
+sums the external forces and the moment about the first node, including the
+first node's vertical reaction and couple and the seabed anchor force, for the
+worked case with a 60 deg stinger at 300 kN. The bounds are 1 N per force
+component and 100 N m, against a column weight w (d + h) = 110 kN; the sums are
+about 0.004 N and 0.7 N m.
+
 ## Lookup table
 
 `data/static_slay/strain_table.csv` (80 rows, rebuilt and checked by
