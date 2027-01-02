@@ -82,6 +82,9 @@ def test_total_tension_schema_explains_generated_geometry_target():
     assert "static value" in description
     assert "vertical tensioner stiffness" in description
     assert "top rise" in description
+    for text in (description, RiserTensioner.model_json_schema()["description"]):
+        assert "vertical relative motion" in text
+        assert "horizontal coupling cancels" in text
 
 
 def test_vessel_heading_rotates_vessel_points(example):

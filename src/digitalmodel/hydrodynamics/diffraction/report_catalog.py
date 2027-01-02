@@ -24,7 +24,7 @@ from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
-from digitalmodel.reporting.provenance import Provenance, assemble_report
+from digitalmodel.reporting.provenance import ContractError, Provenance, assemble_report
 from digitalmodel.reporting.skeleton import (
     BlockSpec,
     Completeness,
@@ -285,6 +285,11 @@ def render_structured_report(
     required slots filled for that hull form). Provenance is required (#1019).
     """
     provenance.require()
+    # A result path is literal, even when it contains fnmatch metacharacters.
+    if report_data.source_file is not None and not any(
+        source.identifier == report_data.source_file for source in provenance.sources
+    ):
+        raise ContractError(f"Undeclared diffraction source {report_data.source_file!r}.")
     skeleton = diffraction_report_skeleton(structure_type)
     content = build_diffraction_report_content(
         report_data,
