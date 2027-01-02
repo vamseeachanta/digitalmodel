@@ -265,7 +265,7 @@
         "loa_m": 187.45,
         "beam_m": 39.01,
         "depth_m": null,
-        "draft_m": 9.91,
+        "draft_m": null,
         "displacement_t": null
       },
       "fairlead_positions": null,
@@ -274,11 +274,11 @@
       "rao_set": null,
       "citation_ids": [
         "drill_gustoprd12000_1-1",
-        "drill_gustoprd12000_1-2",
         "drill_gustoprd12000_1-3"
       ],
       "gaps": [
         "depth_m",
+        "draft_m",
         "displacement_t",
         "fairlead_positions",
         "hang_off_positions",

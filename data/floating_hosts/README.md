@@ -11,15 +11,17 @@ semi-submersible).
 - `schema.json`: row and citation schema.
 - `sources.yml`: one entry per source with URL, access date and the fields it
   supports, as recorded in `data/vessels/raw/floating__particulars.json`.
-
-Loader and case generator: `digitalmodel.marine_ops.floating_hosts`
-(`load_hosts`, `expand_cases`). Tests: `tests/marine_ops/test_floating_hosts_7304.py`.
-
 - `reread.json`: the re-read of 26 Dec 2026. For each Wikipedia row it gives
   the article revision, and for each held value the infobox or body-text
   locator, the value and unit as printed and a status. The loader refuses a
   held value without a locator or one that differs from the printed value,
   converted to SI (1 LT = 1.0160469088 t), by more than 1e-5 relative.
+
+`load_hosts` in `digitalmodel.marine_ops.floating_hosts` includes Terra Nova
+FPSO and the PRD12000 class with unknown operating drafts. For each selected
+host, `expand_cases` requires a known draft and water depths strictly greater
+than that draft. Including either host at any depth raises `ValueError` for
+the whole matrix. See `tests/marine_ops/test_floating_hosts_7304.py`.
 
 Findings of the re-read:
 

@@ -19,19 +19,25 @@ Limits: fairlead and hang-off positions, hull-library meshes and RAO sets are
 not established for any row. Spar and TLP hosts are not established (see
 ``coverage_gaps`` in ``data.json``). Water depth and sea states are
 parametric inputs from the caller, not site data of the named host.
+``expand_cases`` refuses a row whose draft is a gap (Terra Nova FPSO and the
+PRD12000-class record), because the depth-over-draft check cannot run.
 """
 
 from __future__ import annotations
 
 import json
 import math
+import re
 from pathlib import Path
-from typing import Any, Iterable
+from collections.abc import Iterable
+from typing import Any
 
+import numpy as np
 import yaml
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError, ValidationError
 
+from digitalmodel.common import validate
 from digitalmodel.data_systems.engineering_databases import (
     CatalogueValidationError,
     _finite,
@@ -142,52 +148,122 @@ def _check_reread(row: dict[str, Any], reread: dict[str, Any]) -> dict[str, Any]
     return entry
 
 
+_SEA_STATE_KEYS = ("name", "hs_m", "tp_s", "gamma", "source")
+#: A sea state name becomes part of ``case_id``, so it must be file-name safe.
+_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
+
+
 def _positive(values: Iterable[float], name: str) -> list[float]:
-    values = list(values)
-    if not values:
+    """Return ``values`` as a non-empty list of unique finite floats above zero.
+
+    A one-dimensional iterable supplies real numbers in iteration order.
+    ``validate.finite_values`` refuses booleans, masked entries, time values,
+    text, complex numbers, NaN and infinities. ``validate.positive`` then
+    refuses zero and negatives. ``name`` labels errors.
+    """
+    if isinstance(values, (str, bytes)) or not isinstance(values, Iterable):
+        raise TypeError(f"{name} must be a sequence of numbers, got {type(values).__name__}")
+    if not isinstance(values, np.ndarray):
+        values = list(values)
+    numbers = validate.finite_values(name, values)
+    if numbers.ndim != 1:
+        raise ValueError(f"{name} must be one-dimensional")
+    if numbers.size == 0:
         raise ValueError(f"{name} must not be empty")
-    for value in values:
-        if (isinstance(value, bool) or not isinstance(value, (int, float))
-                or not math.isfinite(value) or value <= 0):
-            raise ValueError(f"{name} must be finite and positive")
-    if len(set(values)) != len(values):
+    result = [validate.positive(f"{name}[{index}]", value) for index, value in enumerate(numbers)]
+    if len(set(result)) != len(result):
         raise ValueError(f"{name} must be unique")
-    return [float(value) for value in values]
+    return result
 
 
 def _sea_states(states: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    if not states:
+    """Return sea states with ``hs_m``, ``tp_s`` and ``gamma`` as positive floats.
+
+    A non-empty list or tuple of dictionaries must supply all keys in
+    ``_SEA_STATE_KEYS``. Each name is unique and matches ``_NAME``. The source
+    is non-blank text and the three numbers must pass ``validate.positive``.
+    """
+    if not isinstance(states, (list, tuple)) or not states:
         raise ValueError("sea_states must not be empty")
-    names = set()
+    result = []
     for state in states:
-        if not isinstance(state.get("source"), str) or not state["source"].strip():
+        if not isinstance(state, dict):
+            raise TypeError("every sea state must be a mapping")
+        missing = [key for key in _SEA_STATE_KEYS if key not in state]
+        if missing:
+            raise ValueError(f"sea state lacks {', '.join(missing)}")
+        if not isinstance(state["source"], str) or not state["source"].strip():
             raise ValueError("every sea state needs a named source")
-        _positive([state["hs_m"], state["tp_s"], state["gamma"]], "hs_m, tp_s and gamma")
-        names.add(state["name"])
-    if len(names) != len(states):
+        if not isinstance(state["name"], str) or not _NAME.fullmatch(state["name"]):
+            raise ValueError(f"sea state name must match {_NAME.pattern}, got {state['name']!r}")
+        result.append({**state, **{key: validate.positive(f"sea state {key}", state[key])
+                                   for key in ("hs_m", "tp_s", "gamma")}})
+    if len({state["name"] for state in result}) != len(result):
         raise ValueError("sea state names must be unique")
-    return states
+    return result
+
+
+def _rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Check a list or tuple of catalogue rows with IDs matching ``_NAME``.
+    Each dimension must be present and either null or a finite positive real."""
+    if not isinstance(rows, (list, tuple)):
+        raise TypeError("rows must be a list of catalogue rows")
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(row.get("principal_dimensions"), dict):
+            raise ValueError("every row needs principal_dimensions")
+        if not isinstance(row.get("id"), str) or not _NAME.fullmatch(row["id"]):
+            raise ValueError(f"row id must match {_NAME.pattern}")
+        for key in ("host_type", "hull_library_id", "rao_set", "vessel_record", "citation_ids"):
+            if key not in row:
+                raise ValueError(f"{row['id']}: row lacks {key}")
+        for key in DIMENSIONS:
+            if key not in row["principal_dimensions"]:
+                raise ValueError(f"{row['id']}: row lacks {key}")
+            if row["principal_dimensions"][key] is not None:
+                validate.positive(f"{row['id']} {key}", row["principal_dimensions"][key])
+    return list(rows)
 
 
 def _tag(value: float) -> str:
-    return repr(value).removesuffix(".0").replace(".", "p")
+    """Format a finite positive real depth for round-trip use without an exponent.
+
+    ``1234.567`` gives ``1234p567`` and ``1e6`` gives ``1000000``: two different
+    floats never share a tag.
+    """
+    return np.format_float_positional(validate.positive("water depth", value),
+                                      trim="-").replace(".", "p")
 
 
 def expand_cases(rows: list[dict[str, Any]], *, water_depths_m: Iterable[float],
                  sea_states: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Expand rows x water depths x sea states into solver-neutral case specs.
 
+    Each catalogue row must have a known operating draft. Other dimensions
+    may be ``None`` to record gaps. Every water depth must exceed every draft.
+    ``water_depths_m`` is a non-empty one-dimensional iterable of unique,
+    finite positive reals in metres. Cases follow iteration order, so use
+    an ordered sequence for reproducible results. See ``_rows`` and
+    ``_sea_states`` for the row and sea-state fields.
+
     Raises:
-        ValueError: empty or non-positive depths, a sea state without a source,
-            or a water depth not greater than the row's draft.
+        TypeError: Invalid row container, non-dictionary sea state, or text,
+            bytes or a non-iterable for ``water_depths_m``. Every wave
+            parameter and every known dimension must be a real number.
+        ValueError: Empty, invalid or repeated depths, an unknown draft,
+            a depth at or below a draft, invalid row or sea-state fields,
+            or duplicate case IDs. A failure rejects the entire matrix.
     """
+    rows = _rows(rows)
     depths = _positive(water_depths_m, "water_depths_m")
     states = _sea_states(sea_states)
     cases = []
     for row in rows:
         dims = row["principal_dimensions"]
         for depth in depths:
-            if dims["draft_m"] is not None and depth <= dims["draft_m"]:
+            if dims["draft_m"] is None:
+                raise ValueError(f"{row['id']}: draft unknown, so the water depth cannot be "
+                                 "checked against it; no case is generated")
+            if depth <= dims["draft_m"]:
                 raise ValueError(f"{row['id']}: water depth {depth:g} m does not exceed the "
                                  f"draft {dims['draft_m']:g} m")
             for state in states:
@@ -214,6 +290,7 @@ def expand_cases(rows: list[dict[str, Any]], *, water_depths_m: Iterable[float],
                     "sources": {"row_id": row["id"], "vessel_record": row["vessel_record"],
                                 "citation_ids": list(row["citation_ids"])},
                 })
-    if len({case["case_id"] for case in cases}) != len(cases):
-        raise ValueError("duplicate case identifier")
+    ids = [case["case_id"] for case in cases]
+    if len(set(ids)) != len(ids):
+        raise ValueError("two cases share a case_id: rows, depths or sea states repeat")
     return cases

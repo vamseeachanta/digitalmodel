@@ -95,7 +95,10 @@ def test_direct_utilization_factor(factor):
 
 
 def test_distinct_depth_ids_and_duplicate_hosts():
-    host = dict(id="test", principal_dimensions={"draft_m": 12}, host_type="FPSO",
+    # A full row as load_hosts returns it: every dimension key, unknown ones null.
+    dims = {"loa_m": None, "beam_m": None, "depth_m": None, "draft_m": 12,
+            "displacement_t": None}
+    host = dict(id="test", principal_dimensions=dims, host_type="FPSO",
                 hull_library_id=None, rao_set=None, vessel_record=None, citation_ids=[])
     waves = [dict(name="sea", hs_m=2, tp_s=8, gamma=3.3, source="synthetic")]
     cases = expand_cases([host], water_depths_m=[1500, 1500.001], sea_states=waves)
