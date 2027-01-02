@@ -156,6 +156,10 @@ def test_nb08_reversing_loads_are_refused(speed, n):
     for load in (four_quadrant_thrust, four_quadrant_torque):
         with pytest.raises(NotImplementedError):
             load(speed, n, 5.0, 1025.0, **PROP)
+        if n < 0 and load is four_quadrant_torque:
+            with pytest.raises(NotImplementedError, match="signed torque"):
+                load(speed, n, 5.0, 1025.0, **PROP, allow_unsourced_estimate=True)
+            continue
         assert math.isfinite(
             load(speed, n, 5.0, 1025.0, **PROP, allow_unsourced_estimate=True)
         )

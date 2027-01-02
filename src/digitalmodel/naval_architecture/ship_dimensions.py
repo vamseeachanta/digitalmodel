@@ -122,6 +122,12 @@ def validate_vessel_entry(vessel: Mapping[str, Any]) -> list[str]:
         if value is not None and not _is_positive_number(value):
             errors.append(f"{field} must be positive, got {value}")
 
+    kg, km, gm = (vessel.get(key) for key in ("kg_ft", "km_ft", "gm_ft"))
+    if all(_is_number(v) for v in (kg, km, gm)):
+        # Allow independent rounding of three heights to the nearest 0.01 ft.
+        if km <= kg or abs(km - kg - gm) > 0.015 + 1e-12:
+            errors.append("solid gm_ft must agree with km_ft minus kg_ft")
+
     cb = vessel.get("cb")
     if cb is not None:
         if not _is_number(cb) or not 0 < float(cb) <= 1:

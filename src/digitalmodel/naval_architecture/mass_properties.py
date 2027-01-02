@@ -17,6 +17,8 @@ Vector3 = tuple[float, float, float]
 
 
 def _vector(values: Vector3, label: str) -> Vector3:
+    if isinstance(values, (str, bytes)):
+        raise ValueError(f"{label} must have three finite coordinates")
     try:
         result = tuple(finite(value, label) for value in values)
     except TypeError as exc:

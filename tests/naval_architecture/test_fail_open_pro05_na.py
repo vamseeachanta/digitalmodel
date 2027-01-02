@@ -72,7 +72,7 @@ def _deep_settings(**extra) -> dict:
 # loading_computer
 # --------------------------------------------------------------------------- #
 def test_na01_longitudinal_strength_without_allowable_is_not_a_pass():
-    hull = BoxHull(100.0, 20.0, 6.0)
+    hull = BoxHull(100.0, 20.0, 8.0)  # accommodate the trimmed forward draft
     items = [
         WeightItem("lightship", 8000.0, 50.0, 4.0, length_m=100.0),
         WeightItem("cargo", 2000.0, 95.0, 4.0, length_m=10.0),

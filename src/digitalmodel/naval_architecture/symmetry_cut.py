@@ -39,10 +39,9 @@ the enclosed volume, and every one of them integrates to ZERO over the lid
 second because y = 0 on it). So all three can be evaluated on the clipped
 triangles ALONE, without ever constructing the lid, and all three must agree.
 
-They agree only if the clipped surface really is closed by the plane. A hole
-anywhere makes them disagree, because each field weights the missing patch
-differently. Tangency contributes nothing to any of them, which is exactly
-right: a tangent contact encloses no volume.
+Agreement alone cannot prove closure. A missing patch on a coordinate
+plane can contribute zero in all three directions. Check edge incidence
+separately before trusting the fluxes.
 
 The lid's AREA falls out of the same argument with the field ``(0,1,0)``: it
 integrates to zero over any closed surface, so the lid area is minus the
@@ -53,6 +52,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Dict, List, Sequence, Tuple
+
+from digitalmodel.common import validate as v
+from digitalmodel.naval_architecture._checks import finite
+from digitalmodel.naval_architecture.kcs_geometry import check_surface
 
 __all__ = [
     "HalfBody",
@@ -121,9 +124,10 @@ def half_body(
     for tri in triangles:
         for piece in _clip(tri, axis, value, keep_below):
             count += 1
-            vx += _flux(piece, 0)
-            vy += _flux(piece, 1)
-            vz += _flux(piece, 2)
+            # Shift the normal coordinate so the lid has zero flux.
+            vx += _flux(piece, 0, value if axis == 0 else 0)
+            vy += _flux(piece, 1, value if axis == 1 else 0)
+            vz += _flux(piece, 2, value if axis == 2 else 0)
             area += _projected(piece, axis)
     sign = -1.0 if keep_below else 1.0
     return HalfBody(
@@ -176,10 +180,10 @@ def _cross(tri: Tri) -> Vec3:
     )
 
 
-def _flux(tri: Tri, k: int) -> float:
+def _flux(tri: Tri, k: int, origin: float = 0.0) -> float:
     """``integral of x_k n_k dA``, which is the enclosed volume when summed."""
     mean = (tri[0][k] + tri[1][k] + tri[2][k]) / 3.0
-    return mean * _cross(tri)[k] / 2.0
+    return (mean - origin) * _cross(tri)[k] / 2.0
 
 
 def _projected(tri: Tri, k: int) -> float:
@@ -201,6 +205,7 @@ class PlaneSection:
     total_volume_m3: float
     kept: HalfBody
     discarded: HalfBody
+    closed: bool
 
     @property
     def closure_error(self) -> float:
@@ -221,7 +226,8 @@ class PlaneSection:
     def clean(self) -> bool:
         """The plane cuts this body into two well-defined lidded solids."""
         return (
-            self.kept.consistency <= VOLUME_CONSISTENCY_TOLERANCE
+            self.closed
+            and self.kept.consistency <= VOLUME_CONSISTENCY_TOLERANCE
             and self.discarded.consistency <= VOLUME_CONSISTENCY_TOLERANCE
             and self.closure_error <= VOLUME_CONSISTENCY_TOLERANCE
         )
@@ -249,6 +255,8 @@ def plane_section(
     tolerance: float = DEFAULT_TOLERANCE_M,
 ) -> PlaneSection:
     """Measure how the plane ``axis = value`` divides a closed body."""
+    finite(plane=value)
+    closed = check_surface(triangles).closed
     lo = min(p[axis] for tri in triangles for p in tri)
     hi = max(p[axis] for tri in triangles for p in tri)
     total = sum(_flux(tri, axis) for tri in triangles)
@@ -257,6 +265,7 @@ def plane_section(
         value=value,
         straddles=lo < value - tolerance and hi > value + tolerance,
         total_volume_m3=total,
+        closed=closed,
         kept=half_body(triangles, value, axis=axis, keep_below=True),
         discarded=half_body(triangles, value, axis=axis, keep_below=False),
     )
@@ -323,12 +332,30 @@ def check_symmetry_cut(
     centreplane_y: float = 0.0,
     tolerance: float = DEFAULT_TOLERANCE_M,
 ) -> SymmetryCutReport:
-    """Both halves of the half-domain premise, measured on real triangles.
+    """Check the centreplane cut and keep point of one or more closed regions.
 
-    Raises ValueError when there is no region to check.
+    Each region has a unique nonblank name and finite real triangle coordinates
+    of shape (N, 3, 3), N > 0. Supply three finite keep-point coordinates, a
+    finite plane ordinate and a finite nonnegative tolerance, all in metres.
     """
-    if not regions:
+    meshes = {}
+    for name, tris in regions:
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("region names must be nonblank text")
+        if name in meshes:
+            raise ValueError("region names must be unique")
+        faces = v.finite_values("triangles", tris)
+        if faces.ndim != 3 or faces.shape[1:] != (3, 3) or not len(faces):
+            raise ValueError("triangles must have shape (N, 3, 3) with N > 0")
+        meshes[name] = faces.tolist()
+    if not meshes:
         raise ValueError("check_symmetry_cut needs at least one region")
+    centreplane_y = v.finite("centreplane_y", centreplane_y)
+    tolerance = v.non_negative("tolerance", tolerance)
+    point = v.finite_values("location_in_mesh", location_in_mesh)
+    if point.shape != (3,):
+        raise ValueError("location_in_mesh needs three coordinates")
+    location_in_mesh = tuple(point.tolist())
     # Imported lazily so the section arithmetic stays usable without the
     # containment index, which is the expensive half of this module's imports.
     from digitalmodel.naval_architecture.solid_occlusion import (  # noqa: PLC0415
@@ -337,16 +364,18 @@ def check_symmetry_cut(
 
     sections = {
         name: plane_section(tris, centreplane_y, axis=1, tolerance=tolerance)
-        for name, tris in regions
+        for name, tris in meshes.items()
     }
+    if any(not section.closed for section in sections.values()):
+        raise ValueError("symmetry cut requires closed surfaces")
     inside = tuple(
         name
-        for name, tris in regions
+        for name, tris in meshes.items()
         if SolidIndex(tris).contains(location_in_mesh)
     )
     return SymmetryCutReport(
         sections=sections,
-        location_in_mesh=tuple(location_in_mesh),  # type: ignore[arg-type]
+        location_in_mesh=location_in_mesh,
         location_outside_all=not inside,
         location_inside=inside,
     )

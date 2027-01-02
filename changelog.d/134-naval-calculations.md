@@ -1,0 +1,1 @@
+- Correct naval loading, hydrostatics, manoeuvring, propulsion, motion and tank calculations, reject invalid measurements and prevent rudder sweep files from overwriting one another.

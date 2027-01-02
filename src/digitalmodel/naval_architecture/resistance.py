@@ -14,7 +14,7 @@ from typing import Optional
 
 from digitalmodel.citations.registry import get_en400_reference
 from digitalmodel.citations.schema import CitationResolutionError
-from digitalmodel.naval_architecture._checks import finite, non_negative, positive
+from digitalmodel.naval_architecture._checks import finite, finite_real, non_negative, positive
 from digitalmodel.naval_architecture.reference_constants import (
     FT_LBF_PER_SECOND_PER_HP,
     KNOTS_TO_FPS,
@@ -28,10 +28,10 @@ _EN400_STANDALONE_WARNED = False
 def shaft_horsepower(ehp: float, propulsive_coefficient: float) -> float:
     """Calculate shaft horsepower from EHP and propulsive coefficient.
 
-    SHP = EHP / PC
+    SHP = EHP / PC. Supply PC as a fraction in (0, 1], e.g. 0.70 for 70%.
     """
-    if not (math.isfinite(propulsive_coefficient) and propulsive_coefficient > 0):
-        raise ValueError("Propulsive coefficient must be positive")
+    if not (finite_real(propulsive_coefficient) and 0 < propulsive_coefficient <= 1):
+        raise ValueError("Propulsive coefficient must be positive and at most 1")
     non_negative(ehp=ehp)
     return ehp / propulsive_coefficient
 
@@ -63,7 +63,7 @@ def ittc_1957_cf(rn: float) -> float:
     be finite and > 100. It is a turbulent-flow correlation; whether the flow
     is turbulent at a given Rn is for the caller to establish.
     """
-    if not (math.isfinite(rn) and rn > 100.0):
+    if not (finite_real(rn) and rn > 100.0):
         raise ValueError(f"Reynolds number must be finite and exceed 100, got {rn}")
     denom = math.log10(rn) - 2
     if denom <= 0:  # log10 rounds to 2 just above Rn = 100 (e.g. 100.00000000000001)

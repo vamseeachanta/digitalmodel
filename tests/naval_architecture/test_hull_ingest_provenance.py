@@ -280,10 +280,13 @@ def test_mesh_reader_checks_coordinates_and_indices_before_conversion():
 def test_appendage_route_is_recorded_separately_from_the_hull(reader_fixture, tmp_path):
     """Cached hull coverage is 4/4; a separate mesh-free region has 0/4.
 
-    Coincident synthetic bodies exercise evidence propagation only; no union
-    area acceptance limit is inferred from this artificial assembly.
+    Offset the second tetrahedron to avoid coincident surface patches.
     """
     source, kernel = reader_fixture(Brep(4), excluded=Brep(0))
+    kernel.return_value = replace(
+        kernel.return_value,
+        triangles=[tuple((x, y + 3, z) for x, y, z in tri) for tri in TRIANGLES],
+    )
     manifest = hi.ingest_3dm(
         source,
         tmp_path / "out",

@@ -88,12 +88,17 @@ def directional_stability_criterion(
     Nr_prime: float,
     Nv_prime: float,
     Yr_prime: float,
+    m_prime: float,
+    xG_prime: float = 0.0,
 ) -> float:
     """Linear directional stability criterion.
 
-    C = Yv' * Nr' - Nv' * Yr'. Ship is stable when C > 0.
+    USNA EN455, ch. 7. Use raw derivatives and nondimensional mass.
     """
-    return Yv_prime * Nr_prime - Nv_prime * Yr_prime
+    positive(m_prime=m_prime)
+    c = Yv_prime * (Nr_prime - m_prime * xG_prime) - Nv_prime * (Yr_prime - m_prime)
+    finite(course_stability_discriminant=c)
+    return c
 
 
 def is_directionally_stable(
@@ -101,10 +106,12 @@ def is_directionally_stable(
     Nr_prime: float,
     Nv_prime: float,
     Yr_prime: float,
+    m_prime: float,
+    xG_prime: float = 0.0,
 ) -> bool:
     """Check if ship is directionally stable (C > 0)."""
     return directional_stability_criterion(
-        Yv_prime, Nr_prime, Nv_prime, Yr_prime
+        Yv_prime, Nr_prime, Nv_prime, Yr_prime, m_prime, xG_prime
     ) > 0
 
 

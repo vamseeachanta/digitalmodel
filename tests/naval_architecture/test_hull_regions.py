@@ -119,7 +119,8 @@ def test_each_appendage_is_emitted_as_its_own_closed_stl(tmp_path: Path) -> None
     is not a manifold, and snappyHexMesh does not need it to be one -- it
     forms the union from per-surface inside/outside tests.
     """
-    manifest = ingest(tmp_path, appendages={"fin": FIN, "boss": FIN})
+    boss = closed_box((-1, 1), (1, 2), (1, 2))
+    manifest = ingest(tmp_path, appendages={"fin": FIN, "boss": boss})
     block = manifest.to_dict()["regions"]
 
     assert (tmp_path / "hull.stl").is_file()
@@ -174,8 +175,62 @@ def test_flat_appendage_after_mm_conversion(tmp_path: Path) -> None:
     assert not (tmp_path / "fin.stl").exists()
 
 
+@pytest.mark.parametrize("inner_first", [False, True])
+def test_nested_shells_refused_before_displacement(tmp_path: Path, inner_first: bool) -> None:
+    from digitalmodel.naval_architecture.kcs_geometry import orient_consistently
+
+    # At z = 3, adding the inner 8 × 3 × 2 m shell would exceed the
+    # 10 × 4 × 3 m outer envelope by 48 m³. Winding cannot identify a void.
+    outer = closed_box((0, 10), (-2, 2), (0, 4))
+    inner = closed_box((1, 9), (-1.5, 1.5), (0.5, 2.5))
+    tris = inner + outer if inner_first else outer + [face[::-1] for face in inner]
+    with pytest.raises(ValueError, match="nested"):
+        ingest_triangles(tris, tmp_path, units_in="m", forward="+x", draft_m=3)
+    assert not list(tmp_path.iterdir())
+    with pytest.raises(ValueError, match="nested"):
+        orient_consistently(tris, require_volume=True)
+
+
+@pytest.mark.parametrize("reverse_order", [False, True])
+@pytest.mark.parametrize("second", [
+    # At draft 3, all 8 × 3 × 2.5 = 60 m³ lie inside the 120 m³ envelope.
+    closed_box((1, 9), (-1.5, 1.5), (0.5, 5)),
+    # A transverse box crosses both sides without any vertex inside either box.
+    closed_box((4, 6), (-3, 3), (1, 2)),
+    # A flush patch has no transverse edge crossing.
+    closed_box((4, 6), (2, 3), (1, 2)),
+], ids=["through-deck", "through-sides", "flush"])
+def test_intersecting_shells_refused_before_publication(
+    tmp_path: Path, second: List[Tri], reverse_order: bool,
+) -> None:
+    from digitalmodel.naval_architecture.kcs_geometry import orient_consistently
+
+    hull = closed_box((0, 10), (-2, 2), (0, 4))
+    tris = second + hull if reverse_order else hull + [face[::-1] for face in second]
+    with pytest.raises(ValueError, match="intersecting"):
+        ingest_triangles(tris, tmp_path, units_in="m", forward="+x", draft_m=3)
+    assert not list(tmp_path.iterdir())
+    for require_volume in (False, True):
+        with pytest.raises(ValueError, match="intersecting"):
+            orient_consistently(tris, require_volume=require_volume)
+
+
+def test_disjoint_shell_inside_bounds_is_allowed() -> None:
+    from digitalmodel.naval_architecture.kcs_geometry import enclosed_volume, orient_consistently
+
+    # The tetrahedron ends at x + y + z = 6. The cube starts at 9,
+    # inside its coordinate bounds but entirely outside the solid.
+    a, b, c, d = (0, 0, 0), (6, 0, 0), (0, 6, 0), (0, 0, 6)
+    tetra = [(a, c, b), (a, b, d), (a, d, c), (b, c, d)]
+    cube = closed_box((3, 4), (3, 4), (3, 4))
+    tris = np.array(tetra + [face[::-1] for face in cube], dtype=np.int32)
+    oriented = orient_consistently(tris, quantise=np.int32(9), require_volume=True)
+    assert enclosed_volume(oriented, 6) == pytest.approx(6**3 / 6 + 1)
+
+
 def test_solid_fin_cannot_mask_a_flat_component(tmp_path: Path) -> None:
-    # The 4 m³ fin exposes 8 m². A separate double-sided square adds 2 m².
+    # The 4 m³ fin exposes 7 m²; its top lies in the waterplane z = 3.
+    # A separate double-sided square adds 2 m².
     a, b = (-1, 1, 1), (0, 1, 1)
     c, d = (-1, 2, 1), (0, 2, 1)
     flat = [(a, b, c), (a, d, b), (a, c, d), (b, d, c)]
@@ -186,7 +241,7 @@ def test_solid_fin_cannot_mask_a_flat_component(tmp_path: Path) -> None:
     # Two disjoint solids in one region remain valid.
     box = closed_box((-2, -1), (1, 2), (1, 2))
     data = ingest(tmp_path / "solid", appendages={"fin": FIN + box}).to_dict()
-    assert _region(data, "fin")["wetted_area_external_m2"] == pytest.approx(8 + 6)
+    assert _region(data, "fin")["wetted_area_external_m2"] == pytest.approx(7 + 6)
 
 
 @pytest.mark.parametrize("flat_first", [False, True])
@@ -204,9 +259,10 @@ def test_float32_flat_component_cannot_inflate_fin_area(tmp_path: Path, flat_fir
         ingest(tmp_path, appendages={"fin": fin})
     assert not list(tmp_path.iterdir())
 
-    # Only the aft face and half of each side, top and bottom are exposed.
+    # Only the aft face and half of each side and the bottom are exposed;
+    # the top lies in the waterplane z = 3.
     data = ingest(tmp_path, appendages={"fin": np.asarray(FIN, dtype=np.float32)}).to_dict()
-    assert _region(data, "fin")["wetted_area_external_m2"] == pytest.approx(2 + 2 * 2 + 2 * 1)
+    assert _region(data, "fin")["wetted_area_external_m2"] == pytest.approx(2 + 2 * 2 + 1)
 
 
 def test_source_precision_survives_scaling_and_mixed_triangles(tmp_path: Path) -> None:
@@ -355,9 +411,11 @@ def test_failed_manifest_publication_restores_all_stls(
     monkeypatch.setattr(os, "replace", fail_manifest)
     longer = closed_box((0, 25), (-3, 3), (0, 4))
     larger = closed_box((-2, 1), (-0.5, 0.5), (1, 3))
+    # A boss clear of the fin: coincident patches would need a geometric union.
+    boss = closed_box((-1, 1), (1, 2), (1, 2))
     with pytest.raises(OSError, match="manifest replacement failed"):
         ingest_triangles(longer, tmp_path, units_in="m", forward="+x",
-                         draft_m=DRAFT, appendages={"fin": larger, "boss": FIN})
+                         draft_m=DRAFT, appendages={"fin": larger, "boss": boss})
     assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
 
 
@@ -495,11 +553,13 @@ def test_failed_rollback_keeps_and_reports_original_stls(
 
     longer = closed_box((0, 25), (-3, 3), (0, 4))
     larger = closed_box((-2, 1), (-0.5, 0.5), (1, 3))
+    # A boss clear of the fin: coincident patches would need a geometric union.
+    boss = closed_box((-1, 1), (1, 2), (1, 2))
     with monkeypatch.context() as patch:
         patch.setattr(os, "replace", locked_replace)
         with pytest.raises(OSError) as error:
             ingest_triangles(longer, tmp_path, units_in="m", forward="+x",
-                             draft_m=DRAFT, appendages={"fin": larger, "boss": FIN})
+                             draft_m=DRAFT, appendages={"fin": larger, "boss": boss})
 
     # Rollback continues past locked files, including removal of the new boss.
     assert not (tmp_path / "boss.stl").exists()
@@ -626,8 +686,8 @@ def test_appendage_int32_coordinates_match_float_ones(tmp_path: Path) -> None:
     want = ingest(tmp_path / "f", appendages={"fin": fin}).to_dict()
     assert _region(got, "fin") == _region(want, "fin")
     # Outside the hull (x < 0): the -x face 4 m², the two y faces 2 m² each
-    # and the two z faces 2 m² each, 12 m² in all.
-    assert _region(got, "fin")["wetted_area_external_m2"] == pytest.approx(12)
+    # and the bottom 2 m², 10 m² in all. The top lies in the waterplane z = 3.
+    assert _region(got, "fin")["wetted_area_external_m2"] == pytest.approx(10)
 
 
 def test_the_hull_cap_is_not_applied_to_the_appendages(tmp_path: Path) -> None:
@@ -727,7 +787,7 @@ def test_the_union_area_is_reported_below_the_naive_sum(tmp_path: Path) -> None:
     union = data["regions"]["union"]
 
     # Fin: a 2 x 1 x 2 box whose top sits exactly at the waterline, so all six
-    # faces are wet; the x > 0 half of it is inside the hull.
+    # faces except the cap are wet; the x > 0 half of it is inside the hull.
     fin = _region(data, "fin")
     assert fin["wetted_area_m2"] == pytest.approx(fin_wetted_area(), rel=1e-9)
     assert fin["wetted_area_occluded_m2"] == pytest.approx(
@@ -782,14 +842,14 @@ def test_the_error_bar_shrinks_and_the_estimate_converges(tmp_path: Path) -> Non
 
 
 def fin_wetted_area() -> float:
-    """All six faces of a 2 (x) by 1 (y) by 2 (z) box, all at or below z = 3."""
-    return 2 * (1.0 * 2.0) + 2 * (2.0 * 2.0) + 2 * (2.0 * 1.0)
+    """Sides and bottom of a 2 by 1 by 2 box, excluding the top at z = 3."""
+    return 2 * (1.0 * 2.0) + 2 * (2.0 * 2.0) + (2.0 * 1.0)
 
 
 def fin_occluded_area() -> float:
-    """The half at x > 0, inside the hull: the +x end, and half of the four
-    faces that span x."""
-    return (1.0 * 2.0) + 2 * (1.0 * 2.0) + 2 * (1.0 * 1.0)
+    """The half at x > 0, inside the hull: the +x end, and half of the three
+    wet faces that span x."""
+    return (1.0 * 2.0) + 2 * (1.0 * 2.0) + (1.0 * 1.0)
 
 
 def test_the_reported_union_area_is_never_the_sum(tmp_path: Path) -> None:
@@ -854,8 +914,8 @@ def test_classify_falls_back_to_the_plain_area_with_no_other_regions() -> None:
     """The single-region path must cost nothing and change nothing."""
     box = closed_box((0.0, 1.0), (0.0, 1.0), (0.0, 1.0))
     split = classify_wetted_area(box, 1.0, [])
-    assert split.total_m2 == pytest.approx(6.0)
-    assert split.external_m2 == pytest.approx(6.0)
+    assert split.total_m2 == pytest.approx(5.0)
+    assert split.external_m2 == pytest.approx(5.0)
     assert split.occluded_m2 == 0.0
     assert split.undecided_m2 == 0.0
 

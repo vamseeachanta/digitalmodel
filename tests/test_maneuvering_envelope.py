@@ -87,9 +87,9 @@ def test_threshold_speed_laden_engine_off():
         wind_speed_m_s=10.0, windage_area_m2=2200.0,
         rudder_effective_area_m2=A_R, rudder_span_m=SPAN, inflow_factor=1.0,
     )
-    # By hand: U = V_w*sqrt(rho_air*A_L*C_Y / (rho_w*A_R*a*sin 35 deg)),
-    # a = 6.13*3.6/(3.6+2.25) = 3.772 /rad  ->  1.529 m/s = 2.97 kn.
-    assert u * me.M_PER_S_TO_KNOT == pytest.approx(2.97, abs=0.02)
+    # By hand: U = V_w*sqrt(rho_air*A_L*C_Y / (rho_w*A_R*a*sin(35 deg)*cos(35 deg))),
+    # a = 6.13*3.6/(3.6+2.25) = 3.772 /rad  ->  1.69 m/s = 3.28 kn.
+    assert u * me.M_PER_S_TO_KNOT == pytest.approx(3.28, abs=0.02)
 
 
 def test_kick_ahead_lowers_threshold():

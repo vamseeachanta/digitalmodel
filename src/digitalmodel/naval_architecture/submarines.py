@@ -73,5 +73,7 @@ def submerged_bg_after_weight_shift(
         old_pos_ft=old_pos_ft,
         new_pos_ft=new_pos_ft,
     )
+    if not 0 <= moved_weight_lt <= displacement_lt:
+        raise ValueError("moved_weight_lt must lie between zero and displacement")
     new_kg = kg_ft + moved_weight_lt * (new_pos_ft - old_pos_ft) / displacement_lt
     return kb_ft - new_kg

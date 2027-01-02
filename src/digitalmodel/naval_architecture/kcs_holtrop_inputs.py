@@ -31,6 +31,7 @@ from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 from digitalmodel.common import validate as v
 from digitalmodel.naval_architecture import kcs_geometry as kg
+from digitalmodel.naval_architecture._checks import finite
 
 Vec3 = Tuple[float, float, float]
 Tri = Tuple[Vec3, Vec3, Vec3]
@@ -65,6 +66,7 @@ def _cut(tri: Tri, axis: int, value: float) -> Optional[Tuple[Vec3, Vec3]]:
 
 
 def _below(tris: Iterable[Tri], z0: float) -> List[Tri]:
+    finite(waterline_z=z0)
     out: List[Tri] = []
     for tri in tris:
         out.extend(kg._clip_polygon_below(tri, z0))
@@ -130,6 +132,7 @@ def section(tris: Sequence[Tri], x: float, waterline_z: float = 0.0) -> Dict:
 def waterplane(tris: Sequence[Tri], waterline_z: float = 0.0) -> Dict:
     """Waterplane area [m^2], waterline length and beam [m], and X extent."""
     area2 = 0.0
+    finite(waterline_z=waterline_z)
     xs: List[float] = []
     ys: List[float] = []
     for tri in tris:

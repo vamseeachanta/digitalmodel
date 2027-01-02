@@ -21,7 +21,7 @@ Geometry contract (violations are refused with :class:`MeshContractError`, never
   - the mesh may have several connected components (e.g. twin hulls), but **every component
     must enclose positive signed volume** (outward normals; inward shells such as cavities
     or reversed bodies are refused) and **component axis-aligned bounding boxes must be
-    pairwise disjoint** (overlap > 1e-9 of the mesh diagonal is refused; this also refuses
+    pairwise disjoint** (face contact or volume overlap is refused; this also refuses
     nested shells). Triangle-triangle intersection *within* a component is not tested.
   - no degenerate (zero-area / repeated-index) or non-finite faces.
 

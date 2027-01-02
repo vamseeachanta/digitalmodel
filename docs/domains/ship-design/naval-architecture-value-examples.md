@@ -20,7 +20,7 @@ examples pass; the published resistance example is checked separately.
 | Key | Opened source and edition | Location used | Evidence class |
 | --- | --- | --- | --- |
 | H82 | [*An approximate power prediction method*, International Shipbuilding Progress 29 (335), 1982](https://moodle2.units.it/pluginfile.php/493107/mod_resource/content/0/Holtrop%20calcolo%20statistico%20resistenza.pdf) | Pages 166–168 | Primary paper, open university copy |
-| S20 | [*Principles of Ship Performance*, Summer 2020 edition](https://www.usna.edu/NAOE/_files/documents/Courses/EN400/EN400_Course_Notes%2C_Summer_2020.pdf) | Section 1.7.7 and Appendix C, sections 3.3, 4.7.1, 5.3 and 6.2 | Public course text; hand examples below use its relations, not its worked input sets |
+| S20 | [*Principles of Ship Performance*, Summer 2020 edition](https://usna.edu/NAOE/_files/documents/Courses/EN400/EN400_Course_Notes%2C_Summer_2020.pdf) | Section 1.7.7 and Appendix C, sections 2.9.5, 3.3, 4.7.1, 5.3 and 6.2 | Hand examples apply the course relations to synthetic inputs |
 | IS08 | [IMO Resolution MSC.267(85), International Code on Intact Stability, 2008](https://wwwcdn.imo.org/localresources/en/KnowledgeCentre/IndexofIMOResolutions/MSCResolutions/MSC.267(85).pdf) | Part A, section 2.2.4 | Public rule: initial GM criterion only |
 | E | [Element model](../../../src/digitalmodel/naval_architecture/hull_girder_smith.py) | `HullGirderElement.stress` docstring | Documented software model, not an independent physical validation |
 
@@ -36,8 +36,8 @@ Source-byte SHA-256 digests are:
 The [publisher's textbook page](https://www.sname.org/principles-naval-architecture-series)
 redirected to authentication. An accessible edition of the wall-sided stability
 text cited by the module was not obtained. Nonzero wall-sided GZ values and GZ
-areas are NOT_EVALUATED; tests cover the zero limit, sign reflection and a
-positive-heel monotonicity invariant. No source edition is inferred.
+areas remain unqualified against a textbook. The tests check the assumed
+formula by analytic integration, sign reflection and the upright limit.
 
 ## Resistance formulation
 
@@ -110,6 +110,8 @@ The end-to-end value test checks the draft, GM, heel grid, unchanged sealed-case
 draft and zero shear/moment. The bending allowance is a stipulated example input,
 not a regulatory limit. No aggregate stability acceptance is inferred from the
 zero still-water bending result.
+Omitting `damage_cases`, supplying an empty list or leaving the YAML field
+blank gives an empty damage result. Each supplied case is checked separately.
 
 A separate centroid example uses weights 100, 200 and 300 t at longitudinal
 coordinates 2, 5 and 8 m and vertical coordinates 1, 2 and 3 m. The total is
@@ -118,18 +120,75 @@ input is rejected because a positive total mass is required.
 
 For intact stability, the same box has GM = 19/6 m. The isolated IS08 initial-GM
 criterion is tested below, at and above its published minimum. The other criteria
-are not independently qualified by these tests.
+are not independently qualified by these tests. The requested heel plot can
+extend beyond deck immersion or bilge emergence at either end. The IMO
+screen uses only the valid part of the requested plot. The reported 30° and
+40° areas integrate to their named angles even on a shorter plot. An area
+is unavailable (`null`) if the wall-sided limit is unknown or if that limit
+or a supplied downflooding angle falls short of the named angle. A missing
+wall-sided limit leaves the GZ criteria unevaluated. The initial GM check
+remains independent.
 
 For a fully flooded centred compartment 4 m long and spanning the beam, the
 lost-buoyancy relation in S20 section 4.7.1 preserves mass and effective displaced
 volume. The remaining waterplane is 400 − 40 = 360 m². Thus 360 T′ = 800,
-T′ = 20/9 m and sinkage = 2/9 m. The implementation returns 11/5 m from an
-intact-waterplane approximation, a draft underestimate of 1.0 %. The exact final
-draft is retained as a strict expected failure. The remaining transverse inertia
+T′ = 20/9 m and sinkage = 2/9 m. The remaining transverse inertia
 is 3000 m⁴ and volume remains 800 m³, so BM′ = 15/4 m, KB′ = 10/9 m and
-GM′ = 103/36 m. This GM is a second strict expected failure; the lost-waterplane
-inertia is tested independently. Zero permeability independently
+GM′ = 103/36 m. Zero permeability independently
 checks the unchanged-draft, unchanged-inertia and unchanged-GM limit.
+
+Parallel sinkage preserves the existing trim. In a separate 100 m by 16 m
+box carrying 8,000 t at a water density of 1 t/m³, flooding the central
+15 m leaves a mean draft of 8,000 / (85 × 16) = 5.88235 m. With KG 6.5 m
+and the centre of gravity 1 m forward of midship, intact trim is
+100 / (2.5 + 100² / 60 − 6.5) = 0.61475 m. The forward draft is 6.18973 m
+and exceeds the 6 m depth. Flooding away from midship can change trim
+further, so the screen withholds a pass in that case.
+
+For an off-centre compartment, the intact draft at its centre equals the
+average immersion over its length. Consider a 100 m by 20 m box of depth
+5.9 m carrying 8,000 t in fresh water of density 1 t/m³. At KG 2 m and
+LCG 25/6 m forward of midship, mean draft is 4 m and trim by the bow is
+100 × (25/6) / (2 + 100² / 48 − 2) = 2 m. The intact draft at distance
+x from aft is 3 + 2x/100 m.
+
+A fully permeable 20 m compartment spanning the beam leaves 1,600 m² of
+waterplane. By S20 section 4.7.1 the remaining waterplane must regain the
+lost volume. Holding trim fixed gives the following screening results.
+
+| Centre from aft | Intact local draft | Lost volume | Sinkage | Forward draft | Screen |
+| --- | --- | --- | --- | --- | --- |
+| 10 m | 3.2 m | 1,280 m³ | 0.8 m | 5.8 m | Additional trim unknown, verdict withheld |
+| 90 m | 4.8 m | 1,920 m³ | 1.2 m | 6.2 m | Exceeds depth by 0.3 m, fail |
+
+### Residual GM after forward flooding
+
+The forward case fails on stability alone if the depth is increased to 10 m,
+KG is raised to 9.2 m and LCG is set to 50 + 2 × (2 + 100²/48 − 9.2)/100 m.
+These inputs preserve the 2 m trim and 1.2 m sinkage. The deepest hull draft
+is 6.2 m, but buoyancy ends at x = 80 m. Over the remaining length, draft
+increases from a = 4.2 m to b = 5.8 m.
+
+By S20 section 2.9.5, KB′ is the vertical first moment of the remaining
+buoyancy divided by its volume. Integrating the squared local draft divided
+by two over the remaining waterplane gives (a² + ab + b²) / [3(a + b)] =
+75.64/30 = 2.521333 m. The intact KB of the model is T/2 = 2 m, but the same
+integral over the intact trimmed hull gives (T² + t²/12)/(2T) = 2.041667 m.
+The model applies only the change in the first moment to the intact T/2
+basis, so the damaged GM and the GM reduction use one basis, and a
+compartment of vanishing permeability returns the intact GM. The basis
+correction is t²/(24T) = 4/96 = 0.041667 m.
+
+| Quantity | Calculation | Result |
+| --- | --- | --- |
+| KB′ | 2 + (2.521333 − 2.041667) | 2.479667 m |
+| BM′ | 80 × 20³ / (12 × 8,000) | 6.666667 m |
+| GM′ | KB′ + BM′ − 9.2 m | −0.053667 m |
+
+GM′ falls 0.103667 m below the model's 0.05 m screening floor. On the exact
+fixed-trim basis GM′ is −0.012 m and the verdict is the same. Additional
+trim and list remain unknown. A coupled solution would add bow trim, which
+immerses the deck forward; the fixed-trim result is a screening verdict only.
 
 ## Hull-girder examples
 
@@ -165,7 +224,20 @@ For the uniform floating barge, net load is zero everywhere. For a single centra
 midlength, shear is 20x; after midlength, shear is 20x − 800. Integrating these
 triangles gives bending of 1000 t·m at the quarter points and a central peak of
 W L/8 = 4000 t·m. S20 section 6.2 establishes the load-curve integration method.
-The tests bound the station-cell error at two resolutions.
+An omitted weight length denotes a point load. The tests check the same peak
+on two grids. For a distributed load, the screen checks bending at each block
+boundary and each zero of shear between boundaries.
+
+For example, a uniform 4,000 t hull 100 m long carries a 100 t block over
+the middle 6 m. The extra buoyancy is 1 t/m. At midship, half the block
+acts 1.5 m aft of the cut. The moment is 50² / 2 − 50 × 1.5 = 1,175 t·m,
+above the assumed 1,150 t·m limit with either 20 or 21 plotting stations.
+
+Recompute equilibrium after editing weights. The strength screen rejects
+displacement or longitudinal centroid mismatches. On the same uniform
+100 m hull, increasing a central point load from 80 t to 100 t raises the
+peak from 80 × 100 / 8 = 1,000 t·m to 100 × 100 / 8 = 1,250 t·m.
+The updated load exceeds the assumed 1,100 t·m limit by 150 t·m.
 
 A simply supported span instead has concentrated end reactions. Its central-load
 peak W L/4 follows from reaction W/2 acting through L/2; its shear is constant
@@ -177,14 +249,11 @@ conditions to a floating calculation.
 ## Checks and remaining work
 
 The new checks are in `test_holtrop_coefficients_values.py`,
-`test_loading_computer_values.py` and `test_hull_girder_values.py` under
-`tests/naval_architecture/`. Their docstrings retain full arithmetic precision.
-An isolated AST inventory records all public functions and explicit methods;
-the pull request includes its table because no `tests/_tools/` directory exists.
-The static inventory identifies name references and numeric-assertion candidates,
-not demonstrated dynamic coverage.
+`test_loading_computer_values.py`, `test_hydrostatics_134.py` and
+`test_hull_girder_values.py` under `tests/naval_architecture/`.
 
-Later work requires an accessible edition for the nonzero wall-sided GZ formula, independent qualification of the delegated
-buckling and wave-rule calculations, and an API with support reactions for a
-simply supported span. The finite-flooding draft
-expected failures require maintainer review before any production correction.
+## Continual improvement
+
+Obtain an accessible edition for the nonzero wall-sided GZ formula, qualify
+the delegated buckling and wave-rule calculations independently and add
+support reactions for simply supported spans.

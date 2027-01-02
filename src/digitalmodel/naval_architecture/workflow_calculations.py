@@ -357,7 +357,7 @@ def run_hull_seakeeping(input_payload: dict[str, Any]) -> dict[str, Any]:
         "simple_heave_rao": simple_heave_rao(
             abs(encounter), natural_heave_frequency, wave["damping_ratio"]
         ),
-        "motion_sickness_incidence_pct": motion_sickness_incidence(
+        "motion_sickness_index_unqualified": motion_sickness_incidence(
             wave["vertical_accel_rms_g"], wave["exposure_hours"]
         ),
         "significant_motion_m": significant_motion(

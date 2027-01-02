@@ -136,6 +136,8 @@ class ClippedHull:
 
 def _condition_geometry(mesh: TriMesh, draft, trim, x_midship, l_pp):
     lo, hi = mesh.bounds
+    if any(isinstance(v, (bool, np.bool_)) for v in (draft, trim, x_midship, l_pp)):
+        raise MeshContractError("waterline parameters cannot be boolean")
     draft = float(draft)
     trim = float(trim)
     if not (math.isfinite(draft) and math.isfinite(trim)):

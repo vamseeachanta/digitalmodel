@@ -15,6 +15,7 @@ from dataclasses import asdict, dataclass
 import hashlib
 import json
 import math
+from numbers import Real
 from pathlib import Path
 
 from digitalmodel import __version__
@@ -32,6 +33,8 @@ from digitalmodel.naval_architecture.mesh_hydrostatics import (
 
 
 def _finite(name: str, value: float, *, positive: bool = False) -> float:
+    if isinstance(value, bool) or not isinstance(value, Real):
+        raise ValueError(f"{name} must be a real number")
     value = float(value)
     if not math.isfinite(value) or (positive and value <= 0):
         raise ValueError(

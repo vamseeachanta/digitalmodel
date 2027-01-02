@@ -64,6 +64,7 @@ from typing import Dict, Iterable, List, Sequence, Tuple
 import numpy as np
 
 from digitalmodel.common import validate
+from digitalmodel.naval_architecture._checks import finite
 
 # --------------------------------------------------------------------------- #
 #  Published particulars - the independent check on the generated surface
@@ -365,6 +366,32 @@ def _require_volume(
         )
 
 
+def _triangles_intersect(
+    first: Tuple[Vec3, Vec3, Vec3], second: Tuple[Vec3, Vec3, Vec3],
+) -> bool:
+    """Test two finite real (3, 3) triangles for contact, including coplanar faces."""
+    pair = validate.finite_values("triangle pair", (first, second))
+    if pair.shape != (2, 3, 3):
+        raise ValueError("expected two triangles of three (x, y, z) vertices")
+
+    # A separating axis is a face normal or perpendicular to an edge of
+    # each triangle. Coplanar triangles also need in-plane edge normals.
+    pair = pair - pair[0, 0]
+    edges = np.roll(pair, -1, axis=1) - pair
+    normals = np.cross(edges[:, 0], edges[:, 1])
+    axes = np.vstack((
+        normals,
+        np.cross(edges[0, :, None], edges[1]).reshape(-1, 3),
+        np.cross(normals[:, None], edges).reshape(-1, 3),
+    ))
+    a, b = pair @ axes.T
+    # Only a strict gap separates the faces. Zero axes cannot give a gap.
+    return not (
+        np.any(a.max(axis=0) < b.min(axis=0))
+        or np.any(b.max(axis=0) < a.min(axis=0))
+    )
+
+
 def orient_consistently(
     tris: Sequence[Tuple[Vec3, Vec3, Vec3]], *, quantise: int = 9,
     require_volume: bool = False,
@@ -389,9 +416,11 @@ def orient_consistently(
     The fix does not depend on any block's convention. On a closed manifold,
     two triangles sharing an edge are consistently oriented exactly when they
     traverse that shared edge in OPPOSITE directions, so orientation propagates
-    across the whole surface from a single seed. That fixes consistency; the
-    enclosed volume then fixes the global sense, since outward normals give a
-    positive volume.
+    across each connected component from its own seed. Each disjoint shell's
+    signed volume fixes its outward sense. Require disjoint shells. Reject
+    touching or crossing surfaces and nested shells, where winding alone
+    cannot identify a cavity.
+    This does not check for self-intersection within a connected shell.
     """
     digits = validate.non_negative("quantise", quantise)
     if not digits.is_integer():
@@ -428,15 +457,18 @@ def orient_consistently(
 
     flipped = [False] * len(faces)
     seen = [False] * len(faces)
+    shells = []
     for seed in range(len(faces)):
         if seen[seed]:
             continue
         seen[seed] = True
         stack = [seed]
+        members = []
         component = []
         movement_terms = []
         while stack:
             n = stack.pop()
+            members.append(n)
             if require_volume:
                 component.append(tris[n][::-1] if flipped[n] else tris[n])
                 movement = _storage_roundoff(source[n])
@@ -462,14 +494,46 @@ def orient_consistently(
 
         if require_volume:
             _require_volume(component, math.fsum(movement_terms))
+        shells.append(members)
+        volume = math.fsum(
+            (-1 if flipped[i] else 1) * _flux_z(tris[i], 0.0) for i in members
+        )
+        if volume < 0:
+            for i in members:
+                flipped[i] = not flipped[i]
 
-    oriented = [
-        (tri[2], tri[1], tri[0]) if flipped[n] else tri
-        for n, tri in enumerate(tris)
-    ]
-    if sum(_flux_z(tri, 0.0) for tri in oriented) < 0.0:
-        oriented = [(c, b, a) for a, b, c in oriented]
-    return oriented
+    if len(shells) > 1:
+        from .solid_occlusion import SolidIndex
+
+        # Bounds can prove separation, but overlapping bounds alone cannot
+        # distinguish a crossing from a separate body in a concavity.
+        bounds = []
+        for shell in shells:
+            points = coords[shell].reshape(-1, 3)
+            bounds.append((points.min(axis=0), points.max(axis=0)))
+        solids = {}
+        for i, (lo, hi) in enumerate(bounds):
+            for j in range(i):
+                a, b = bounds[j]
+                if np.any(a > hi) or np.any(b < lo):
+                    continue
+                for k in (i, j):
+                    if k not in solids:
+                        solids[k] = SolidIndex([tris[n] for n in shells[k]])
+                if any(
+                    _triangles_intersect(tris[n], face)
+                    for n in shells[j]
+                    for face in solids[i]._surface_candidates(tris[n])
+                ):
+                    raise ValueError("intersecting shells require a geometric union")
+
+                # With no surface crossing, a connected shell lies entirely
+                # inside or outside the other. Test one vertex each way.
+                if (solids[i].contains(tris[shells[j][0]][0])
+                        or solids[j].contains(tris[shells[i][0]][0])):
+                    raise ValueError("nested shells have ambiguous displacement")
+
+    return [(tri[2], tri[1], tri[0]) if flipped[i] else tri for i, tri in enumerate(tris)]
 
 
 def _mirror(p: Vec3) -> Vec3:
@@ -583,6 +647,7 @@ def wetted_surface_area(
     wetted area rather than a whole-triangle approximation. This matters: the
     gate divides by this quantity, so a 1% error here is a 1% error in Ct.
     """
+    finite(waterline_z=waterline_z)
     total = 0.0
     for tri in tris:
         total += _clipped_area_below(tri, waterline_z)
@@ -592,7 +657,7 @@ def wetted_surface_area(
 def _clipped_area_below(tri: Tuple[Vec3, Vec3, Vec3], z: float) -> float:
     below = [p for p in tri if p[2] <= z]
     if len(below) == 3:
-        return _triangle_area(*tri)
+        return _triangle_area(*tri) if any(p[2] < z for p in tri) else 0.0
     if not below:
         return 0.0
     # Clip the triangle against the plane and re-triangulate the polygon.
@@ -623,6 +688,7 @@ def enclosed_volume(
     not need to be tessellated. The sign is taken as absolute because the
     generator's winding is verified separately by the closure check.
     """
+    finite(waterline_z=waterline_z)
     total = 0.0
     for tri in tris:
         for sub in _clip_polygon_below(tri, waterline_z):
