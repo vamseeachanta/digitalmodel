@@ -1,0 +1,9 @@
+{
+  "name": "load_case_matrix",
+  "need": "Use when a set of explicit load cases needs checked native inputs for one or more solvers.",
+  "replaces": "Editing wave and force inputs for each case, copying meshes, counting decks and recording failures by hand.",
+  "input": "CSV or YAML rows with unit-bearing column names and a base model per selected solver.",
+  "output": "Per-case OrcaFlex YAML, OrcaWave YAML and GDF, OpenFOAM case trees or CalculiX INP plus manifest.json with SHA-256 hashes, counts and refused cases.",
+  "example": "python scripts/reusable/load_case_matrix.py examples/load_case_matrix/cases.csv --orcaflex tests/solvers/orcaflex/modular_generator/goldens/typed/riser_top_tensioned --orcawave examples/hydrodynamics/diffraction/full_qtf_cylinder/spec.yml --openfoam examples/load_case_matrix/tank.yml --calculix examples/load_case_matrix/patch.yml --expect 2 --out decks",
+  "minutes_saved_per_use": 15
+}

@@ -1,0 +1,14 @@
+# Synthetic patch from tests/structural/fe/test_deck_patch_6788.py::_patch.
+# The independent footprint load in the matrix is not derived from waves.
+units: [mm, N, MPa]
+length: 1000.0
+bay_spacing: 500.0
+n_bays: 2
+plate_t: 10.0
+web_h: 200.0
+web_t: 8.0
+e_mpa: 210000.0
+nu: 0.3
+footprint: [250.0, 750.0, 250.0, 750.0]
+supports: {x0: [1, 2, 3], x1: [2, 3]}
+per_bay: 4
