@@ -1,0 +1,1 @@
+- Add `installation.pipelay.static_slay`: static S-lay of a plain pipe on the beam solver (overbend, tip and sagbend strain, touchdown, tensions), the tension needed for a sagbend strain limit, and a strain table for four common sizes (#9813).
