@@ -187,8 +187,20 @@ def resolve_builder(path, slug, tag):
     pr_changes, pr_reviewed = spec_history(pr_side)
     if pr_changes is None:
         return False, "the PR builder has no literal changes="
-    known = {json.dumps(row, sort_keys=True) for row in base_changes or []}
-    new_rows = [row for row in pr_changes if json.dumps(row, sort_keys=True) not in known]
+    base_rows = {row["revision"]: row for row in base_changes or []}
+    new_rows = [row for row in pr_changes if row.get("revision") not in base_rows]
+    history = kit.report_dir(slug) / kit.HISTORY
+    edits = {}
+    for row in pr_changes:
+        before = base_rows.get(row.get("revision"))
+        if before is None or before == row:
+            continue
+        # The PR rewords a row that exists on main: edit that row's file, unless main edited it too.
+        row_file = history / f"{row['revision']}.json"
+        main_row = json.loads(row_file.read_text(encoding="utf-8")) if row_file.is_file() else None
+        if main_row is None or {k: main_row.get(k) for k in ("revision", "date", "change")} != before:
+            return False, f"revision {row['revision']} changed on both sides: a person merges the wording"
+        edits[row_file.name] = {**main_row, "date": row["date"], "change": row["change"]}
     if pr_reviewed != base_reviewed and not new_rows:
         return False, "the PR moves the reviewed revision without a revision row"
     main_reviewed = kit.history(slug)["reviewed_revision"]
@@ -198,7 +210,8 @@ def resolve_builder(path, slug, tag):
     ok, merged = merge_text(strip_history(base or "", slug), strip_history(pr_side, slug), main_side)
     if not ok:
         return False, "builder text still conflicts outside the history arguments"
-    history = kit.report_dir(slug) / kit.HISTORY
+    for name, row in edits.items():
+        write_row(history, name, row)
     for index, row in enumerate(new_rows, start=1):
         row = {"date": row["date"], "change": row["change"]}
         if index == len(new_rows) and pr_reviewed != base_reviewed:
@@ -206,7 +219,7 @@ def resolve_builder(path, slug, tag):
         write_row(history, f"{row['date']}-pr-{tag}-{index}.json", row)
     (ROOT / path).write_text(merged, encoding="utf-8", newline="\n")
     git("add", path, f"{MODULES}/{slug}/{kit.HISTORY}")
-    return True, f"{len(new_rows)} history row(s) added"
+    return True, f"{len(new_rows)} history row(s) added, {len(edits)} reworded"
 
 
 def rebuild_committed(slug):

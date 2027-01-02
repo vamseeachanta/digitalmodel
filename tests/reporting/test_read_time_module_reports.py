@@ -268,3 +268,18 @@ def test_committed_kit_report_is_rebuilt_only_from_clean_inputs(monkeypatch, lef
     ok, note = migrate.rebuild_committed(slug)
     assert ok is expected[0]
     assert expected[1] in (" ".join(ran[0]) if ran else note)
+
+
+def test_resolver_rewords_an_existing_row_in_its_own_file(repo, monkeypatch):
+    root, git, branch = repo
+    migrate = branch("a" * 40)
+    path = "scripts/reports/build_example_module_report.py"
+    # The PR side (stage 2) rewords row A as well as adding row B.
+    pr_text = git("show", ":2:" + path).stdout.replace('"change": "first"', '"change": "first, reworded"')
+    real_stage = migrate.stage
+    monkeypatch.setattr(migrate, "stage", lambda p, number: pr_text if number == 2 else real_stage(p, number))
+    ok, note = migrate.resolve_builder(path, "example", "9999")
+    assert ok, note
+    history = root / "docs/reports/modules/example/history"
+    assert json.loads((history / "A.json").read_text())["change"] == "first, reworded"
+    assert sorted(p.name for p in history.iterdir()) == ["2027-01-02-pr-9999-1.json", "A.json"]
