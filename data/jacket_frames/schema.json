@@ -230,6 +230,12 @@
     },
     "hydrodynamics": {
      "$ref": "#/$defs/hydrodynamics"
+    },
+    "tower": {
+     "$ref": "#/$defs/tower_distributed_stations"
+    },
+    "platform_mass": {
+     "$ref": "#/$defs/platform_mass"
     }
    }
   },
@@ -575,6 +581,154 @@
        }
       }
      }
+    }
+   }
+  },
+  "tower_distributed_stations": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "form",
+    "citation_id",
+    "base_z_m",
+    "top_z_m",
+    "outfitting_factor",
+    "locator",
+    "gaps",
+    "stations"
+   ],
+   "properties": {
+    "form": {
+     "const": "distributed_stations"
+    },
+    "citation_id": {
+     "type": "string",
+     "minLength": 1,
+     "pattern": "\\S"
+    },
+    "base_z_m": {
+     "type": "number"
+    },
+    "top_z_m": {
+     "type": "number"
+    },
+    "outfitting_factor": {
+     "anyOf": [
+      {
+       "type": "number",
+       "minimum": 1
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "locator": {
+     "type": "string",
+     "minLength": 1,
+     "pattern": "\\S"
+    },
+    "gaps": {
+     "anyOf": [
+      {
+       "type": "string",
+       "minLength": 1,
+       "pattern": "\\S"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "stations": {
+     "type": "array",
+     "minItems": 2,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "height_fraction",
+       "mass_per_length_kg_m",
+       "fore_aft_stiffness_nm2",
+       "side_side_stiffness_nm2"
+      ],
+      "properties": {
+       "height_fraction": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+       },
+       "mass_per_length_kg_m": {
+        "type": "number",
+        "exclusiveMinimum": 0
+       },
+       "fore_aft_stiffness_nm2": {
+        "type": "number",
+        "exclusiveMinimum": 0
+       },
+       "side_side_stiffness_nm2": {
+        "type": "number",
+        "exclusiveMinimum": 0
+       }
+      }
+     }
+    }
+   }
+  },
+  "platform_mass": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "citation_id",
+    "mass_kg",
+    "centre_z_m",
+    "roll_inertia_kg_m2",
+    "pitch_inertia_kg_m2",
+    "yaw_inertia_kg_m2",
+    "locator",
+    "gaps"
+   ],
+   "properties": {
+    "citation_id": {
+     "type": "string",
+     "minLength": 1,
+     "pattern": "\\S"
+    },
+    "mass_kg": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    },
+    "centre_z_m": {
+     "type": "number"
+    },
+    "roll_inertia_kg_m2": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    },
+    "pitch_inertia_kg_m2": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    },
+    "yaw_inertia_kg_m2": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    },
+    "locator": {
+     "type": "string",
+     "minLength": 1,
+     "pattern": "\\S"
+    },
+    "gaps": {
+     "anyOf": [
+      {
+       "type": "string",
+       "minLength": 1,
+       "pattern": "\\S"
+      },
+      {
+       "type": "null"
+      }
+     ]
     }
    }
   }
