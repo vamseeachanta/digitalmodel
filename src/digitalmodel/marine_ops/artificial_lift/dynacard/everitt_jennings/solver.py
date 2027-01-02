@@ -41,7 +41,7 @@ from typing import Optional, Tuple
 import numpy as np
 from scipy.signal import savgol_filter
 
-from digitalmodel.marine_ops._checks import finite_all, non_negative, positive
+from digitalmodel.common.validate import finite_values, non_negative, non_negative_values, positive
 
 from .damping import estimate_damping_profile
 from ..solver_guards import deviation_metadata, validate_stroke
@@ -181,7 +181,7 @@ class Survey:
                 self.inclination, self.measured_depth
             )
         if self.azimuth_gradient is None:
-            self.azimuth_gradient = np.gradient(self.azimuth, self.measured_depth)
+            self.azimuth_gradient = np.gradient(np.unwrap(self.azimuth), self.measured_depth)
         self.inclination_gradient = np.asarray(
             self.inclination_gradient, dtype=np.float64
         )
@@ -320,6 +320,9 @@ def max_stable_intervals(
 
 def stroke_turns(position: np.ndarray) -> tuple[int, int]:
     """Top and bottom indices on a closed card, excluding the duplicate end."""
+    position = finite_values("position", position)
+    if position.ndim != 1 or len(position) < MIN_CARD_SAMPLES:
+        raise ValueError("position must be a one-dimensional stroke with a closing sample")
     cycle = position[:-1]
 
     def midpoint(value):
@@ -345,6 +348,9 @@ def build_simulation(
     gravity: float = GRAVITY_M_S2,
 ) -> Simulation:
     """Assemble the simulation grid from surface measurements and rod data.
+
+    Supply paired finite real vectors, positive speed, density and gravity,
+    nonnegative friction and damping, and at least two integer grid nodes.
 
     Args:
         position: Surface position, m. Sign convention is handled here: the
@@ -376,8 +382,10 @@ def build_simulation(
             non-positive, or the card has more intervals per stroke than
             :func:`max_stable_intervals` allows for this string and grid.
     """
-    position = np.asarray(position, dtype=np.float64)
-    load = np.asarray(load, dtype=np.float64)
+    position = finite_values("position", position)
+    load = finite_values("load", load)
+    if position.ndim != 1 or load.ndim != 1:
+        raise ValueError("position and load must be one-dimensional")
     if len(position) != len(load):
         raise ValueError(
             f"position ({len(position)}) and load ({len(load)}) must have "
@@ -387,12 +395,14 @@ def build_simulation(
         raise ValueError(
             f"card needs at least {MIN_CARD_SAMPLES} samples to march; got {len(position)}"
         )
-    if strokes_per_minute <= 0:
-        raise ValueError(f"strokes_per_minute must be positive; got {strokes_per_minute}")
-    finite_all("position", position)
-    finite_all("load", load)
-    positive(fluid_density=fluid_density, gravity=gravity)
-    non_negative(friction_coefficient=friction_coefficient)
+    strokes_per_minute = positive("strokes_per_minute", strokes_per_minute)
+    fluid_density = positive("fluid_density", fluid_density)
+    gravity = positive("gravity", gravity)
+    friction_coefficient = non_negative("friction_coefficient", friction_coefficient)
+    positive("n_nodes", n_nodes)
+    if not isinstance(n_nodes, (int, np.integer)) or n_nodes < 2:
+        raise ValueError("n_nodes must be an integer of at least 2")
+    n_nodes = int(n_nodes)
 
     sim = Simulation()
     # Up is the positive marching direction, so negate the conventional card.
@@ -412,8 +422,10 @@ def build_simulation(
     sim.damping = (
         np.zeros(2 * sim.n_tap, dtype=np.float64)
         if damping is None
-        else np.asarray(damping, dtype=np.float64)
+        else non_negative_values("damping", damping)
     )
+    if sim.damping.shape != (2 * sim.n_tap,):
+        raise ValueError("damping needs one value per stroke and section")
 
     sim.volume = float(np.sum(sim.taper_lengths * sim.areas))
     sim.weight = float(np.sum(sim.rho_a * sim.taper_lengths))
@@ -533,7 +545,7 @@ def _normal_force_per_length(
     curvature_normal = axial_force * d_phi
     azimuth_normal = axial_force * d_psi * np.sin(phi)
     return np.sqrt(
-        (gravity_normal + curvature_normal) ** 2 + azimuth_normal ** 2
+        (curvature_normal - gravity_normal) ** 2 + azimuth_normal ** 2
     )
 
 
@@ -598,16 +610,11 @@ def _march(
         )
         u[i + 1, n_t - 1] = u[i + 1, 0]
 
-    # Downhole load from Hooke's law on the strain at the pump. This is the
-    # step that rebuilds load rather than inheriting it from the surface.
-    load = np.empty(n_t, dtype=np.float64)
-    alpha = e_mod[n_x - 1, 0] * area[n_x - 1, 0] / (2 * dx)
-    load[0] = alpha * (3 * u[n_x - 1, 0] - 4 * u[n_x - 2, 0] + u[n_x - 3, 0])
-    load[n_t - 1] = load[0]
-    for j in range(1, n_t - 1):
-        load[j] = (e_mod[n_x - 1, j] * area[n_x - 1, j] / dx) * (
-            u[n_x - 1, j] - u[n_x - 2, j]
-        )
+    # Use the same interface EA as the march and the same strain stencil
+    # throughout the cycle, including the first and closing samples.
+    ea_end = (e_mod[-1] * area[-1] + e_mod[-2] * area[-2]) / 2
+    load = (ea_end / dx) * (u[-1] - u[-2])
+    load[-1] = load[0]
 
     # Back to the conventional positive-up sign.
     downhole_position = -u[n_x - 1, :]
@@ -619,7 +626,8 @@ def _full_load(u: np.ndarray, moduli: np.ndarray, areas: np.ndarray, dx: float) 
     full = np.empty_like(u)
     full[0] = 0.0
     for i in range(1, u.shape[0]):
-        full[i] = (moduli[i] * areas[i] / dx) * (u[i] - u[i - 1])
+        ea = (moduli[i] * areas[i] + moduli[i - 1] * areas[i - 1]) / 2
+        full[i] = (ea / dx) * (u[i] - u[i - 1])
     return full
 
 
@@ -636,7 +644,7 @@ class DownholeCard:
     max_inclination_deg: Optional[float] = None
     # Unfiltered F = EA du/dx, with the same backward strain stencil at
     # every cyclic sample. See _full_load and the forward-model boundary in
-    # card_generators.py. The historical filtered load remains unchanged.
+    # card_generators.py.
     diagnostic_load: Optional[np.ndarray] = None
 
     @property
@@ -713,6 +721,9 @@ class EverittJenningsSolver:
     ) -> DownholeCard:
         """Convert a surface card to a downhole pump card.
 
+        Use finite paired vectors, positive speed, diameters and fluid
+        density, and optional nonnegative damping per stroke and section.
+
         Args:
             position: Surface position, m (conventional positive-up sense).
             load: Surface load, N.
@@ -728,6 +739,8 @@ class EverittJenningsSolver:
         Returns:
             The downhole card, plus the full displacement and load fields.
         """
+        pump_diameter = positive("pump_diameter", pump_diameter)
+        tubing_id = positive("tubing_id", tubing_id)
         if survey is None:
             survey = Survey.vertical(rods.total_length)
 
@@ -768,19 +781,18 @@ class EverittJenningsSolver:
         # window_length/polyorder). Preserve strain before that operation.
         # F = EA*strain: OpenStax University Physics vol. 1 (2016), sec. 12.3,
         # eqs. 12.34-12.36; see the linked source in the package README.
-        # Unlike _march's special first sample, use the same stencil around
-        # the entire closed cycle, matching the forward model's boundary.
-        diagnostic_load = (coeff.moduli[-1] * coeff.areas[-1] / sim.dx) * (
-            u[-1] - u[-2]
-        )
-        diagnostic_load[-1] = diagnostic_load[0]
+        diagnostic_load = dh_load.copy()
 
         if self.smooth_window and self.smooth_window > self.smooth_order:
             window = min(self.smooth_window, len(dh_load))
             if window % 2 == 0:
                 window -= 1
             if window > self.smooth_order:
-                dh_load = savgol_filter(dh_load, window, self.smooth_order)
+                # Anchor the filter endpoints at bottom dead centre on a closed cycle.
+                start = sim.dn_up
+                ordered = np.roll(dh_load[:-1], -start)
+                filtered = savgol_filter(np.append(ordered, ordered[0]), window, self.smooth_order)
+                dh_load[:-1] = np.roll(filtered[:-1], start)
 
         # Close the loop: one stroke must return to where it began.
         dh_load[sim.n_t - 1] = dh_load[0]

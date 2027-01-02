@@ -24,9 +24,12 @@ if TYPE_CHECKING:
 
 def _dimensions(basis: dict) -> tuple[float, ...]:
     geometry = basis["geometry"]
-    return tuple(geometry[key]["value"] for key in (
+    dimensions = tuple(geometry[key]["value"] for key in (
         "central_column_diameter", "outer_column_diameter", "outer_column_radius",
         "pontoon_width", "pontoon_height", "draft"))
+    if not all(math.isfinite(v) and v > 0 for v in dimensions):
+        raise ValueError("Hull dimensions and draft must be finite and positive")
+    return dimensions
 
 
 def _sections(basis: dict, segments: int) -> tuple:
@@ -95,15 +98,16 @@ def hull_mesh(basis: dict, step: float) -> cpt.Mesh:
     # At least 64 facets limits circular cross-section area error to 0.2%.
     segments = max(64, 4 * math.ceil(math.pi * 12.5 / step / 4))
     lower, upper = _sections(basis, segments)
-    top = -draft + height
+    top = min(0.0, height - draft)
     faces = _horizontal_faces(lower, -draft, step, False)
     faces += _vertical_faces(lower, -draft, top, step)
-    shelf = lower.difference(upper)
-    shelves = list(shelf.geoms) if hasattr(shelf, "geoms") else [shelf]
-    for polygon in shelves:
-        faces += _horizontal_faces(polygon, top, step, True)
-    for polygon in upper.geoms:
-        faces += _vertical_faces(polygon, top, 0, step)
+    if top < 0:
+        shelf = lower.difference(upper)
+        shelves = list(shelf.geoms) if hasattr(shelf, "geoms") else [shelf]
+        for polygon in shelves:
+            faces += _horizontal_faces(polygon, top, step, True)
+        for polygon in upper.geoms:
+            faces += _vertical_faces(polygon, top, 0, step)
     flat = np.asarray(faces).reshape(-1, 3).round(10)
     vertices, index = np.unique(flat, axis=0, return_inverse=True)
     mesh = cpt.Mesh(vertices=vertices, faces=index.reshape(-1, 4), name="reference_hull")
@@ -150,4 +154,5 @@ def analytical_volume(basis: dict) -> float:
     union_area: float = sum(quad(chord, lo, hi, epsabs=1e-5, limit=200)[0]
                      for lo, hi in zip(limits[:-1], limits[1:]))
     column_area = math.pi * ((central/2)**2 + 3*(outer/2)**2)
+    height = min(height, draft)
     return height*union_area + (draft-height)*column_area

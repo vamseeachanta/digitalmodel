@@ -193,6 +193,8 @@ class BenchmarkRunner:
         for lc in self.test_set:
             mode_total[lc.label] = mode_total.get(lc.label, 0) + 1
             prediction = self.heuristic_classifier(lc.card)
+            if not isinstance(prediction, str) or not prediction.strip():
+                raise ValueError("Expected a nonempty heuristic prediction")
             if prediction == lc.label:
                 correct += 1
                 mode_correct[lc.label] = mode_correct.get(lc.label, 0) + 1
@@ -227,6 +229,10 @@ class BenchmarkRunner:
         for lc in self.test_set:
             mode_total[lc.label] = mode_total.get(lc.label, 0) + 1
             result = self.vision_classifier.classify(lc.card, lc.label)
+            if getattr(result, "raw_response", None) == "[stub:legacy_fallback]":
+                return MethodResult(method_name="vision_not_evaluated", correct=0, wrong=0)
+            if not isinstance(getattr(result, "prediction", None), str) or not result.prediction.strip():
+                raise ValueError("Expected a nonempty vision prediction")
             if result.prediction == lc.label:
                 correct += 1
                 mode_correct[lc.label] = mode_correct.get(lc.label, 0) + 1
@@ -309,10 +315,15 @@ def _derive_recommendation(
         for method in (heuristic, vision) for mode in modes
     ):
         return "too thin to score"
-    delta = v_acc - h_acc
-    if delta >= 0.05:
+    # Compare integer counts so inclusive endpoints survive binary rounding.
+    total = heuristic.correct + heuristic.wrong
+    if total != vision.correct + vision.wrong:
+        return "Not Evaluated"
+    gain = vision.correct - heuristic.correct
+    delta = gain / total
+    if 100 * gain >= 5 * total:
         action = "replace"
-    elif delta >= -0.02:
+    elif 100 * gain >= -2 * total:
         action = "augment"
     else:
         action = "keep"

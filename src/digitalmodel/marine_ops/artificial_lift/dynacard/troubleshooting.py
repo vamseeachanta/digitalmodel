@@ -99,8 +99,8 @@ TROUBLESHOOTING_GUIDE: dict[str, TroubleshootingEntry] = {
             "the plunger must compress the gas before the traveling valve "
             "can open, so load bleeds off gradually rather than abruptly.",
             [
-                "Do not treat it as fluid pound: raise the pump-off "
-                "controller fillage setpoint (lower the pump-off threshold) "
+                "For confirmed gas interference, lower the pump-off "
+                "controller fillage setpoint "
                 "and allow more consecutive pump-off strokes (10-15) before "
                 "shutting down, so gassy strokes are ridden through.",
                 "Install or service a downhole gas separator, or set the "
@@ -218,8 +218,8 @@ TROUBLESHOOTING_GUIDE: dict[str, TroubleshootingEntry] = {
             "range and net plunger stroke is short. At the wellsite "
             "production is lower than pump displacement predicts and the "
             "tubing may be seen breathing at the hanger.",
-            "Without a tubing anchor the tubing stretches when the fluid "
-            "load transfers to the rods and recoils when it transfers back, "
+            "Unanchored tubing contracts when the rods pick up the fluid "
+            "load and stretches when the rods release it, "
             "so part of every stroke is spent moving tubing instead of "
             "displacing fluid.",
             [
@@ -238,7 +238,7 @@ TROUBLESHOOTING_GUIDE: dict[str, TroubleshootingEntry] = {
             "The upstroke load line sags: load bleeds off during the "
             "upstroke instead of holding flat, rounding the top of the card. "
             "At the wellsite production is down while the unit strokes "
-            "normally, and a standing valve check (stopped upstroke) shows "
+            "normally, and a traveling valve or plunger leak check (stopped upstroke) shows "
             "the polished rod load decaying.",
             "A cut or worn traveling valve or seat lets pressurized fluid "
             "leak back past the plunger on the upstroke, progressively "
@@ -347,8 +347,8 @@ TROUBLESHOOTING_GUIDE: dict[str, TroubleshootingEntry] = {
         _entry(
             "GAS_LOCK",
             "Gas lock",
-            "The card collapses to near-zero area: neither valve opens and "
-            "no load transfer occurs stroke after stroke. At the wellsite "
+            "Neither valve opens. Plunger load varies as gas compresses and "
+            "expands, but net work and card area can approach zero. At the wellsite "
             "the unit strokes normally but produces nothing, often "
             "following a period of gas interference.",
             "The barrel is filled with gas that merely compresses and "
@@ -555,12 +555,13 @@ TROUBLESHOOTING_GUIDE: dict[str, TroubleshootingEntry] = {
             "Archive label for partial barrel fillage: the downstroke load "
             "release happens partway through the stroke instead of at the "
             "top. At the wellsite production per stroke is low; the cause "
-            "may be gas interference or a pumped-off well and needs to be "
-            "distinguished.",
+            "may be a restricted intake, gas interference or pump-off.",
             "The barrel is only partly liquid-filled at the end of the "
             "upstroke, either because free gas occupies part of the barrel "
             "or because inflow cannot keep up with pump displacement.",
             [
+                "Check for intake restriction first. A plugged strainer can "
+                "choke the pump even with high liquid submergence.",
                 "Distinguish gas from pump-off: a rounded, gradual load "
                 "release indicates gas compression, a late sharp drop "
                 "indicates fluid pound; shoot a fluid level to confirm "
@@ -659,15 +660,15 @@ TROUBLESHOOTING_GUIDE: dict[str, TroubleshootingEntry] = {
             "pump loading varies with the flowing pressure gradient rather "
             "than a static fluid level.",
             [
-                "Handle it with controller limits, not a backpressure "
-                "valve: set load-span, card-area, or polished-rod-"
+                "Set load-span, card-area, or polished-rod-"
                 "horsepower limits so the controller slows or idles the "
                 "unit while the well flows.",
                 "Let the well flow: allow the variable-speed drive to slow "
                 "to minimum or the unit to idle, and let pumping resume "
                 "when flow subsides.",
-                "Do not install a backpressure valve to force the well "
-                "onto pump; it wastes reservoir energy and adds load.",
+                "If gas-driven tubing unloading prevents pumping, consider "
+                "regulated backpressure only after checking equipment limits "
+                "and the increase in rod load.",
                 "Trend the flowing periods; persistent flumping may mean "
                 "the well can be produced with less lift capacity.",
             ],

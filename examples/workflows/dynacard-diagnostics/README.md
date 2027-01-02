@@ -24,8 +24,8 @@ properties, grid and direction-dependent damping as the downward solver.
 The surface load includes buoyant rod weight. Surface position is translated
 to a zero minimum; that datum shift also translates the recovered pump position
 and does not change stroke. Downward output smoothing can change load shape.
-A surface card is returned only when its turnaround selects the same damping
-switch that constructed it. Invalid arrays, grids, speed, nonfinite displacement
+Both turning points of the returned surface card must reproduce the damping
+switches used to construct it. Invalid arrays, grids, speed, nonfinite displacement
 or output, and an unsettled turnaround raise `ValueError` before diagnosis.
 
 ## Independent static calculation
@@ -76,7 +76,7 @@ measured comparison. The retained run gave:
   "pump_stroke_in": 117.3,
   "surface_stroke_in": 139.0,
   "recovered_stroke_in": 117.3,
-  "load_nrmse_pct": 1.7
+  "load_nrmse_pct": 1.6
 }
 ```
 

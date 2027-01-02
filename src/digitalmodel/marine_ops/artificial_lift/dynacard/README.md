@@ -293,6 +293,11 @@ For `dynacard cycle.json --solver finite_difference`, put
 first phase. Omit the setting or use `"endpoint_exclusive"` for distinct
 phases. The legacy loader reads only `fd_sampling` from `calc_params`.
 
+`TorqueBalanceCalculator` reads the same setting. With
+`"endpoint_inclusive"` it drops the final pair before it checks that the
+card covers both reversals. A final pair that copies the first pair
+exactly is dropped under either setting.
+
 In `test_fd_cli_legacy_sampling`, the 7,000 ft rod at 14 strokes/min
 uses the legacy water density of 62.4 lb/ft³. The 48 distinct phases
 and the same cycle with a declared closing pair both give −528.62 lbf,

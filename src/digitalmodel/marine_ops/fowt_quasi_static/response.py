@@ -77,7 +77,7 @@ def wave_statistics(omega: np.ndarray, rao: np.ndarray, density: np.ndarray,
         raise ValueError("At least two strictly increasing positive frequencies are required")
     if not (math.isfinite(duration) and duration > 0):
         raise ValueError("Duration must be finite and positive")
-    energy = abs(rao)**2*density
+    energy = np.abs(rao.astype(np.complex128, copy=False))**2*density
     m0 = float(_trapezoid(energy, omega))
     m2 = float(_trapezoid(omega**2*energy, omega))
     if m0 == 0 or m2 == 0:
@@ -115,6 +115,11 @@ def natural_periods(omega: np.ndarray, added: np.ndarray, mass: np.ndarray,
     Eigenbranches are ordered by eigenvalue. Dominant mass-weighted modal
     participation assigns the six roots to displacement/rotation labels.
     """
+    omega = _real_array(omega, "Frequencies")
+    if (omega.ndim != 1 or omega.size < 2 or not np.all(np.isfinite(omega))
+            or not np.all(np.diff(omega) > 0)):
+        raise ValueError("Frequencies must be finite and strictly increasing")
+
     def modes(frequency: float) -> tuple:
         a = np.array([[np.interp(frequency, omega, added[:, i, j])
                        for j in range(6)] for i in range(6)])
@@ -130,7 +135,7 @@ def natural_periods(omega: np.ndarray, added: np.ndarray, mass: np.ndarray,
             value: float = modes(frequency)[0][branch]-frequency**2
             return value
         changes = [(left, right) for left, right in zip(omega[:-1], omega[1:])
-                   if characteristic(left)*characteristic(right) < 0]
+                   if characteristic(left)*characteristic(right) <= 0]
         if not changes:
             raise ValueError("Natural-frequency root lies outside computed BEM range")
         root = brentq(characteristic, *changes[0])

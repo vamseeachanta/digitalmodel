@@ -2,8 +2,11 @@
 # ABOUTME: Provides analytical estimation and objective function for optimal counterbalance.
 
 import math
-from typing import Optional, Tuple
+from typing import Optional
 import numpy as np
+from scipy.optimize import brentq
+
+from digitalmodel.common.validate import finite, finite_values, non_negative
 
 from .models import (
     DynacardAnalysisContext,
@@ -17,9 +20,7 @@ class TorqueBalanceCalculator(BaseCalculator[TorqueBalanceAnalysis]):
     """
     Analyzes torque balance for pumping unit counterbalance optimization.
 
-    Provides analytical estimation of optimal counterbalance moment using
-    the API 11E torque factor method. This complements the iterative approach
-    in GearBoxLoadingCalculator with a faster analytical estimation.
+    Solves for equal stroke peaks using API 11E torque factors.
 
     The objective function J(M) = |max(upstroke torque) - max(downstroke torque)|
     is minimized to find the optimal counterbalance moment.
@@ -44,7 +45,8 @@ class TorqueBalanceCalculator(BaseCalculator[TorqueBalanceAnalysis]):
 
     def calculate(self) -> TorqueBalanceAnalysis:
         """
-        Execute torque balance analysis.
+        Require a finite paired card with both strokes, a reachable positive
+        linkage, a known rotation and finite phase, imbalance and moment.
 
         Returns:
             TorqueBalanceAnalysis with analytical counterbalance estimate.
@@ -54,16 +56,31 @@ class TorqueBalanceCalculator(BaseCalculator[TorqueBalanceAnalysis]):
             ConfigurationError: If pumping unit geometry is invalid.
         """
         # Validate surface unit geometry (raises exceptions on failure)
+        try:
+            self.validate_surface_card()
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValidationError("Invalid card measurements", field="surface_card") from exc
+        self.validate_surface_unit()
+        su = self.ctx.surface_unit
+        for name in ("dimensional_a", "dimensional_c", "dimensional_i", "dimensional_k",
+                     "dimensional_p", "radius", "phase_angle", "structural_imbalance",
+                     "counterbalance_moment"):
+            try:
+                finite(name, getattr(su, name))
+            except (TypeError, ValueError) as exc:
+                raise ConfigurationError(f"{name} must be a finite number", parameter=name) from exc
         self.validate_surface_unit_geometry()
 
-        # Additional geometry validation for torque balance
-        su = self.ctx.surface_unit
         if su.radius <= 0 or su.dimensional_p <= 0:
             raise ConfigurationError(
                 "Missing R or P dimensions for torque balance calculation",
                 parameter="dimensional_r_p",
                 details={"r": su.radius, "p": su.dimensional_p}
             )
+
+        if (su.dimensional_p - su.radius <= abs(su.dimensional_k - su.dimensional_c)
+                or su.dimensional_p + su.radius >= su.dimensional_k + su.dimensional_c):
+            raise ConfigurationError("Linkage cannot complete a nonsingular stroke", parameter="P, R")
 
         # Extract geometry parameters
         geometry = self._extract_geometry()
@@ -76,10 +93,6 @@ class TorqueBalanceCalculator(BaseCalculator[TorqueBalanceAnalysis]):
         # Calculate torque parameters
         self._calculate_torque_parameters(geometry)
 
-        # Compute analytical optimal counterbalance
-        self._compute_analytical_estimate(geometry)
-
-        # Calculate objective function values
         self._calculate_objective_values(geometry)
 
         return self.result
@@ -93,14 +106,17 @@ class TorqueBalanceCalculator(BaseCalculator[TorqueBalanceAnalysis]):
             K = su.dimensional_k
             I = su.dimensional_i
             h = math.sqrt(K ** 2 - I ** 2)
-            phi = math.atan(I / h)
+            phi = math.atan2(I, h)
             tau = math.radians(su.phase_angle)
 
             # Determine rotation direction
-            if su.geometry in ['Clockwise', 'CW']:
+            direction = su.geometry.strip().lower()
+            if direction in ("clockwise", "cw"):
                 rotation = 1
-            else:
+            elif direction in ("ccw", "counterclockwise", "counter-clockwise", "c. clockwise"):
                 rotation = -1
+            else:
+                raise ConfigurationError("Unrecognised rotation direction", parameter="geometry")
 
             # Counterbalance moment in in-lbs
             M = su.counterbalance_moment * 1000.0 if su.counterbalance_moment else 0.0
@@ -122,7 +138,7 @@ class TorqueBalanceCalculator(BaseCalculator[TorqueBalanceAnalysis]):
                 'M': M,
                 'rotation': rotation,
             }
-        except Exception:
+        except (TypeError, ValueError, AttributeError):
             return None
 
     def _safe_acos(self, x: float) -> float:
@@ -130,12 +146,49 @@ class TorqueBalanceCalculator(BaseCalculator[TorqueBalanceAnalysis]):
         return math.acos(max(-1.0, min(1.0, x)))
 
     def _calculate_torque_parameters(self, geometry: dict) -> None:
-        """Calculate psi, theta, and torque factor arrays."""
-        position = np.array(self.ctx.surface_card.position, dtype=float)
+        """Require paired finite vectors covering a regularly sampled cycle.
+
+        Geometry comes from the validated positive linkage. Stroke length
+        is finite and nonnegative in inches. Zero selects the linkage
+        travel. Check reversal coverage before scaling the measured span.
+        Assume sinusoidal travel near reversals. Allow whole-inch rounding
+        only when the supplied stroke matches the rounded linkage travel.
+        calc_params.fd_sampling is endpoint_exclusive or endpoint_inclusive;
+        endpoint_inclusive drops the final pair as a repeat of the first phase.
+        """
+        try:
+            position = finite_values("position", self.ctx.surface_card.position)
+            load = finite_values("load", self.ctx.surface_card.load)
+        except (TypeError, ValueError) as exc:
+            raise ValidationError(str(exc), field="surface_card") from exc
+        try:
+            stroke = non_negative("stroke_length", self.ctx.surface_unit.stroke_length)
+        except (TypeError, ValueError) as exc:
+            raise ConfigurationError(str(exc), parameter="stroke_length") from exc
+        if position.ndim != 1 or load.ndim != 1:
+            raise ValidationError("Surface card requires vectors", field="surface_card")
+        # The acquisition convention says whether the final pair repeats
+        # the first phase. A bitwise closing copy never adds a phase.
+        sampling = self.ctx.calc_params.fd_sampling
+        if not isinstance(sampling, str) or sampling not in (
+            "endpoint_exclusive", "endpoint_inclusive"
+        ):
+            raise ConfigurationError(
+                "fd_sampling must be endpoint_exclusive or endpoint_inclusive",
+                parameter="fd_sampling",
+            )
+        if len(position) != len(load):
+            raise ValidationError("Surface card requires paired samples", field="surface_card")
+        if sampling == "endpoint_inclusive" or (
+                len(position) > 1 and position[-1] == position[0] and load[-1] == load[0]):
+            position, load = position[:-1], load[:-1]
         # A wrap from the last sample to the first is not a recorded stroke.
         travel = np.diff(position)
         if not (np.any(travel > 0) and np.any(travel < 0)):
             raise ValidationError("Surface card requires both strokes", field="surface_card")
+        bottom = int(np.argmin(position))
+        position = np.roll(position, -bottom) - position[bottom]
+        self._load = np.roll(load, -bottom)
         n = len(position)
 
         A = geometry['A']
@@ -146,14 +199,45 @@ class TorqueBalanceCalculator(BaseCalculator[TorqueBalanceAnalysis]):
         phi = geometry['phi']
         rotation = geometry['rotation']
 
-        stroke_length = float(np.max(position))
-
-        # Calculate psi at top and bottom of stroke
         psi_bottom = self._safe_acos((C**2 + K**2 - (P + R)**2) / (2 * C * K))
         psi_top = self._safe_acos((C**2 + K**2 - (P - R)**2) / (2 * C * K))
+        linkage_span = A * (psi_bottom - psi_top)
+        expected_span = stroke or linkage_span
+        top = int(np.argmax(position))
+        span = position[top]
+        # With n equally spaced phases, each reversal is within pi/n of
+        # a sample. The two missed ends together cost at most 1 - cos(pi/n)
+        # of the full sinusoidal stroke, even when neither is sampled.
+        sampling_loss = expected_span * (1 - math.cos(math.pi / n))
+        rounding = abs(expected_span - linkage_span) if stroke == round(linkage_span) else 0.0
+        # A missed reversal and whole-inch rounding can occur together.
+        span_tolerance = sampling_loss + rounding + math.ulp(expected_span)
+        # The largest sinusoidal step is at most pi/2 times the mean.
+        # Allow twice the mean of the better sampled stroke, but never
+        # skip half a stroke.
+        mean_step = span / max(top, n - top)
+        largest_gap = np.max(np.abs(np.diff(position, append=0.0)))
+        if (
+            abs(span - expected_span) > span_tolerance
+            or largest_gap >= span / 2
+            or largest_gap > 2 * mean_step
+        ):
+            raise ValidationError("Surface card must cover both strokes", field="surface_card")
+        self._transition_index = top
+        self.result.stroke_transition_index = (bottom + top) % n
 
-        # Initialize arrays
-        psi = np.zeros(n)
+        # Keep each sample's measured displacement. The full travel is the
+        # linkage travel when the stroke is that travel rounded, otherwise
+        # the expected span. Lift the card by the travel missed at the
+        # bottom. Sinusoidal travel x = S/2 (1 - cos t) sampled every
+        # 2 pi/n puts the lowest sample at phase f from the reversal with
+        # x(next) - x(previous) = S sin f sin(2 pi/n). The missed travel
+        # is then S/2 (1 - cos f), with |f| at most pi/n.
+        full_travel = max(linkage_span if rounding else expected_span, span)
+        rise = (position[1] - position[-1]) / (full_travel * math.sin(2 * math.pi / n))
+        miss = math.asin(min(abs(rise), math.sin(math.pi / n)))
+        offset = full_travel / 2 * (1 - math.cos(miss))
+        psi = psi_bottom - ((position + offset) / full_travel) * (psi_bottom - psi_top)
         E = np.zeros(n)
         alpha = np.zeros(n)
         epsilon = np.zeros(n)
@@ -161,25 +245,9 @@ class TorqueBalanceCalculator(BaseCalculator[TorqueBalanceAnalysis]):
         theta = np.zeros(n)
         torque_factor = np.zeros(n)
 
-        # Calculate psi from position
+        # Use the two stroke branches even if a sample jitters locally.
         for i in range(n):
-            psi[i] = psi_bottom - (position[i] / stroke_length) * (psi_bottom - psi_top)
-
-        # Find transition point (top of stroke)
-        transition_index = 0
-        for i in range(1, n):
-            if psi[i] > psi[i - 1]:
-                transition_index = i - 1
-                break
-
-        self._transition_index = transition_index
-        self.result.stroke_transition_index = transition_index
-
-        # Calculate geometry at each point
-        direction = rotation
-        for i in range(n):
-            if i > 0 and psi[i] > psi[i - 1]:
-                direction = -rotation
+            direction = rotation if i <= top else -rotation
 
             # Distance from equalizer bearing to slow speed shaft
             E[i] = math.sqrt(C**2 + K**2 - 2 * C * K * math.cos(psi[i]))
@@ -212,93 +280,36 @@ class TorqueBalanceCalculator(BaseCalculator[TorqueBalanceAnalysis]):
         self._theta = theta
         self._torque_factor = torque_factor
 
-    def _compute_analytical_estimate(self, geometry: dict) -> None:
-        """
-        Compute analytical estimate of optimal counterbalance moment.
-
-        Uses the M_naive approach: find indices where torque peaks occur
-        and solve for M that makes those peaks equal.
-        """
-        load = np.array(self.ctx.surface_card.load, dtype=float)
-        B = geometry['B']
-        tau = geometry['tau']
-        M_actual = geometry['M']
-        rotation = geometry['rotation']
-
-        tf = self._torque_factor
-        theta = self._theta
-        idx = self._transition_index
-
-        # Calculate a = TF * (F - B) and b = sin(theta + tau)
-        a = tf * (load - B)
-        b = np.sin(theta + tau)
-
-        # Calculate torque at actual M
-        torque_actual = rotation * (a - M_actual * b) / 1000.0
-
-        # Find peak indices for up and down strokes
-        upstroke_torque = torque_actual.copy()
-        downstroke_torque = torque_actual.copy()
-
-        # Mask out the wrong stroke
-        upstroke_torque[idx:] = -np.inf
-        downstroke_torque[:idx] = -np.inf
-
-        i_up = int(np.argmax(upstroke_torque))
-        i_down = int(np.argmax(downstroke_torque))
-
-        # Solve for M that makes peaks equal: a[i] - M*b[i] = a[j] - M*b[j]
-        # M = (a[i] - a[j]) / (b[i] - b[j])
-        denominator = b[i_up] - b[i_down]
-        if abs(denominator) > 1e-10:
-            M_optimal = (a[i_up] - a[i_down]) / denominator
-        else:
-            M_optimal = M_actual
-
-        self.result.estimated_optimal_moment = round(M_optimal / 1000.0, 1)  # Convert to M-in-lbs
-
     def _calculate_objective_values(self, geometry: dict) -> None:
-        """Calculate objective function values at actual and optimal M."""
-        load = np.array(self.ctx.surface_card.load, dtype=float)
-        B = geometry['B']
-        tau = geometry['tau']
-        M_actual = geometry['M']
-        rotation = geometry['rotation']
-
-        tf = self._torque_factor
-        theta = self._theta
+        """Re-evaluate both peak envelopes as the moment changes (lbf·in)."""
+        a = self._torque_factor * (self._load - geometry["B"])
+        b = np.sin(self._theta + geometry["tau"])
         idx = self._transition_index
 
-        # Torque at actual M
-        a = tf * (load - B)
-        b = np.sin(theta + tau)
-        torque_actual = rotation * (a - M_actual * b) / 1000.0
+        def peaks(moment):
+            torque = geometry["rotation"] * (a - moment * b) / 1000
+            return float(torque[:idx].max()), float(torque[idx:].max())
 
-        # Calculate peaks at actual M
-        if idx > 0 and idx < len(torque_actual):
-            max_up = float(np.max(torque_actual[:idx]))
-            max_down = float(np.max(torque_actual[idx:]))
-        else:
-            max_up = float(np.max(torque_actual))
-            max_down = max_up
+        def difference(moment):
+            up, down = peaks(moment)
+            return up - down
 
-        self.result.upstroke_peak_torque = round(max_up, 1)
-        self.result.downstroke_peak_torque = round(max_down, 1)
-        self.result.peak_torque_difference = round(abs(max_up - max_down), 1)
-        self.result.objective_at_actual = round(abs(max_up - max_down), 1)
+        up, down = peaks(geometry["M"])
+        self.result.upstroke_peak_torque = round(up, 1)
+        self.result.downstroke_peak_torque = round(down, 1)
+        self.result.peak_torque_difference = round(abs(up - down), 1)
+        self.result.objective_at_actual = self.result.peak_torque_difference
 
-        # Torque at optimal M
-        M_optimal = self.result.estimated_optimal_moment * 1000.0
-        torque_optimal = rotation * (a - M_optimal * b) / 1000.0
-
-        if idx > 0 and idx < len(torque_optimal):
-            max_up_opt = float(np.max(torque_optimal[:idx]))
-            max_down_opt = float(np.max(torque_optimal[idx:]))
-        else:
-            max_up_opt = float(np.max(torque_optimal))
-            max_down_opt = max_up_opt
-
-        self.result.objective_at_optimal = round(abs(max_up_opt - max_down_opt), 1)
+        upper = max(1.0, float(np.max(np.abs(a))))
+        initial = difference(0)
+        for _ in range(32):
+            if initial * difference(upper) <= 0:
+                optimum = brentq(difference, 0, upper)
+                self.result.estimated_optimal_moment = optimum / 1000
+                self.result.objective_at_optimal = round(abs(difference(optimum)), 1)
+                return
+            upper *= 2
+        raise ConfigurationError("Cannot bracket equal stroke peaks at a nonnegative moment")
 
 
 def calculate_torque_balance(
@@ -337,7 +348,7 @@ def estimate_optimal_counterbalance(
     """
     Quick estimation of optimal counterbalance moment.
 
-    Uses analytical method for fast estimation without full analysis.
+    Recomputes the controlling peaks at each trial moment.
 
     Args:
         context: Complete analysis context.

@@ -2,6 +2,7 @@ import json
 import math
 from pathlib import Path
 
+from digitalmodel.common.validate import finite, non_negative, positive
 from digitalmodel.units import Q_
 
 
@@ -63,6 +64,17 @@ class CTHydraulics:
         annulus, pump pressure, downhole pressure, and equivalent
         circulating density (ECD).
 
+        Measurements are finite real scalars. Density, tubing ID, bore
+        and transition Reynolds number must be positive. Flow requires
+        positive viscosities and tubing ID < return OD < bore. A supplied
+        annulus inner OD takes precedence over the tubing OD. Null optional
+        overrides inherit the base value. Rate, depths, lengths, roughness
+        and pressure drops are nonnegative. Return length defaults to
+        measured depth, or tubing length if depth is zero or absent.
+        Flow requires a positive return length at least as long as TVD.
+        Wellhead gauge pressure may be signed. The pump friction switch
+        is a Boolean.
+
         Args:
             ct_cfg: CT hydraulics configuration dictionary with keys
                 ``well``, ``ct``, ``annulus``, ``fluid``, ``flow``,
@@ -80,36 +92,54 @@ class CTHydraulics:
         bha = ct_cfg.get("bha", {})
         options = ct_cfg.get("options", {})
 
-        rate_gpm = float(flow.get("rate_gpm", 0.0))
-        density_ppg = float(fluid.get("density_ppg", 0.0))
-        ct_visc_cp = float(
-            fluid.get("ct_viscosity_cp", fluid.get("viscosity_cp", 0.0)) or 0.0
+        rate_gpm = non_negative("rate_gpm", flow.get("rate_gpm", 0.0))
+        density_ppg = positive("density_ppg", fluid.get("density_ppg", 0.0))
+        viscosity = positive if rate_gpm else non_negative
+        generic = fluid.get("viscosity_cp")
+        if generic is not None:
+            generic = viscosity("viscosity_cp", generic)
+        ct_visc_cp = viscosity(
+            "ct_viscosity_cp", self._coalesce(fluid.get("ct_viscosity_cp"), generic, 0.0)
         )
-        ann_visc_value = fluid.get("annulus_viscosity_cp")
-        ann_visc_cp = float(ann_visc_value) if ann_visc_value is not None else ct_visc_cp
+        ann_visc_cp = viscosity(
+            "annulus_viscosity_cp",
+            self._coalesce(fluid.get("annulus_viscosity_cp"), generic, ct_visc_cp),
+        )
 
-        ct_od_in = float(ct.get("od_in", 0.0))
+        ct_od_in = non_negative("ct.od_in", ct.get("od_in", 0.0))
         ct_id_in = self._resolve_ct_id(ct)
-        ct_length_m = float(ct.get("length_m", 0.0))
-        ct_rough_in = float(ct.get("roughness_in", 0.0))
-        reel_pressure_drop_psi = float(ct.get("reel_pressure_drop_psi", 0.0))
+        ct_length_m = non_negative("ct.length_m", ct.get("length_m", 0.0))
+        ct_rough_in = non_negative("ct.roughness_in", ct.get("roughness_in", 0.0))
+        reel_pressure_drop_psi = non_negative(
+            "reel_pressure_drop_psi", ct.get("reel_pressure_drop_psi", 0.0)
+        )
 
-        # Use ``or``-style coalescing so an explicit ``None`` from a
-        # deep-merged base config falls back to the same defaults as a
-        # missing key (dict.get only substitutes when the key is absent).
-        hole_id_in = float(
-            self._coalesce(annulus.get("hole_id_in"), well.get("hole_id_in"), 0.0)
+        # The base configuration uses null annulus overrides and zero for
+        # an unspecified tubing OD. Neither supplies a return diameter.
+        well_bore = non_negative("well.hole_id_in", well.get("hole_id_in", 0.0))
+        hole_id_in = positive("hole_id_in", self._coalesce(annulus.get("hole_id_in"), well_bore))
+        ann_inner_od_in = non_negative(
+            "inner_od_in", self._coalesce(annulus.get("inner_od_in"), ct_od_in)
         )
-        ann_length_m = float(
-            self._coalesce(
-                annulus.get("length_m"),
-                well.get("measured_depth_m"),
-                ct_length_m,
-            )
+        if rate_gpm and (ann_inner_od_in <= ct_id_in or 0 < ct_od_in <= ct_id_in):
+            raise ValueError("ct.od_in or annulus.inner_od_in must exceed ct.id_in for flow")
+
+        measured_depth = non_negative("measured_depth_m", well.get("measured_depth_m", 0.0))
+        ann_length_m = non_negative(
+            "annulus.length_m", self._coalesce(annulus.get("length_m"), measured_depth or ct_length_m)
         )
-        ann_rough_in = float(self._coalesce(annulus.get("roughness_in"), ct_rough_in))
-        ann_inner_od_in = float(self._coalesce(annulus.get("inner_od_in"), ct_od_in))
+        tvd_m = non_negative("tvd_m", well.get("tvd_m", measured_depth or ann_length_m))
+        if rate_gpm and (ann_length_m == 0 or ann_length_m < tvd_m):
+            raise ValueError("annulus.length_m must be positive and reach tvd_m for flow")
+        ann_rough_in = non_negative(
+            "annulus.roughness_in", self._coalesce(annulus.get("roughness_in"), ct_rough_in)
+        )
         ann_dh_override_in = annulus.get("hydraulic_diameter_override_in")
+        if ann_dh_override_in is not None:
+            ann_dh_override_in = positive("hydraulic_diameter_override_in", ann_dh_override_in)
+        transition = positive(
+            "flow_regime_transition_re", options.get("flow_regime_transition_re", 2100.0)
+        )
 
         ct_section = self._compute_pipe_section(
             name="ct",
@@ -119,7 +149,7 @@ class CTHydraulics:
             rate_gpm=rate_gpm,
             density_ppg=density_ppg,
             viscosity_cp=ct_visc_cp,
-            re_transition=float(options.get("flow_regime_transition_re", 2100.0)),
+            re_transition=transition,
         )
 
         annulus_section = self._compute_annulus_section(
@@ -131,24 +161,18 @@ class CTHydraulics:
             density_ppg=density_ppg,
             viscosity_cp=ann_visc_cp,
             hydraulic_diameter_override_in=ann_dh_override_in,
-            re_transition=float(options.get("flow_regime_transition_re", 2100.0)),
+            re_transition=transition,
         )
 
-        tvd_m = float(
-            well.get(
-                "tvd_m",
-                well.get("measured_depth_m", ann_length_m),
-            )
-        )
         tvd_ft = Q_(tvd_m, 'm').to('ft').magnitude
         hydrostatic_psi = 0.052 * density_ppg * tvd_ft if tvd_ft else 0.0
 
-        wellhead_pressure_psi = float(well.get("wellhead_pressure_psi", 0.0))
-        bha_pressure_drop_psi = float(bha.get("pressure_drop_psi", 0.0))
+        wellhead_pressure_psi = finite("wellhead_pressure_psi", well.get("wellhead_pressure_psi", 0.0))
+        bha_pressure_drop_psi = non_negative("pressure_drop_psi", bha.get("pressure_drop_psi", 0.0))
 
-        include_annulus = bool(
-            options.get("include_annulus_friction_in_pump_pressure", True)
-        )
+        include_annulus = options.get("include_annulus_friction_in_pump_pressure", True)
+        if not isinstance(include_annulus, bool):
+            raise TypeError("include_annulus_friction_in_pump_pressure must be boolean")
 
         pump_pressure_psi = (
             wellhead_pressure_psi
@@ -161,8 +185,7 @@ class CTHydraulics:
         downhole_pressure_psi = (
             wellhead_pressure_psi
             + hydrostatic_psi
-            + ct_section["pressure_loss_psi"]
-            + bha_pressure_drop_psi
+            + annulus_section["pressure_loss_psi"]
         )
 
         ecd_ppg = (
@@ -172,6 +195,7 @@ class CTHydraulics:
             else 0.0
         )
 
+        annulus_section["pressure_loss_psi"] = self._r(annulus_section["pressure_loss_psi"], 1)
         return {
             "summary": {
                 "pump_pressure_psi": self._r(pump_pressure_psi, 1),
@@ -187,19 +211,24 @@ class CTHydraulics:
         }
 
     def _resolve_ct_id(self, ct_cfg: dict) -> float:
+        """Resolve a positive ID from finite positive dimensions or volume and length."""
         id_in = ct_cfg.get("id_in")
-        if id_in:
-            return float(id_in)
-        od_in = float(ct_cfg.get("od_in", 0.0))
-        wall_thickness_in = ct_cfg.get("wall_thickness_in")
-        if wall_thickness_in:
-            return float(od_in - 2.0 * float(wall_thickness_in))
-        volume_gal = ct_cfg.get("volume_gal")
-        length_m = ct_cfg.get("length_m")
-        if volume_gal and length_m:
-            length_in = Q_(float(length_m), 'm').to('inch').magnitude
-            area_in2 = float(volume_gal) * 231.0 / length_in
-            return math.sqrt(4.0 * area_in2 / math.pi)
+        wall = ct_cfg.get("wall_thickness_in")
+        volume = ct_cfg.get("volume_gal")
+        if wall is not None:
+            wall = positive("ct.wall_thickness_in", wall)
+        if volume is not None:
+            volume = positive("ct.volume_gal", volume)
+        if id_in is not None:
+            return positive("ct.id_in", id_in)
+        if wall is not None:
+            od_in = positive("ct.od_in", ct_cfg.get("od_in", 0.0))
+            return positive("ct.id_in", od_in - 2.0 * wall)
+        if volume is not None:
+            length_m = positive("ct.length_m", ct_cfg.get("length_m", 0.0))
+            length_in = Q_(length_m, 'm').to('inch').magnitude
+            area_in2 = volume * 231.0 / length_in
+            return positive("ct.id_in", math.sqrt(4.0 * area_in2 / math.pi))
         raise ValueError("ct.id_in, ct.wall_thickness_in, or ct.volume_gal required")
 
     def _compute_pipe_section(
@@ -254,6 +283,8 @@ class CTHydraulics:
         hydraulic_diameter_override_in,
         re_transition: float,
     ) -> dict:
+        if not hole_id_in > inner_od_in >= 0:
+            raise ValueError("hole_id_in must exceed the nonnegative inner_od_in")
         if hydraulic_diameter_override_in:
             hydraulic_diameter_in = float(hydraulic_diameter_override_in)
         else:
@@ -275,6 +306,13 @@ class CTHydraulics:
             else 0.0
         )
         friction_factor = self._friction_factor(reynolds, rel_rough, re_transition)
+        if 0 < reynolds < re_transition and inner_od_in:
+            # Concentric Poiseuille flow, expressed as a Darcy factor.
+            # Δp/L = 8 μ v / [R² + r² - (R² - r²)/ln(R/r)].
+            outer = hole_id_in / 2
+            inner = inner_od_in / 2
+            conductance = outer**2 + inner**2 - (outer**2 - inner**2) / math.log(outer / inner)
+            friction_factor = 16 * hydraulic_diameter_in**2 / (reynolds * conductance)
         pressure_loss_psi = self._darcy_weisbach(
             friction_factor, length_m, hydraulic_diameter_m, density, velocity_m_s
         )
@@ -289,7 +327,7 @@ class CTHydraulics:
             "velocity_m_s": self._r(velocity_m_s, 3),
             "reynolds_number": self._r(reynolds, 1),
             "friction_factor": self._r(friction_factor, 5),
-            "pressure_loss_psi": self._r(pressure_loss_psi, 1),
+            "pressure_loss_psi": pressure_loss_psi,
             "bottoms_up_time_min": self._r(bottoms_up_time_min, 1),
         }
 

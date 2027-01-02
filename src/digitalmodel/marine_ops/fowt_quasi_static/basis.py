@@ -12,6 +12,7 @@ from typing import Any
 
 import numpy as np
 
+from digitalmodel.common.validate import finite, finite_values, positive
 from digitalmodel.marine_ops._checks import finite_all, non_negative
 
 
@@ -24,10 +25,19 @@ def parallel_axis(mass: float, center: Any) -> np.ndarray:
 
 
 def aggregate(basis: dict, reading: str) -> dict:
-    """Aggregate platform, distributed tower and RNA at still water level."""
+    """Aggregate finite component properties at still water level.
+
+    Use positive masses, three-component centres, 3x3 inertias and a numeric
+    tower table with increasing elevations, line mass and section inertia.
+    The RNA tensor origin is either at_cg or at_tower_top.
+    """
+    if not isinstance(reading, str) or reading not in ("at_cg", "at_tower_top"):
+        raise ValueError("reading must be at_cg or at_tower_top")
     system = basis["system"]
-    tower = np.asarray(system["tower_table"]["value"], dtype=float)
-    finite_all("tower_table", tower[:, [0, 3, 4]].ravel())
+    tower = finite_values("tower_table", system["tower_table"]["value"])
+    if (tower.ndim != 2 or len(tower) < 2 or tower.shape[1] < 5
+            or not np.all(np.diff(tower[:, 0]) > 0)):
+        raise ValueError("tower_table requires at least two strictly increasing elevations")
     nodes, weights = np.polynomial.legendre.leggauss(3)
     tower_integrals = np.zeros(4)
     for left, right in zip(tower[:-1], tower[1:]):
@@ -40,18 +50,23 @@ def aggregate(basis: dict, reading: str) -> dict:
             weight @ (density * z**2 + section), weight @ (2 * section),
         ])
     tower_mass, tower_first, transverse, polar = tower_integrals
-    platform_mass = system["platform_mass"]["value"]
-    platform_cg = np.asarray(system["platform_center_of_gravity"]["value"])
-    rna_mass = system["rna_mass"]["value"]
-    rna_cg = np.asarray(system["rna_center_of_gravity"]["value"])
-    rna_inertia = np.asarray(system["rna_inertia_cg"]["value"])
+    platform_mass = positive("platform_mass", system["platform_mass"]["value"])
+    platform_cg = finite_values("platform_center_of_gravity", system["platform_center_of_gravity"]["value"])
+    rna_mass = positive("rna_mass", system["rna_mass"]["value"])
+    rna_cg = finite_values("rna_center_of_gravity", system["rna_center_of_gravity"]["value"])
+    rna_inertia = finite_values("rna_inertia_cg", system["rna_inertia_cg"]["value"])
+    platform_inertia = finite_values("platform_inertia_cg", system["platform_inertia_cg"]["value"])
+    if platform_cg.shape != (3,) or rna_cg.shape != (3,):
+        raise ValueError("Centres of gravity must have three coordinates")
+    if platform_inertia.shape != (3, 3) or rna_inertia.shape != (3, 3):
+        raise ValueError("Component inertias must be 3x3 tensors")
     # Retain the same published F:K endpoint for both origin interpretations.
     # The other published tensor remains an independent identity comparator.
-    relative = rna_cg - np.array([0, 0, system["tower_top"]["value"]])
+    relative = rna_cg - np.array([0, 0, finite("tower_top", system["tower_top"]["value"])])
     readings = {"at_cg": rna_inertia,
                 "at_tower_top": rna_inertia - parallel_axis(rna_mass, relative)}
     rna_at_cg = readings[reading]
-    inertia = (np.asarray(system["platform_inertia_cg"]["value"])
+    inertia = (platform_inertia
                + parallel_axis(platform_mass, platform_cg)
                + np.diag([transverse, transverse, polar])
                + rna_at_cg + parallel_axis(rna_mass, rna_cg))

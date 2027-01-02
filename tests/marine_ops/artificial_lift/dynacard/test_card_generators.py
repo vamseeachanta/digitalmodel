@@ -278,10 +278,15 @@ class TestSurfaceCardForwardModel:
         # card the same way and the residual collapses by an order of
         # magnitude, which is what pins the remaining difference on the
         # smoothing rather than on the forward model.
-        smoothed = savgol_filter(
-            original_load, DEFAULT_SAVGOL_WINDOW, DEFAULT_SAVGOL_ORDER
+        # The filter starts at surface bottom dead centre. Restore the
+        # original phase before comparing the two closed records.
+        bottom = np.argmin(surface_card.position[:-1])
+        ordered = np.roll(original_load[:-1], -bottom)
+        filtered = savgol_filter(
+            np.r_[ordered, ordered[0]], DEFAULT_SAVGOL_WINDOW, DEFAULT_SAVGOL_ORDER
         )
-        smoothed[-1] = smoothed[0]
+        smoothed = np.roll(filtered[:-1], bottom)
+        smoothed = np.r_[smoothed, smoothed[0]]
         smoothed_nrmse = (
             np.sqrt(np.mean((recovered_load - smoothed) ** 2)) / load_range
         )

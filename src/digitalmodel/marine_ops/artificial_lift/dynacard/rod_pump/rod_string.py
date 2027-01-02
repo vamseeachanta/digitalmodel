@@ -76,7 +76,7 @@ def fluid_load(
 
     Args:
         plunger_diameter_in: Plunger bore, inches.
-        fluid_level_ft: Height of the fluid column above the pump, feet.
+        fluid_level_ft: Net vertical lift from the dynamic fluid level to surface, feet.
         specific_gravity: Produced-fluid specific gravity.
         tubing_pressure_psi: Wellhead tubing pressure.
         casing_pressure_psi: Casing pressure.
@@ -180,7 +180,7 @@ def volumetric_efficiency(
 
 @dataclass
 class RodStringAnalysis:
-    """Elastic and load properties of a single-diameter rod string."""
+    """Elastic and load properties of the rod string."""
 
     diameter_in: float
     length_ft: float
@@ -205,10 +205,13 @@ def analyse_rod_string(
     casing_pressure_psi: float = 0.0,
     weight_lb_per_ft: Optional[float] = None,
     modulus_psi: float = YOUNGS_MODULUS_PSI,
+    taper_compliance_in_per_lb_ft: Optional[float] = None,
 ) -> RodStringAnalysis:
     """Compute the elastic properties and RP 11L load groups for a string.
 
     Args:
+        fluid_level_ft: Net vertical lift to surface, feet.
+        taper_compliance_in_per_lb_ft: Length-weighted mean of 12/(EA) for the sections.
         weight_lb_per_ft: Rod weight including couplings. Looked up from the
             API table when omitted; required for non-standard sizes.
 
@@ -235,7 +238,11 @@ def analyse_rod_string(
     positive(weight_lb_per_ft=weight_lb_per_ft)
     non_negative(surface_stroke_in=surface_stroke_in)
     elastic = rod_elastic_constant(diameter_in, modulus_psi)
-    k_r = spring_rate(diameter_in, length_ft, modulus_psi)
+    if taper_compliance_in_per_lb_ft is not None:
+        positive(taper_compliance_in_per_lb_ft=taper_compliance_in_per_lb_ft)
+        elastic = taper_compliance_in_per_lb_ft
+    positive(length_ft=length_ft)
+    k_r = 1 / (elastic * length_ft)
     s_kr = surface_stroke_in * k_r
     weight_air = weight_lb_per_ft * length_ft
     w_rf = buoyant_rod_weight(weight_air, specific_gravity)

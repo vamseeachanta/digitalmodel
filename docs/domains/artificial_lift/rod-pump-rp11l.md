@@ -13,6 +13,11 @@ solver.
 
 ## Quick start
 
+Assume a vertical pump at the end of the 4,200 ft string and zero submergence.
+Supply either the dynamic fluid level below the surface (`net_lift_ft`) or
+the liquid height above the pump (`fluid_level_ft`). Each ranges from zero
+to pump depth, inclusive. Enter surface pressures separately.
+
 ```python
 from digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump import analyse
 
@@ -22,7 +27,7 @@ result = analyse(
     surface_stroke_in=41.0,
     strokes_per_minute=6.4,
     plunger_diameter_in=1.25,
-    fluid_level_ft=4300.0,
+    fluid_level_ft=None, net_lift_ft=4200.0,
     specific_gravity=0.85,
     tubing_pressure_psi=150.0,
     casing_pressure_psi=25.0,
@@ -31,8 +36,8 @@ result = analyse(
 result.natural_frequency_spm          # 58.33  (No = 245,000 / L)
 result.peak_interval_s                # 1.03   (dt = 60 / No')
 result.undulations_per_half_stroke    # 4.56
-result.plunger_stroke_in              # 33.29
-result.pump_displacement_bpd          # 38.80
+result.plunger_stroke_in              # 33.45
+result.pump_displacement_bpd          # 38.99
 result.volumetric_efficiency          # None -- runtime and Bo unknown
 ```
 
@@ -41,11 +46,11 @@ result.volumetric_efficiency          # None -- runtime and Bo unknown
 ### 1. Pump displacement uses **plunger** stroke, not surface stroke
 
 Rod stretch under fluid load shortens the plunger's travel. On a 4,200 ft
-3/4 in string carrying 2,096 lb of fluid load, the stretch is 7.7 in — so a
-41 in surface stroke drives only a 33.3 in plunger stroke.
+3/4 in string carrying 2,050 lb of fluid load, the stretch is 7.55 in, so a
+41 in surface stroke drives only a 33.5 in plunger stroke.
 
 Using the surface stroke gives PD = 47.8 bfpd; using the plunger stroke gives
-38.8 bfpd. Against 23 bbl/day measured, that is the difference between a
+39.0 bfpd. Against 23 bbl/day measured, that is the difference between a
 reported 48% and 59% efficiency — before runtime is even considered.
 
 ### 2. Efficiency is `None` until runtime and `Bo` are known
@@ -63,7 +68,7 @@ analysis lists what it needs under `result.undetermined`.
 | 0.15 – 0.35 | Typical RP 11L design range. Valid. |
 | > 0.35 | Resonance. **Raises `ValidityError`** — use a wave-equation solver. |
 
-Also refused: tapered strings without an explicit `Fc`; Mark II, RotaFlex and
+Also refused: tapered strings missing `Fc`, mean weight or effective compliance; Mark II, RotaFlex and
 hydraulic long-stroke geometries passed to the correlations for Class I; non-steel
 sonic velocity used with the steel-derived 245,000 constant (caught by the
 cross-check that `245,000/L` and `15c/L` agree within 0.5%).
@@ -108,16 +113,16 @@ lift the whole card.
 
 On the Collide fixture the measured MPRL of 9,274 lb exceeds the 6,863 lb air
 weight by 2,411 lb. The two candidate causes are a load-cell zero or scale
-offset, and a rod string heavier than recorded. Load *differences* remain
-usable while absolute loads do not, so this surfaces as a warning in
-`result.warnings` rather than failing the analysis.
+offset, and a rod string heavier than recorded. Only a confirmed additive offset preserves
+load differences and card work. Check instrument gain before using either.
 
 ## Validation fixtures
 
 Both live in `tests/marine_ops/artificial_lift/dynacard/test_rod_pump.py`.
 
 **Forum well** — Collide "Dynamometer Discussions", July 2026. 4,200 ft
-of 3/4 in steel, 41 in stroke, 6.4 SPM, 1.25 in plunger at 4,300 ft. Digitized
+of 3/4 in steel, 41 in stroke, 6.4 SPM, 1.25 in plunger. The fixture assumes
+zero submergence. The actual dynamic fluid level is unconfirmed. Digitized
 card at `docs/collide_pe/dynacard-undulations/`. Four clear load undulations
 observed on the upstroke against 4.56 predicted.
 
@@ -134,7 +139,7 @@ legends — so the card fixtures use 5.22 and the time-domain fixtures 5.44.
 exceeds the reported string's air weight of 6,863 lb. Whether that is a
 load-cell offset or a string heavier than recorded has not been answered by the
 operator. Until it is, absolute loads from that card should not be trusted;
-load differences remain usable. The check surfaces this as a warning rather
+load differences require a verified gain. The check surfaces this as a warning rather
 than failing the analysis, precisely because the analysis is still useful.
 
 **The Rowlan card-width reading is an inference.** The slide labels its arrows
