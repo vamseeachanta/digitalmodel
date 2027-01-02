@@ -137,3 +137,46 @@ def test_nonzero_constant_channel_has_zero_spectrum_in_its_window():
         hvsr(DT, flat, v, v, **_kwargs())
     result = hvsr(DT, flat, v, v, **_kwargs(horizontal_combination="quadratic_mean"))
     np.testing.assert_allclose(result.window_curves[1], 1 / math.sqrt(2))
+
+
+# After-merge read of #8215: unconfirmed method bases are marked as assumed.
+_REPO = __import__("pathlib").Path(__file__).resolve().parents[2]
+_PACK = _REPO / "src/digitalmodel/seismic/docs/agent-pack.md"
+_MODULE = _REPO / "src/digitalmodel/seismic/hvsr.py"
+
+
+def test_agent_pack_lists_hvsr_bases_as_assumed():
+    text = " ".join(_PACK.read_text(encoding="utf-8").split())
+    section_10 = text.split("## 10. Coverage and open items", 1)[1]
+    assert "`matching.py` and `hvsr.py` are assumed, not checked against the publications" in section_10
+    assert "not taken from Cox et al. (2020)" in section_10
+
+
+def test_module_docstring_marks_sources_assumed_and_ddof_as_own_choice():
+    import digitalmodel.seismic.hvsr as module
+
+    doc = " ".join(module.__doc__.split())
+    assert "Konno and Ohmachi (1998) paper, not checked against the publication" in doc
+    assert "This citation is assumed, not checked against the publication" in doc
+    assert "(ddof = 1) is this module's choice, not taken from Cox et al. (2020)" in doc
+
+
+def test_agent_pack_hvsr_locators_span_each_definition():
+    import re
+
+    lines = _MODULE.read_text(encoding="utf-8").splitlines()
+    pack = _PACK.read_text(encoding="utf-8")
+    spans = {
+        name: (int(a), int(b))
+        for name, a, b in re.findall(r"\| `(\w+)` \|[^\n]*hvsr\.py:L(\d+)-L(\d+)\]", pack)
+    }
+    assert set(spans) == {"HVSRResult", "konno_ohmachi_weights", "konno_ohmachi_smooth", "hvsr"}
+    for name, (start, end) in spans.items():
+        head = lines[start - 1]
+        assert head.startswith(("@", "def ", "class ")), (name, head)
+        first = next(i for i in range(start - 1, end) if lines[i].startswith(("def ", "class ")))
+        assert re.match(rf"(def|class) {name}\b", lines[first]), (name, lines[first])
+        # the span ends on the definition's last non-blank line
+        nxt = next((i for i in range(first + 1, len(lines)) if lines[i] and (lines[i][0].isalpha() or lines[i][0] in "@_#")), len(lines))
+        last = max(i for i in range(first, nxt) if lines[i].strip()) + 1
+        assert end == last, (name, end, last)

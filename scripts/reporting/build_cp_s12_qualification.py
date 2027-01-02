@@ -5,14 +5,14 @@
 Run with ``python scripts/reporting/build_cp_s12_qualification.py``. Successful
 execution means that a checklist was produced, not that a design passed.
 All checks remain NOT_EVALUATED; this tool cannot select engineering treatments.
-``select_bracelet_depletion_rule`` maps declared bracelet evidence to clause
-6.7.6 or 6.7.7 and a Table 6.9.1 row label; it computes no area or mass.
+The generic riser assumptions select a depletion clause and a Table 6.9.1
+default utilisation factor. Neither area nor mass is calculated.
 It imports no CP engine and does not register a case or admit an edition.
 
 Source: DNV RP B401, Cathodic Protection Design (1993), clauses 6.3.16-6.3.17
 (printed p. 16) and 6.7.2-6.7.7 (printed p. 23). Exact source identity and
 page locators come from docs/domains/cathodic_protection/benchmarks/S12.json.
-No numerical standard values or engineering equations are transcribed here.
+The two bracelet factors come from Table 6.9.1 (printed p. 25).
 """
 
 from __future__ import annotations
@@ -86,19 +86,17 @@ CHECKS = (
         "check_id": "bracelet_depletion_applicability",
         "references": ("resistance", "depletion", "utilisation"),
         "reason": (
-            "Bracelet subtype, mounting and depleted geometry are unset; "
-            "the clause 6.7.6/6.7.7 rule in select_bracelet_depletion_rule "
-            "has no declared S12 evidence to apply to."
+            "The generic segmented bracelet sits flush against the riser with "
+            "exposed ends, no concrete weight coating and open gaps. This "
+            "assumption excludes clause 6.7.6. Geometry remains unverified."
         ),
         "required_evidence": [
-            "Subtype and mounting, including coating, exposed ends and gap treatment.",
-            "Evidence for or against the pipeline half-shell conditions of clause 6.7.6.",
-            "Applicable resistance shape in Table 6.7.1 and clause 6.7.7 applicability.",
+            "Confirmation of the assumed mounting and default utilisation basis.",
+            "Initial area facing the riser for the clause 6.7.7 depletion model.",
             "Consistent fresh/final geometry, net mass, inserts and utilisation basis.",
         ],
         "next_action": (
-            "Qualify the depletion rule before computing final exposed area; "
-            "the word bracelet alone does not establish pipeline applicability."
+            "Document the segment dimensions and derive the area facing the riser."
         ),
     },
 )
@@ -109,10 +107,10 @@ BRACELET_FLAGS = (
     "ends_flush_with_concrete_weight_coating",
     "gaps_filled_with_mastic",
 )
-# Table 6.9.1 row labels (printed p. 25); the factors themselves are not copied.
+# DNV RP B401 (1993), Table 6.9.1, printed p. 25, utilisation factor column.
 BRACELET_UTILISATION_ROWS = {
-    "half_shell": "Bracelet, half-shell type",
-    "segmented": "Bracelet, segmented type",
+    "half_shell": ("Bracelet, half-shell type", 0.80),
+    "segmented": ("Bracelet, segmented type", 0.75),
 }
 # Table 6.7.1 row (printed p. 22) whose formula clause 6.7.7 names.
 BRACELET_RESISTANCE_ROW = "Short flush-mounted, bracelet and other flush-mounted shapes"
@@ -128,8 +126,9 @@ def select_bracelet_depletion_rule(evidence: Mapping[str, Any]) -> dict[str, Any
     Clause 6.7.6 applies only to a pipeline half-shell bracelet whose ends are
     flush with concrete weight coating and whose gaps are mastic-filled. Table
     6.7.1 puts bracelets in the row whose formula clause 6.7.7 names, so every
-    other bracelet uses clause 6.7.7. The result is a source rule only: the
-    evidence itself, final geometry and utilisation values are not qualified.
+    other bracelet uses clause 6.7.7. The dimensionless utilisation factor
+    is the source default under clause 6.9.2. The installation and final
+    geometry still require verification.
     """
     if not isinstance(evidence, Mapping):
         raise ValueError("Bracelet evidence must be a mapping")
@@ -147,6 +146,7 @@ def select_bracelet_depletion_rule(evidence: Mapping[str, Any]) -> dict[str, Any
     pipeline_basis = subtype == "half_shell" and all(
         evidence[field] for field in BRACELET_FLAGS
     )
+    row, factor = BRACELET_UTILISATION_ROWS[subtype]
     return {
         "status": "SOURCE_RULE_ONLY",
         "depletion_clause": "6.7.6" if pipeline_basis else "6.7.7",
@@ -156,7 +156,13 @@ def select_bracelet_depletion_rule(evidence: Mapping[str, Any]) -> dict[str, Any
             else "final exposed area equal to initial area facing the protected surface"
         ),
         "resistance_row": BRACELET_RESISTANCE_ROW,
-        "utilisation_row": BRACELET_UTILISATION_ROWS[subtype],
+        "utilisation_row": row,
+        "utilisation_factor": {
+            "value": factor,
+            "unit": "dimensionless",
+            "clause": "6.9.2",
+            "condition": "Default unless the operator specifies or approves an alternative.",
+        },
         "numerical_results": None,
         "citations": {
             key: deepcopy(CITATION_METADATA[key])
@@ -168,11 +174,14 @@ def select_bracelet_depletion_rule(evidence: Mapping[str, Any]) -> dict[str, Any
 def build_report(spec: Mapping[str, Any]) -> dict[str, Any]:
     """Return unresolved, cited decisions from the planning-only specification.
 
-    Reject numerical or differently sourced specifications, including altered
-    bibliography and citation records. This checks pinned metadata only; source
-    bytes and engineering qualification require separate evidence. Supplied
-    approval claims cannot upgrade these checks.
+    Accept an S12 planning mapping with pinned source and citation metadata,
+    no numerical vector and the segmented riser declaration (all three
+    bracelet flags must be Python False). Source bytes and engineering
+    qualification require separate evidence. Supplied approval claims cannot
+    upgrade these checks.
     """
+    if not isinstance(spec, Mapping):
+        raise ValueError("S12 specification must be a mapping")
     expected = {
         "case_id": "S12",
         "status": "specification_only",
@@ -188,10 +197,8 @@ def build_report(spec: Mapping[str, Any]) -> dict[str, Any]:
             raise ValueError(f"S12 reference section must be a mapping: {section}")
     source = spec["source_document"]
     route = spec["proposed_route"]
-    if source.get("edition") != "1993" or route.get("edition") != "1993":
+    if type(route.get("edition")) is not str or route["edition"] != "1993":
         raise ValueError("S12 requires the specified 1993 source and route")
-    if source.get("sha256") != SOURCE_SHA256:
-        raise ValueError("S12 source digest differs from the pinned specification")
     for key, value in SOURCE_METADATA.items():
         if type(source.get(key)) is not type(value) or source[key] != value:
             raise ValueError(
@@ -203,7 +210,7 @@ def build_report(spec: Mapping[str, Any]) -> dict[str, Any]:
         citations = {}
         for key in check["references"]:
             citation = spec["citations"].get(key)
-            if not isinstance(citation, Mapping) or not citation.get("locator"):
+            if not isinstance(citation, Mapping) or "locator" not in citation:
                 raise ValueError(f"Missing S12 citation or locator: {key}")
             expected_citation = CITATION_METADATA[key]
             if set(citation) != set(expected_citation) or any(
@@ -214,14 +221,22 @@ def build_report(spec: Mapping[str, Any]) -> dict[str, Any]:
                     f"S12 citation metadata differs from the pinned specification: {key}"
                 )
             citations[key] = deepcopy(citation)
-        rows.append(
-            {
-                **deepcopy({k: v for k, v in check.items() if k != "references"}),
-                "status": "NOT_EVALUATED",
-                "selected_treatment": None,
-                "citations": citations,
-            }
-        )
+        row = {
+            **deepcopy({k: v for k, v in check.items() if k != "references"}),
+            "status": "NOT_EVALUATED",
+            "selected_treatment": None,
+            "citations": citations,
+        }
+        if check["check_id"] == "bracelet_depletion_applicability":
+            assumptions = spec.get("bracelet_assumptions")
+            rule = select_bracelet_depletion_rule(assumptions)
+            if assumptions["subtype"] != "segmented" or any(
+                assumptions[flag] for flag in BRACELET_FLAGS
+            ):
+                raise ValueError("S12 bracelet_assumptions differ from the generic riser")
+            row["assumptions"] = dict(assumptions)
+            row["source_rule"] = rule
+        rows.append(row)
     return {
         "case_id": "S12",
         "status": "NOT_EVALUATED",
@@ -233,7 +248,7 @@ def build_report(spec: Mapping[str, Any]) -> dict[str, Any]:
         "checks": rows,
         "limits": (
             "Applicability checklist only. Source bytes and engineering applicability "
-            "are not verified offline. Source-cell/equation qualification, numerical "
+            "are not verified offline. Remaining source cells, equations, numerical "
             "inputs, independent hand results, tolerances, edition implementation "
             "and report release remain unresolved outside this checklist."
         ),
