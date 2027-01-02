@@ -134,6 +134,9 @@ NON_CATALOGUE = {
     "src/digitalmodel/fatigue/fatlas_growth_multiaxial.py": ("DATASETS", "GROWTH_CASES", "STEEL_FAMILIES"),
     "src/digitalmodel/fatigue/fatg.py": ("FATG_BLOCK_FACTORS", "FATG_DIRECTION_FACTOR_PRESETS", "FATG_SPREADING_MATRIX"),
     "src/digitalmodel/fatigue/fatigue_margin.py": ("METHOD_REFERENCES_MARGIN", "METHOD_REFERENCES_RAINFLOW"),
+    # AWS_CATEGORIES feeds the AWS-D1.1 records of sn_library, counted there; the
+    # EN tables are detail-category labels and partial factors, not curves.
+    "src/digitalmodel/fatigue/weld_code_data.py": ("AWS_CATEGORIES", "EN_DIRECT_CATEGORIES", "EN_GAMMA_MF"),
 }
 FATIGUE_ROOT = "src/digitalmodel/fatigue"
 # Only the checkout's trusted implementations may be executed, even for a copied input tree.
