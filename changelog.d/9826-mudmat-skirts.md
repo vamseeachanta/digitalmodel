@@ -1,0 +1,1 @@
+- Compare bare and skirted mudmats for self-weight penetration, sliding and overturning with low and high soil profiles. Part of #9826.

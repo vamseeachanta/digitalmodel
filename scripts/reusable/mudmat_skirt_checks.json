@@ -1,0 +1,9 @@
+{
+  "name": "mudmat_skirt_checks",
+  "need": "Regenerate the skirted mudmat checks against the NAVFAC worked examples.",
+  "replaces": "Manual conversion of handbook loads and recomputation of differences.",
+  "input": "Published inputs embedded with their printed page numbers.",
+  "output": "Markdown on standard output.",
+  "example": "python scripts/reusable/mudmat_skirt_checks.py",
+  "minutes_saved_per_use": 0
+}
