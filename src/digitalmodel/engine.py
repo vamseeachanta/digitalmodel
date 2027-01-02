@@ -158,6 +158,12 @@ def engine(
     - ``embed`` (default False): when True, dispatch the caller's in-memory
       ``cfg`` directly under ``root_folder`` (re-entrant, sandboxed) -- the
       embeddable run path #3285's digitalmodel-bound ``run_workflow`` consumes.
+
+    For riser_touchdown_fatigue, supply a YAML path or a workflow mapping
+    accepted by touchdown_workflow.router. With config_flag=False and no
+    embedding, the mapping must include the analysis root and run name.
+    The run record and exports must be distinct from one another and from
+    the case, default and application YAML files.
     """
     cfg_argv_dict = {}
     if cfg is None:
@@ -390,6 +396,15 @@ def engine(
         from digitalmodel.mooring_fatigue.workflow import router as mooring_fatigue
 
         cfg_base = mooring_fatigue(cfg_base)
+    elif basename == "riser_touchdown_fatigue":
+        from digitalmodel.riser_fatigue.touchdown_workflow import router as touchdown
+
+        # The loader records the case and defaults in Analysis, but keeps
+        # the application YAML as an absolute path or a package resource.
+        base_config = None
+        if config_flag and not embed:
+            base_config = Path(__file__).parent / app_manager.ApplicationInputFile
+        cfg_base = touchdown(cfg_base, base_config=base_config)
     elif basename == "riser_fatigue":
         from digitalmodel.riser_fatigue.input_keys import refuse_and_list
         from digitalmodel.riser_fatigue.workflow import router as riser_fatigue
@@ -1047,7 +1062,8 @@ def engine(
         from digitalmodel.viv_screening.workflow import save_echo
 
         save_echo(cfg_base)
-    else:
+    elif basename != "riser_touchdown_fatigue":
+        # Touchdown writes through the record it opened before exporting.
         app_manager.save_cfg(cfg_base=cfg_base)
 
     return cfg_base
