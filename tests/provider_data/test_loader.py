@@ -126,3 +126,24 @@ assert SpecValue(1, 'count').value == 1
         text=True,
     )
     assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize("duplicate", [
+    "  mwp_psi: {value: 10000, unit: psi}\n  mwp_psi:",
+    "  mwp_psi:\n    value: 10000",
+])
+def test_duplicate_rating_keys_rejected(tmp_path, parameters_payload, duplicate):
+    path = _write_payload(tmp_path, parameters_payload)
+    text = path.read_text().replace("  mwp_psi:", duplicate)
+    path.write_text(text)
+    with pytest.raises(ValueError, match="duplicate"):
+        load_provider_yaml(path)
+
+
+@pytest.mark.parametrize("scalar", ["035", "10:30", "10:30.5"])
+def test_ambiguous_yaml_numbers_rejected(tmp_path, parameters_payload, scalar):
+    path = _write_payload(tmp_path, parameters_payload)
+    text = path.read_text().replace("value: 35.0", f"value: {scalar}")
+    path.write_text("%YAML 1.2\n---\n" + text)
+    with pytest.raises(ValueError, match="ambiguous"):
+        load_provider_yaml(path)

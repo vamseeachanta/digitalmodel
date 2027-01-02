@@ -39127,7 +39127,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/provider_data/schema.py
   symbol: _validate_orcaflex_mapping
-  line: 132
+  line: 168
   families:
   - *a4a6997f7bf
   disposition: needs_review
@@ -46414,14 +46414,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/provider_data/schema.py
   symbol: ProviderDataRecord.validate
-  line: 101
+  line: 120
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/provider_data/schema.py
   symbol: _validate_orcaflex_mapping
-  line: 132
+  line: 168
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -46596,7 +46596,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/calculix/beam_validation.py
   symbol: validate_beam_sections
-  line: 13
+  line: 16
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -46617,35 +46617,35 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/calculix/inp_writer.py
   symbol: INPWriter._write_solid_sections
-  line: 451
+  line: 501
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/calculix/inp_writer.py
   symbol: INPWriter._validate_element_types
-  line: 457
+  line: 507
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/calculix/inp_writer.py
   symbol: INPWriter._validate_solid_sections
-  line: 469
+  line: 519
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/calculix/inp_writer.py
   symbol: INPWriter._validate_shell_sections
-  line: 511
+  line: 561
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/calculix/inp_writer.py
   symbol: INPWriter._validate_pressures
-  line: 552
+  line: 602
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -56550,7 +56550,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/provider_data/schema.py
   symbol: _validate_orcaflex_mapping
-  line: 132
+  line: 168
   families:
   - *ada1ca9f368
   disposition: needs_review

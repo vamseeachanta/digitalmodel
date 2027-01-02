@@ -15,6 +15,25 @@ from typing import ClassVar
 import yaml
 
 
+class _ProviderLoader(yaml.SafeLoader):
+    """Keep PyYAML's safe types but refuse ambiguous equipment data."""
+
+    def construct_mapping(self, node, deep=False):
+        mapping = super().construct_mapping(node, deep=deep)
+        if len(mapping) != len(node.value):
+            raise ValueError(f"duplicate YAML key in mapping at line {node.start_mark.line + 1}")
+        return mapping
+
+    def construct_scalar(self, node):
+        # PyYAML applies legacy octal and base-60 rules even under %YAML 1.2.
+        if node.tag in {"tag:yaml.org,2002:int", "tag:yaml.org,2002:float"}:
+            digits = node.value.lstrip("+-").replace("_", "")
+            leading_zero = len(digits) > 1 and digits.startswith("0") and digits.isdecimal()
+            if ":" in digits or leading_zero:
+                raise ValueError(f"ambiguous YAML number {node.value!r}")
+        return super().construct_scalar(node)
+
+
 @dataclass(frozen=True)
 class ProviderDataSource:
     """Vendor-document provenance; the PDF and its checksum are not fetched."""
@@ -121,11 +140,28 @@ class ProviderDataRecord:
             for item in items:
                 if not isinstance(item, SpecValue):
                     raise ValueError(f"Spec {key!r} must contain SpecValue entries")
+                if key in self._REQUIRED_SPECS:
+                    unit = key.rsplit("_", 1)[1]
+                    if item.unit != unit or isinstance(item.value, str):
+                        raise ValueError(f"Spec {key!r} requires a numeric value in {unit}")
                 if isinstance(item.value, (int, float)):
                     if not math.isfinite(item.value) or item.value < 0:
                         raise ValueError(
                             f"Spec {key!r} must be finite non-negative numeric value"
                         )
+        # A single limit applies to every variant. Otherwise pair by position.
+        low = self.specifications["design_temp_min_degF"]
+        high = self.specifications["design_temp_max_degF"]
+        lows = low if isinstance(low, list) else [low]
+        highs = high if isinstance(high, list) else [high]
+        if len(lows) == 1:
+            lows = lows * len(highs)
+        if len(highs) == 1:
+            highs = highs * len(lows)
+        if len(lows) != len(highs):
+            raise ValueError("Unpaired design_temp limits for specification variants")
+        if any(a.value >= b.value for a, b in zip(lows, highs)):
+            raise ValueError("Each variant requires design_temp_min_degF < design_temp_max_degF")
         _validate_orcaflex_mapping(self.orcaflex_mapping, self.specifications)
 
 
@@ -163,7 +199,9 @@ def load_provider_yaml(yaml_path: Path) -> ProviderDataRecord:
     filesystem errors propagate. Provenance dates should be quoted in YAML to
     retain their string representation.
     """
-    raw = _mapping(yaml.safe_load(yaml_path.read_text(encoding="utf-8")), "Record")
+    raw = _mapping(
+        yaml.load(yaml_path.read_text(encoding="utf-8"), Loader=_ProviderLoader), "Record"
+    )
     try:
         source_fields = _mapping(raw["source"], "source")
         system = _mapping(raw["system"], "system")

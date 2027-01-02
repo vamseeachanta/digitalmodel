@@ -151,9 +151,9 @@ def frame_to_json(geo: FrameGeometry3D) -> dict:
         if m.is_bend:
             entry["arc_mid"] = list(compute_arc_midpoint(geo.nodes, m))
             entry["dim_pos"] = entry["arc_mid"]
-            entry["dim_text"] = f'chord {entry["dim_text"]}, R {m.bend_clr:.3f} in'
             points = _arc_points(geo.nodes, m, entry["arc_mid"])
             if points is not None:
+                entry["dim_text"] = f'chord {entry["dim_text"]}, R {m.bend_clr:.3f} in'
                 entry["arc_points"] = points
         data["members"].append(entry)
 

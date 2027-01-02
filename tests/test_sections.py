@@ -109,10 +109,12 @@ class TestRHSBasic:
 
     @pytest.fixture(scope="class")
     def rhs(self):
-        return compute_rhs(d=200, b=100, t=10, r_out=15, n_r=8, mesh_size=10, label="RHS 200x100x10")
+        return compute_rhs(d=200, b=100, t=10, r_out=15, mesh_size=10, label="RHS 200x100x10")
 
-    def test_area_positive(self, rhs):
-        assert rhs.area > 0
+    def test_default_corner_resolution(self, rhs):
+        # Outer and inner rounded rectangles with 15 and 5 mm corner radii.
+        area = 200 * 100 - 180 * 80 - (4 - math.pi) * (15**2 - 5**2)
+        assert rhs.area == pytest.approx(area, rel=0.0005)
 
     def test_ixx_gt_iyy(self, rhs):
         # For d > b, Ixx should exceed Iyy

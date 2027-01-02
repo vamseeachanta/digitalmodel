@@ -15,7 +15,7 @@ from typing import Optional
 
 import numpy as np
 
-from digitalmodel.common.validate import finite_values
+from digitalmodel.common.validate import finite_values, non_negative_values
 
 from .beam_connectivity import beam_connectivity, validate_beam_node_order
 from .beam_validation import validate_beam_sections
@@ -81,7 +81,7 @@ class INPWriter:
     "gmsh", B32 and B32R rows (start, end, midpoint) are validated and reordered
     only during serialization; caller arrays and other element types are unchanged.
     ``quadratic_beam_type`` names the CalculiX element written for "Line 3":
-    "B32" (default) or the reduced-integration "B32R" that PIPE sections need.
+    "B32" (default) or the reduced-integration "B32R" required for PIPE and BOX.
 
     Element groups without a CalculiX mapping make ``write`` fail (#2080).
     A caller that deliberately drops a group, such as boundary triangles of a
@@ -280,12 +280,16 @@ class INPWriter:
         """Add a beam section definition.
 
         Args:
-            elset: Element set name for the beam elements.
-            material: Material name (must match an add_material call).
-            section_type: Cross-section shape — RECT, CIRC, PIPE, etc.
-            dimensions: Section dimensions tuple (depends on section_type).
+            elset: Beam element set identifier (letters, digits and underscores,
+                starting with a letter).
+            material: Identifier in the same format or a registered user material.
+            section_type: RECT, CIRC, PIPE or BOX in ASCII letters.
+                Whitespace is removed and case is ignored.
+            dimensions: Nonempty vector of positive finite real parameters.
                 RECT: (width, height), CIRC: (diameter,), PIPE: (outer_r, thickness).
+                BOX: (a, b, t1, t2, t3, t4). One wall may be zero for a U or C.
             direction: Normal direction vector for the beam cross-section.
+                Supply three finite real components with at least one nonzero.
             offset1, offset2: Position of the reference line (the nodes)
                 relative to the beam axis, in units of the section thickness
                 in the local 1- and 2-direction. CalculiX 2.22 manual, 7.3
@@ -297,9 +301,33 @@ class INPWriter:
         PIPE retains outer radius and wall thickness. Issue #1676's approved
         review cites CalculiX 2.22 sections 6.2 and 7.3 for these dimensions.
         At write time, CIRC requires B32 or B32R under the issue's recorded v2.21
-        compatibility policy. PIPE requires B32R: construct the writer with
-        quadratic_beam_type="B32R" and quadratic beam elements.
+        compatibility policy. PIPE and BOX require a nonempty set of B32R
+        elements. Use quadratic beams with quadratic_beam_type="B32R".
+
+        CalculiX 2.24 §§6.3.2, 6.3.3 and 7.3 define BOX and GENERAL. GENERAL
+        requires U1 with I12 = 0, so this B31/B32/B32R writer rejects it.
         """
+        name = "".join(section_type.split()) if isinstance(section_type, str) else ""
+        shape = name.upper()
+        if shape == "GENERAL":
+            raise ValueError("GENERAL requires U1 with I12 = 0. This writer cannot export U1.")
+        if not name.isascii() or shape not in {"RECT", "CIRC", "PIPE", "BOX"}:
+            raise ValueError(
+                f"Unknown beam section shape {section_type!r}. Expected RECT, CIRC, PIPE or BOX"
+            )
+        values = non_negative_values("dimensions", dimensions)
+        if values.ndim != 1 or not values.size:
+            raise ValueError("dimensions must be a nonempty vector")
+        if shape == "BOX":
+            if values.size != 6 or not values[:2].all() or (values[2:] == 0).sum() > 1:
+                raise ValueError("BOX requires positive a, b and four walls with at most one zero")
+        elif not values.all():
+            raise ValueError("Section dimensions must be positive")
+        vector = finite_values("direction", direction)
+        if vector.shape != (3,) or not vector.any():
+            raise ValueError("direction must be a nonzero three-component vector")
+        if not isinstance(material, str) or material not in {m["name"] for m in self._materials}:
+            _name(material)
         for name, value in (("offset1", offset1), ("offset2", offset2)):
             if (isinstance(value, bool) or not isinstance(value, Real)
                     or not np.isfinite(value)):
@@ -307,11 +335,11 @@ class INPWriter:
         self._beam_sections.append({
             "offset1": float(offset1),
             "offset2": float(offset2),
-            "elset": elset,
+            "elset": _name(elset),
             "material": material,
-            "section_type": section_type.upper(),
-            "dimensions": dimensions,
-            "direction": direction,
+            "section_type": shape,
+            "dimensions": tuple(values.tolist()),
+            "direction": tuple(vector.tolist()),
         })
 
     def add_step(self, step_type: str = "static", description: str = "", *,
