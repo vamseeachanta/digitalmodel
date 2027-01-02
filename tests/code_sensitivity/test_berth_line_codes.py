@@ -4,9 +4,10 @@ Hand values: an 80 t line, MBL 80 x 9.80665 = 784.532 kN, synthetic, dry; ship d
 (IMO MSC.1/Circ.1175/Rev.2, appendix A, 3.2.1 at 2900 m2 side area); steady tension 300 kN; pretension 7.5 % MBL.
 
 OCIMF MEG4 (2018), pp. 97 and 153 (paraphrased in berth_limits): 0.50 x 784.532 = 392.266 kN, passes.
-UFC 4-159-03, Moorings, Digital UFC version 12/04/2026 (published 4 Dec 2026), 3-2.8, Table 3-4: factor of safety
-  3.0 on new line, 784.532 / 3 = 261.511 kN, fails (unchanged from the 12 March 2020 PDF, Table 3-7, p. 23).
-  Wet nylon (Table 3-4 note b): 0.85 x 261.511 = 222.284 kN. Wire: MEG4 0.55 x 784.532 = 431.493 kN; UFC 261.511 kN.
+UFC 4-159-03 (2020), Table 3-7, p. 23, factor of safety 3.0 on new line and 15 % wet nylon reduction.
+  New line (2026 Table 3-4, assumed) gives 784.532 / 3 = 261.511 kN, fails.
+  Wet nylon (2026 Table 3-4 note b, assumed) gives 0.85 x 261.511 = 222.284 kN.
+  Wire: MEG4 0.55 x 784.532 = 431.493 kN; UFC 261.511 kN.
 PIANC MarCom WG 153B (2022), 7.5, p. 7-171: brake at 0.60 x 640 = 384.0 kN, not a working limit of the line, so not
   comparable; 7.5 % is inside its typical 5 to 10 % (p. 7-166).
 """
@@ -28,6 +29,21 @@ def row(res, code):
 
 def run(**over):
     return code_sensitivity("berth_line_limit", {**CASE, "line_mbl_kn": MBL, **over}, MEG4)
+
+
+def test_wet_nylon_example_qualifies_the_2026_locator():
+    assert "Table 3-4 note b, assumed" in __doc__
+
+
+def test_meg4_pretension_percentage_is_not_established():
+    from pathlib import Path
+
+    example = Path(__file__).resolve().parents[2] / "docs/domains/mooring/line-limit-code-spread.md"
+    text = example.read_text(encoding="utf-8")
+    row_text = next(line for line in text.splitlines() if line.startswith("| Pretension |"))
+    assert "not established" in row_text.split("|")[2]
+    assert "only pianc gives" not in text.lower()
+    assert any("pretension" in note and "not established" in note for note in row(run(), MEG4)["notes"])
 
 
 def test_registered_with_bs_6349_4_not_established():

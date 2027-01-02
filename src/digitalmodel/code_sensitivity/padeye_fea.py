@@ -427,9 +427,9 @@ def limit_load(record: Mapping) -> dict:
 
     Flat means every load over the last ``PLATEAU_TRAVEL_MM`` of pin travel, and the largest load on
     the whole curve, lie within ``PLATEAU_TOLERANCE`` of the largest of them: the whole window is
-    checked, not its two ends, and the credited load must be on the plateau. Otherwise, or if the
-    curve holds a value that is not finite, the limit load is not established (``limit_kn`` is
-    ``None``). This is the stopping rule of this model, not the nonconvergence load of ASME 5.2.3.
+    checked, not its two ends, and the credited load must be on the plateau. Load (kN) and pin
+    travel (mm) must be finite nonnegative reals. If either check fails, ``limit_kn`` is ``None``.
+    This model uses its own stopping rule for the comparison with ASME 5.2.3.
     """
     if "curve" not in record:
         raise ValueError("the record has no curve")
@@ -440,8 +440,9 @@ def limit_load(record: Mapping) -> dict:
             "end_kn": None}
     if not rows:
         return none
-    curve = np.asarray([r[:2] for r in rows], dtype=float)
-    if not np.all(np.isfinite(curve)):
+    try:
+        curve = _v.non_negative_values("load and pin travel", [r[:2] for r in rows])
+    except ValueError:
         return none
     load, u = curve[:, 0], curve[:, 1]
     back = np.nonzero(u <= u[-1] - PLATEAU_TRAVEL_MM)[0]
@@ -459,19 +460,34 @@ def limit_load(record: Mapping) -> dict:
 
 
 def at_load(record: Mapping, load_kn: float, column: str) -> float | None:
-    """``column`` of the curve at ``load_kn``, interpolated on the rising branch; ``None`` above the peak."""
-    k = record["curve_columns"].index(column)
-    rows = record["curve"]
-    if not math.isfinite(load_kn):
+    """Read a named column at a finite nonnegative load on the rising branch.
+
+    Curve loads and equivalent plastic strains must be finite nonnegative reals.
+    Other readings must be finite reals. Return None without an exact sample
+    or two adjacent valid samples bracketing the load.
+    """
+    columns = record.get("curve_columns", ())
+    if not isinstance(columns, (list, tuple)) or not isinstance(column, str) or column not in columns:
         return None
-    loads = [r[0] for r in rows]
-    top = int(np.argmax(loads))
-    if load_kn > loads[top]:
+    k = columns.index(column)
+    rows = record.get("curve", ())
+    read = _v.non_negative if column == "max_epeq" else _v.finite
+    try:
+        target = _v.non_negative("load_kn", load_kn)
+        loads = _v.non_negative_values("curve loads", [r[0] for r in rows])
+        for i, load in enumerate(loads[:np.argmax(loads) + 1]):
+            # A missing column can shift the load-step number into the strain slot.
+            if load == target:
+                return read(column, rows[i][k]) if len(rows[i]) == len(columns) else None
+            if i and loads[i - 1] < target < load:
+                if len(rows[i - 1]) != len(columns) or len(rows[i]) != len(columns):
+                    return None
+                a = read(column, rows[i - 1][k])
+                b = read(column, rows[i][k])
+                w = float((target - loads[i - 1]) / (load - loads[i - 1]))
+                return a + w * (b - a)
+    except (IndexError, TypeError, ValueError):
         return None
-    for a, b in zip(rows[:top], rows[1:top + 1]):
-        if a[0] <= load_kn <= b[0] and b[0] > a[0]:
-            w = (load_kn - a[0]) / (b[0] - a[0])
-            return a[k] + w * (b[k] - a[k])
     return None
 
 
@@ -749,16 +765,23 @@ def _code_checks(result: Mapping) -> dict[str, list[dict]]:
 
 
 def _plastic_runs(results: Mapping, fy: float) -> tuple[list[dict], dict | None, dict | None, dict]:
-    """The tangent-modulus ladder (coarse to fine), the zero-tangent check, the 1.5S = 1.5 Su/2.4 run."""
+    """Select the mesh ladder and comparison runs for a positive yield stress.
+
+    Each run needs positive mesh size, yield stress, solved load and pin travel,
+    and a nonnegative tangent modulus. All must be finite real numbers.
+    """
+    fy = _v.positive("fy", fy)
     block = results["plastic"]
     runs = block["runs"]
-    for r in runs:  # every run's travel is printed in its method cell: refuse it rather than print "nan mm"
-        travel = r.get("pin_travel_mm")
-        if isinstance(travel, bool) or not isinstance(travel, numbers.Real) or not (
-                math.isfinite(travel) and travel > 0.0):
-            raise ValueError(f"pin_travel_mm must be a finite positive number, got {travel!r}")
+    for r in runs:
+        try:
+            for field in ("element_mm", "yield_mpa", "load_kn", "pin_travel_mm"):
+                _v.positive(field, r.get(field))
+            _v.non_negative("tangent_mpa", r.get("tangent_mpa"))
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
     ladder = sorted((r for r in runs if r["tangent_mpa"] == TANGENT_MPA and r["yield_mpa"] == fy),
-                    key=lambda r: -r["element_mm"])
+                    key=lambda r: r["element_mm"], reverse=True)
     if not ladder:
         raise ValueError(f"limit load not established for case yield {fy:g} MPa")
     zero = next((r for r in runs if r["tangent_mpa"] == 0.0 and r["yield_mpa"] == fy), None)
@@ -793,7 +816,13 @@ def _no_first_yield_text(record: Mapping, yield_mpa: float, design_kn: float) ->
 
 
 def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = None) -> dict:
-    """``render_report`` keywords for the padeye: FEA rows, detail, solved deck, pictures, improvements."""
+    """Build padeye report sections from saved FE runs, code results and optional PNG bytes.
+
+    Design and solved loads (kN), yield and allowable stresses (MPa) must be finite
+    positive reals. Equivalent plastic strains must be finite nonnegative reals.
+    If the saved reading is unusable, use the curve at the design load or
+    leave the strain unestablished.
+    """
     from dataclasses import replace
 
     from digitalmodel.common.limits import within_limit
@@ -802,15 +831,18 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
     from .fea_capacity import FEA, PADEYE_ROWS, CapacityRow, FeaPreparation
     from .report import FeaDetail, Figure, fmt_number as fn
 
+    if contour_png is not None and not isinstance(contour_png, bytes):
+        raise TypeError("contour_png must be bytes when supplied")
     inputs = result["inputs"]
-    fy = inputs["yield_strength_mpa"]
+    fy = _v.positive("yield_strength_mpa", inputs["yield_strength_mpa"])
     codes = {r["code"]: r for r in result["codes"] if r["available"]}
+    design = {c: _v.positive("design load", r["steps"]["design load"]["value"]) for c, r in codes.items()}
+    stress_limit = {c: _v.positive("allowable stress", r["steps"]["allowable stress"]["value"])
+                    for c, r in codes.items()}
     checks = _code_checks(result)
     contact = {c: _finest(results, c, "contact") for c in codes}
     cosine = _finest(results, N001_CODE, "cosine")
     n, d = N001_CODE, D273_CODE
-    design = {c: codes[c]["steps"]["design load"]["value"] for c in codes}
-    stress_limit = {c: codes[c]["steps"]["allowable stress"]["value"] for c in codes}
 
     ladder, zero, su, block = _plastic_runs(results, fy)
     fine = ladder[-1]
@@ -947,10 +979,34 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
         return (f"Pm {line['pm_mpa']:.0f}, Pm+Pb {line['pm_pb_mpa']:.0f} MPa; "
                 f"Pm/S {fr(line['pm_mpa'] / limit)}, (Pm+Pb)/1.5S {fr(line['pm_pb_mpa'] / (1.5 * limit))}")
 
+    def strain_at(run, code):
+        saved = run.get("at_load")
+        if solved_at(run, code) and isinstance(saved, Mapping):
+            try:
+                return _v.non_negative("max_epeq", saved.get("max_epeq"))
+            except (TypeError, ValueError):
+                pass  # The curve can still supply the missing force-step reading.
+        return at_load(run, design[code], "max_epeq")
+
+    strains = {
+        code: [strain_at(run, code) if design[code] <= peak else None
+               for run, peak in zip(ladder, ladder_limits)]
+        for code in codes
+    }
+
+    def strain_grows(code):
+        readings = strains[code]
+        return (all(e is not None for e in readings)
+                and all(a < b for a, b in zip(readings, readings[1:])))
+
     def cell_strain(code):
-        e = at_load(fine, design[code], "max_epeq")
-        return ("above the limit load" if e is None else
-                f"largest plastic strain {100 * e:.1f} % at the contact edge (grows with mesh refinement)")
+        if design[code] > pl:
+            return "above the limit load"
+        e = strains[code][-1]
+        if e is None:
+            return "plastic strain not established"
+        trend = " (grows with mesh refinement)" if strain_grows(code) else ""
+        return f"largest plastic strain {100 * e:.1f} % at the contact edge{trend}"
 
     def cell_capacity(code):
         return f"P at U = 1: {design[code] / codes[code]['value']:.0f} kN"
@@ -1017,17 +1073,15 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
                      else "Reaction error at the solved load")]
     shown = ladder + [r for r in (zero, su) if r]
 
-    def strain_at_n001(run):
-        # the saved reading belongs to the solved load; at another load read the curve's force step
-        return run["at_load"]["max_epeq"] if solved_at(run, n) else at_load(run, design[n], "max_epeq")
-
-    def strain_text(run):
-        e = strain_at_n001(run)
-        return "above the largest load" if e is None else f"{100 * e:.1f} %"
+    def strain_text(e, limit_kn):
+        if limit_kn is not None and design[n] > limit_kn:
+            return "above the largest load"
+        return "not established" if e is None else f"{100 * e:.1f} %"
 
     previous = None
-    for run in shown:
+    for i, run in enumerate(shown):
         lr = limit_load(run)
+        strain = strains[n][i] if i < len(ladder) else strain_at(run, n)
         label = ("ladder" if run in ladder else "tangent 0 check" if run is zero else "1.5S = 1.5 Su/2.4")
         mesh = ""
         if run in ladder and previous:
@@ -1038,7 +1092,7 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
             mesh = " (one mesh only)"
         plastic_rows.append((label, f"{run['element_mm']:g}", fn(run["yield_mpa"]), fn(run["tangent_mpa"]),
                              f"{run['elements']}", f"{fn(lr['limit_kn'])}{mesh}" if lr["limit_kn"] else "not flat",
-                             f"{100 * lr['plateau_change']:.2f} %", strain_text(run),
+                             f"{100 * lr['plateau_change']:.2f} %", strain_text(strain, lr["limit_kn"]),
                              f"{100 * run['reaction_error']:.3f} %"))
 
     cn = contact[n]
@@ -1054,7 +1108,22 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
     lig_share = fraction_above(lig, 0.002)
     net_max = float(np.nanmax(net[:, 2]))
     # U = 1 under proportional scaling of the largest load with 1.5S = 1.5 Su/2.4 (an estimate, not a solve)
-    su_cross = 2.4 * ASME_LOAD_FACTOR * design[n] * fy / (ASME_LOAD_FACTOR * pl)
+    su_cap = 2.4 * fy / ASME_LOAD_FACTOR
+    crossover = (
+        "Scaling the largest load in proportion to 1.5S gives an estimated N001 ratio of 1 near "
+        f"Su = {fn(su_cap * u523[n])} MPa."
+        if u523[n] <= 1 else
+        "The yield cap prevents the N001 ratio from reaching 1 by increasing Su alone."
+    )
+    strain_finding = "The N001 plastic strain trend is not established across the mesh refinements."
+    if strain_grows(n):
+        strain_finding = (
+            "At the N001 load the largest plastic strain, at the edge of the pin contact, is "
+            + ", ".join(f"{100 * e:.1f} %" for e in strains[n])
+            + " on the " + ", ".join(format(r["element_mm"], "g") for r in ladder)
+            + " mm meshes: it grows as the mesh is refined, so it is a contact-edge concentration, "
+            "not a converged strain. The limit load does not depend on it. The codes do not check local strain."
+        )
     pl_335 = pl * YIELD_50MM_MPA / fy
     headline = (
         f"FEA, conditional comparison (no code verdict): the elastic-plastic solve (MAPDL, "
@@ -1085,11 +1154,7 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
         f"section beside the hole is {100 * net_max:.2f} %. This matches the codes' tear-out (shear-out) mode, "
         "not net-section yield and not bending of the ligament, as an interpretation of this model.",
         (f"First yield at the hole comes at about {fy_load:.0f} kN, {100 * fy_load / design[n]:.0f} % of the N001 "
-         "design load. At the N001 load the largest plastic strain, at the edge of the pin contact, is "
-         + ", ".join(strain_text(r) for r in ladder)
-         + " on the " + ", ".join(format(r["element_mm"], "g") for r in ladder) + " mm meshes: it grows as the mesh is "
-         "refined, so it is a contact-edge concentration, not a converged strain. The limit load does not "
-         "depend on it. The codes do not check local strain."
+         f"design load. {strain_finding}"
          if fy_load else _no_first_yield_text(fine, fy, design[n])),
         f"Pin clearance concentrates the bearing: in the linear model contact covers about "
         f"\u00b1{cn['contact_half_angle_deg']:.0f}\u00b0 of the hole crown, not the \u00b190\u00b0 of a cosine "
@@ -1117,8 +1182,7 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
         "stress-strain curve (5.2.4) are not run.",
         f"1.5S: ASME VIII-2 Class 2 takes S = min(Su/2.4, Sy/1.5) (assumed class; Class 1 uses Su/3.0 and "
         "is not considered). Su/2.4 governs below Su = 2.4 x fy / 1.5 = "
-        f"{fn(2.4 * fy / 1.5)} MPa; at that Su the N001 ratio is already {fr(u523[n])}. Scaling the largest "
-        f"load in proportion to 1.5S gives an estimated N001 ratio of 1 near Su = {fn(su_cross)} MPa. "
+        f"{fn(su_cap)} MPa; at that Su the N001 ratio is already {fr(u523[n])}. {crossover} "
         "The tensile strength of the case steel is not established."
         + (f" At Su = {SU_MIN_MPA:g} MPa, 1.5S = {fn(YIELD_15S_SU_MPA)} MPa. "
            f"The two largest loads scale with the yield to {100 * abs(su_ratio - 1):.1f} %." if su_ratio else ""),
@@ -1129,7 +1193,8 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
         "the sling force in both codes), no cheek plates and no welds.",
         f"The fixed base {2 * rr:g} mm (2R) below the hole centre and the straight sides are modelling choices; "
         "the codes fix only the head. Frictionless contact, an elastic steel pin and a centred load are assumed.",
-        "Plastic strains at the contact edge are local and grow with mesh refinement; the limit load does not.",
+        ("Plastic strains at the contact edge are local and grow with mesh refinement; the limit load does not."
+         if strain_grows(n) else "Plastic strain convergence at the N001 load is not established."),
         "The 5.2.2 elastic screen of r3 is kept for comparison; it is not a capacity, because the elastic peak "
         f"({cn['peak_seqv_mpa']:.0f} MPa) is above yield and the plate redistributes load.",
     )

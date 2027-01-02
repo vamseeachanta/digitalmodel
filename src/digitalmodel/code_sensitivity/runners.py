@@ -533,7 +533,8 @@ def berth_line_meg4(inputs: Mapping[str, Any]) -> CodeRun:
         "MBL and must stay below 1.0 so the brake renders before the line parts",
         f"vertical angle: {MEG4_EXAMPLE_LIMITS['vertical_angle_deg'].value:g} deg "
         f"({MEG4_EXAMPLE_LIMITS['vertical_angle_deg'].source})",
-        _pretension_note(inputs, None, None, "no percentage of MBL (OCIMF MEG4 (2018), 1.4.3, p. 11 and 1.7.1, p. 19)"),
+        _pretension_note(inputs, None, None, "percentage of MBL not established from MEG4 (2018) "
+                         "(1.4.3 and 1.7.1 unverified)"),
         "paraphrased values held in berth_limits; the clause for the line limit by material is not confirmed from "
         "the book",
     ]

@@ -135,6 +135,13 @@ def _id(entry):
     return f"{entry['issue']}-{entry['path'].rsplit('.', 1)[-1]}"
 
 
+def test_piping_rate_selection_is_a_screening_assumption():
+    entry = next(e for e in ENTRIES if e["tool"] == "api570_piping_inspection")
+    result = resolve(entry["path"])(**entry["inputs"])
+    assert result["governing_rate_mm_yr"] == pytest.approx(0.0675)
+    assert "larger rate is a screening assumption" in entry["standard"]
+
+
 def test_table_is_not_empty_and_unique():
     paths = [e["path"] for e in ENTRIES]
     assert paths
