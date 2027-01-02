@@ -1,0 +1,1 @@
+- The current load screen reports beam × draft for surge and overall length × draft for sway. Omitting water density uses the configured value (initially 1,025 kg/m³). Passing `None` raises `TypeError` (#8571 item 3).

@@ -133,21 +133,37 @@ class OCIMFLoading:
         current_speed: float,
         current_direction: float = 0.0,
         water_density: float | EllipsisType = ...,
-    ) -> Dict[str, float]:
-        """Screen steady current loads on a vessel with positive L, B and T (m).
+    ) -> Dict[str, float | str | dict[str, float]]:
+        """Screen steady current loads on a VesselProperties instance.
 
-        All numeric inputs must be finite real scalars. Speed (m/s) is nonnegative and
-        direction is any angle in degrees from the bow, positive toward +sway.
-        Omit density (kg/m³) for self.rho_water. Density must be positive.
+        All numeric inputs must be finite real scalars. Length overall L, beam B
+        and draft T (m) must be positive. Speed V (m/s) is nonnegative. Heading
+        θ is any angle in degrees from the bow, positive toward +sway (default 0°).
+        Density ρ (kg/m³) must be positive. Omitting water_density uses
+        self.rho_water (initially 1,025 kg/m³). Explicit None raises TypeError.
 
-        Return surge and sway (N), yaw (N·m), speed and the supplied heading.
+        With q = 0.5 · ρ · V², c = cos θ and s = sin θ, set c or s to zero
+        when its magnitude is at most 1e-12. The signed loads are
+
+        - Fx = q · (B · T) · Cx (N), Cx = 0.55 · c · |c|
+        - Fy = q · (L · T) · Cy (N), where Cy is zero for s = 0, otherwise
+          Cy = 1.2 · (0.908 · s − 0.116 · sin(3θ) − 0.033 · sin(5θ)) / 0.991
+        - Mz = q · (L · T) · L · Cmz (N·m), Cmz = 0.4 · s · (1 + |c|)
+
+        Return the loads, speed, supplied heading, projected areas under
+        ``reference_areas_m2`` and their use under ``coefficient_basis``.
+
         Heading shapes follow TU Delft, Offshore Hydromechanics, §4.9.1,
         Eqs. 4.57 and 4.59 (https://ocw.tudelft.nl/wp-content/uploads/Part_1.pdf).
         Use the signed cosine squared factor only, without a friction fit,
         and normalize the deep-water tanker sway series at beam current.
         The head and beam coefficients (0.55 on B × T and 1.2 on L × T)
-        and yaw model are legacy screening assumptions. Hull-specific OCIMF
-        coefficients and shallow-water corrections are outside this model.
+        and yaw model are legacy screening assumptions. OCIMF applies its
+        longitudinal C_Xc to length between perpendiculars × draft (L_BP × T).
+        Do not substitute that coefficient on the B × T basis here. See OCIMF,
+        Estimating the Environmental Loads on Anchoring Systems (2010), §4.2.1
+        step 5 and Appendix A, B7, and Oh, Ham & Ku (2020), Eq. 7.
+        Shallow-water corrections are outside this model.
         """
         if not isinstance(vessel, VesselProperties):
             raise TypeError("vessel must be a VesselProperties instance")
@@ -176,9 +192,11 @@ class OCIMFLoading:
         Cmz = 0.4 * s * (1 + abs(c))
 
         q = 0.5 * density * current_speed**2
-        Fx = q * (B * T) * Cx
-        Fy = q * (L * T) * Cy
-        Mz = q * (L * T) * L * Cmz
+        frontal_area = B * T
+        lateral_area = L * T
+        Fx = q * frontal_area * Cx
+        Fy = q * lateral_area * Cy
+        Mz = q * lateral_area * L * Cmz
 
         return {
             'Fx_surge_N': float(Fx),
@@ -186,6 +204,8 @@ class OCIMFLoading:
             'Mz_yaw_Nm': float(Mz),
             'current_speed_m_s': current_speed,
             'current_direction_deg': current_direction,
+            'reference_areas_m2': {'Fx_surge_N': frontal_area, 'Fy_sway_N': lateral_area},
+            'coefficient_basis': "Fx: B x T; Fy: L x T; Mz: L x T x L",
         }
 
     def combined_environmental_load(
