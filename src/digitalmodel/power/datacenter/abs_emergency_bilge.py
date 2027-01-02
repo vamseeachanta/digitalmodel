@@ -10,12 +10,17 @@ Accepted input domain: unit types are the strings in
 ``EMERGENCY_DURATION_H``. Every numeric input is a finite real number (Python
 or NumPy int or float) of zero or more. Booleans, None, strings, NaN and
 infinity raise TypeError or ValueError.
+
+Limits are judged with ``digitalmodel.common.limits.within_limit``: a value
+within 1e-9 relative of a limit counts as on it (1 h built from ten 0.1 h
+steps is 1 h).
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 
+from digitalmodel.common.limits import within_limit
 from digitalmodel.power.datacenter.abs_fire_safety import _real
 
 EMERGENCY_TAKEOVER_MAX_S = 45.0  # 1/9 ii; barges on shore power via 2/17; not 2/21
@@ -69,9 +74,9 @@ def emergency_power_ok(
         takeover = _real("takeover_s", takeover_s)
         takeover_ok = (
             unit_type not in TAKEOVER_LIMITED_UNIT_TYPES
-            or takeover <= EMERGENCY_TAKEOVER_MAX_S
+            or within_limit(takeover, EMERGENCY_TAKEOVER_MAX_S)
         )
-    return duration >= required and takeover_ok
+    return within_limit(required, duration) and takeover_ok
 
 
 def bilge_pumps_ok(
@@ -98,5 +103,5 @@ def bilge_pumps_ok(
     ]
     if not cooling_water_below_deck:
         return True
-    big_enough = sum(1 for c in capacities if c >= BILGE_PUMP_MIN_CAPACITY_M3H)
+    big_enough = sum(1 for c in capacities if within_limit(BILGE_PUMP_MIN_CAPACITY_M3H, c))
     return big_enough >= BILGE_PUMP_MIN_COUNT

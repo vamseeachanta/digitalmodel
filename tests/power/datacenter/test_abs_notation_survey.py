@@ -157,10 +157,10 @@ def test_igc_decimal_walls_sweep():  # 1/7
 def test_uwild_needs_long_term_station():  # 4/3.3.2, first paragraph
     assert part_7b_surveys_apply(1.0) is False
     assert uwild_in_lieu_of_drydocking(1, 3.0, years_on_station=1.0) is False
-    assert uwild_in_lieu_of_drydocking(1, 3.0, years_on_station=4.999999999999999) is False
+    assert uwild_in_lieu_of_drydocking(1, 3.0, years_on_station=5.0 * (1 - 1e-6)) is False  # within 1e-9 is on 5 (#7106)
     assert uwild_in_lieu_of_drydocking(1, 3.0, years_on_station=5.0) is True
     assert uwild_in_lieu_of_drydocking(np.int32(4), np.float64(20), years_on_station=np.int64(5)) is True
-    assert uwild_in_lieu_of_drydocking(4, 20.000000000000004, years_on_station=25.0) is False
+    assert uwild_in_lieu_of_drydocking(4, 20.0 * (1 + 1e-6), years_on_station=25.0) is False
 
 
 def test_uwild_station_period_is_required():

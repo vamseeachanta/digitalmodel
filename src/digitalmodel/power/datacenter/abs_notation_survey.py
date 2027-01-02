@@ -18,7 +18,9 @@ Readings: "within 5 NM" includes 5 NM; "up to and including Special
 Periodical Survey No. 4 or 20 years of age, whichever comes first" means both
 limits hold. 1/7 applies the IGC criteria when capacity *exceeds* 40 % of
 deadweight, so a capacity equal to 40 % (within float round-off) does not.
-The UWILD allowance of 4/3.3.2 belongs to the Part 7B route for units meant
+Distance, years on station and age are judged with
+``digitalmodel.common.limits.within_limit`` (1e-9 relative), so 5 NM built
+from 0.1 NM steps is 5 NM. The UWILD allowance of 4/3.3.2 belongs to the Part 7B route for units meant
 to stay on station five years or longer; other barges follow the Part 7
 surveys of 4/3.1.2 and 4/3.2.2 and get no allowance from this clause.
 """
@@ -28,6 +30,7 @@ from __future__ import annotations
 import math
 
 from digitalmodel.common import validate
+from digitalmodel.common.limits import within_limit
 
 BARGE_MAX_DISTANCE_NM = 5.0  # 2/2.1
 BARGE_MAX_PERSONS = 36  # 2/2.1 to 2/2.3
@@ -74,7 +77,7 @@ def barge_notation_ok(
     protected = _flag("protected_waters", protected_waters)
     sleeping = _flag("sleeping_accommodation", sleeping_accommodation)
     heli = _flag("helideck", helideck)
-    site_ok = protected or distance <= BARGE_MAX_DISTANCE_NM
+    site_ok = protected or within_limit(distance, BARGE_MAX_DISTANCE_NM)
     return site_ok and persons <= BARGE_MAX_PERSONS and not sleeping and not heli
 
 
@@ -101,7 +104,7 @@ def liferaft_capacity_ok(liferaft_capacity_persons: int, persons_on_board: int) 
 def part_7b_surveys_apply(years_on_station: float) -> bool:
     """True when a unit on station 5 years or longer uses Part 7B surveys (4/3.3.2)."""
     years = validate.non_negative("years_on_station", years_on_station)
-    return years >= PART_7B_MIN_YEARS_ON_STATION
+    return within_limit(PART_7B_MIN_YEARS_ON_STATION, years)
 
 
 def uwild_in_lieu_of_drydocking(
@@ -119,4 +122,4 @@ def uwild_in_lieu_of_drydocking(
         raise ValueError(f"special_survey_number must be 1 or more, got {special_survey_number!r}")
     age = validate.non_negative("age_years", age_years)
     long_term = part_7b_surveys_apply(years_on_station)
-    return long_term and survey <= UWILD_MAX_SPECIAL_SURVEY and age <= UWILD_MAX_AGE_YEARS
+    return long_term and survey <= UWILD_MAX_SPECIAL_SURVEY and within_limit(age, UWILD_MAX_AGE_YEARS)
