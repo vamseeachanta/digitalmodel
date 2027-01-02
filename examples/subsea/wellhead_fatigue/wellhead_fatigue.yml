@@ -1,0 +1,24 @@
+# Illustrative wellhead and conductor fatigue screen (#813); synthetic inputs.
+#   uv run python -m digitalmodel examples/subsea/wellhead_fatigue/wellhead_fatigue.yml
+basename: wellhead_fatigue
+
+wellhead_fatigue:
+  # Riser lower-flex-joint shear range histogram [N] and cycles per year.
+  shear_ranges_n: [50000.0, 100000.0, 200000.0]
+  cycles_per_year: [100000.0, 10000.0, 1000.0]
+  stand_off_m: 10.0             # load height above the mudline wellhead datum
+  soil_modulus_n_per_m2: 5.0e+6
+  outer_diameter_m: 0.762       # 30 in conductor
+  wall_thickness_m: 0.0254
+  youngs_modulus_pa: 2.07e+11
+  scf: 1.2
+  scf_source: "Illustrative value; supply the SCF of the assessed weld or connector"
+  sn_class: D                   # DNV-RP-C203 (2011) Table A-9 detail 4
+  environment: seawater_cp
+  design_fatigue_factor: 3.0
+
+default:
+  log_level: INFO
+  config:
+    overwrite:
+      output: true

@@ -569,6 +569,13 @@ def engine(
         from digitalmodel.drilling_riser.tsj_workflow import router as tsj_sizing
 
         cfg_base = tsj_sizing(cfg_base)
+    elif basename == "wellhead_fatigue":
+        # #813: wellhead datum and critical conductor section fatigue. NEW basename.
+        from digitalmodel.drilling_riser.wellhead_fatigue_workflow import (
+            router as wellhead_fatigue,
+        )
+
+        cfg_base = wellhead_fatigue(cfg_base)
     elif basename == "riser_stackup_drawing":
         # #2152: data-driven stack-up SVG + reconcile report. NEW basename.
         from digitalmodel.drilling_riser.stackup_drawing.workflow import (
