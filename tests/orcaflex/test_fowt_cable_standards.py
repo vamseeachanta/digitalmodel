@@ -17,7 +17,6 @@ from pathlib import Path
 import pytest
 
 from digitalmodel.orcaflex import mooring_design
-from digitalmodel.parametric import historical_provenance as history
 from digitalmodel.orcaflex.mooring_design_fowt import (
     DynamicCableConfig,
     check_watch_circle_vs_cable,
@@ -71,7 +70,13 @@ def test_rp0360_metadata_distinguishes_static_shallow_water(relative):
 
 def test_archived_fowt_corrections_preserve_evidence():
     """Every historical RP-0360 basis has a correction without rewriting evidence."""
-    index = history.load_index(ROOT)
+    # Each atlas folder holds its own provenance record (atlases/*/*/provenance.json).
+    records = [json.loads(path.read_bytes()) for path in sorted(ROOT.glob("atlases/*/*/provenance.json"))]
+    index = {
+        "atlases": [doc["record"] for doc in records],
+        "citation_corrections": {doc["record"]["manifest"]: doc["citation_correction"]
+                                 for doc in records if "citation_correction" in doc},
+    }
     rows = [
         row for row in index["atlases"]
         if row["workflow_id"] == "fowt-mooring"
