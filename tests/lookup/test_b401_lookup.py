@@ -396,3 +396,40 @@ def test_readme_interpolation_example():
     assert b401.b401_cell(**point)["n_III"] == 30
     readme = SUMMARY.with_name("README.md").read_text(encoding="utf-8")
     assert json.dumps(result.flag_boundary) in readme
+
+
+def test_depth_grid_requires_coordinates():
+    with pytest.raises(ValueError, match="depth_m"):
+        b401.build_table(grid=dict(ONE, depth_m=np.array(0.0)))
+
+
+@pytest.mark.parametrize("temperature", [-999, -273.15])
+def test_surface_water_requires_positive_kelvin(temperature):
+    point = dict(NODE, temperature_c=temperature)
+    with pytest.raises(ValueError, match="temperature_c"):
+        b401.b401_cell(**point)
+    with pytest.raises(ValueError, match="temperature_c"):
+        b401.build_table(grid=dict(ONE, temperature_c=[temperature]))
+    with pytest.raises(ValueError, match="temperature_c"):
+        b401.lookup_anodes(b401.build_table(grid=ONE), **point)
+
+
+def test_assumed_category_iv_breakdown_at_30_m():
+    # One year isolates the assumed 2021 annual slope on either side of 30 m.
+    for depth, b in ((30.0, 0.008), (math.nextafter(30.0, math.inf), 0.005)):
+        row = b401.b401_cell(0.01, 1, depth, 30)
+        assert row["f_ci_IV"] == pytest.approx(0.02)
+        assert row["f_cm_IV"] == pytest.approx(0.02 + b / 2)
+        assert row["f_cf_IV"] == pytest.approx(0.02 + b)
+
+
+@pytest.mark.parametrize("area", [0.01, 0.1])
+def test_small_coated_component_retains_demand_and_mass(area):
+    # B401 Eqs. 1 and 2, tropical shallow water, category IV, one year.
+    row = b401.b401_cell(area, 1, 0, 30)
+    mean = area * 0.07 * 0.024
+    assert row["I_ci_IV"] == pytest.approx(area * 0.15 * 0.02)
+    assert row["I_cm_IV"] == pytest.approx(mean)
+    assert row["I_cf_IV"] == pytest.approx(area * 0.10 * 0.028)
+    assert row["mass_IV"] == pytest.approx(mean * 8760 / (2000 * 0.9))
+    assert row["n_IV"] == 1

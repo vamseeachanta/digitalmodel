@@ -37,7 +37,9 @@ parity check; :func:`split_disagreements` recomputes the legacy screen (before
 (API RP 1111, bending strain with external pressure), the function that the
 Deckhand tool ``pipe_bending_external_pressure`` is ported from, for the four
 factor pairs (seamless or DSAW, installation or in place). ERW takes the
-seamless factor. Axes: ``D_t`` 5 to 50, ``smys_mpa``, ``p_e_mpa`` 0 to 40,
+seamless factor. The 2009 factors and D/t limit are assumed
+(see docs/lookup/bending_pressure/README.md).
+Axes: ``D_t`` 5 to 50, ``smys_mpa``, ``p_e_mpa`` 0 to 40,
 ``strain`` 0 to 0.01 and ``ovality`` 0 to 0.03.
 """
 
@@ -49,7 +51,7 @@ from typing import Any, Mapping, Optional, Sequence
 
 from digitalmodel.code_checks import dnv_os_f101 as cc
 from digitalmodel.common.limits import within_limit
-from digitalmodel.common.validate import finite, non_negative, positive
+from digitalmodel.common.validate import finite, in_range, non_negative, positive
 from digitalmodel.lookup.invariants import Invariant, Monotone, NoNaN, RowRule, Violation
 from digitalmodel.lookup.table import LookupResult, Table, _num, lookup, sweep
 from digitalmodel.subsea.pipeline import pipeline_pressure as pp
@@ -158,6 +160,9 @@ def _number(name: str, raw: Any) -> float:
             return positive(name, raw)
         if name == "s_kn":
             return finite(name, raw)
+        if name == "ovality":
+            # API delta = (Dmax - Dmin) / (Dmax + Dmin), with Dmin > 0.
+            return in_range(name, raw, 0, 1, high_inclusive=False)
         return non_negative(name, raw)
     except TypeError as exc:
         raise ValueError(str(exc)) from exc
@@ -279,9 +284,12 @@ def _grid(base: Mapping[str, Sequence[float]], given: Optional[Mapping],
         raise KeyError(f"unknown axes {sorted(unknown)}; the axes are {list(base)}")
     grid = dict(base)
     for axis, values in given.items():
-        if isinstance(values, (str, bytes)):
+        if isinstance(values, (str, bytes, Mapping)):
             raise ValueError(f"{axis} needs a sequence of numbers")
-        grid[axis] = [_number(axis, v) for v in values]
+        try:
+            grid[axis] = [_number(axis, v) for v in values]
+        except TypeError as exc:
+            raise ValueError(f"{axis} needs a sequence of numbers") from exc
     return grid
 
 
@@ -632,7 +640,8 @@ def lookup_checked(table: Table, outputs: Optional[Sequence[str]] = None,
     """Look up a point with finite real coordinates and no unknown inputs.
 
     ``D_t`` and ``smys_mpa`` must be positive; ``p_e_mpa``, ``m_knm``,
-    ``strain`` and ``ovality`` non-negative; ``s_kn`` may take either sign.
+    ``strain`` and ``ovality`` non-negative. Ovality must be below 1.
+    ``s_kn`` may take either sign.
     NumPy scalars are accepted. ``outputs`` must name numeric columns of the
     table: a flag (a pass, reference or range verdict) is read from
     ``result.flags`` where it is uniform over the cell and is listed in

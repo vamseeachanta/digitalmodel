@@ -305,6 +305,50 @@ def test_api_cannot_pass_with_invalid_capacity_or_nonfinite_result(strength):
         bp.api_cell(20, 40, 0, 0, strength)
 
 
+@pytest.mark.parametrize("ovality", [1, 2])
+def test_api_ovality_requires_positive_minor_diameter(ovality):
+    # (Dmax - Dmin) / (Dmax + Dmin) < 1 for positive diameters.
+    point = dict(D_t=20, p_e_mpa=0, strain=0.0001, ovality=0.01, smys_mpa=448)
+    grid = {key: [value] for key, value in point.items()}
+    table = bp.build_api_table(grid, refine=False)
+    # Eq. 13 at zero pressure, 3.33 * 0.0001 / 0.025 * (1 + 20 * 0.01).
+    assert table[0]["util_seamless_installation"] == pytest.approx(0.015984)
+    bad = dict(point, ovality=ovality)
+    with pytest.raises(ValueError, match="ovality"):
+        bp.api_cell(**bad)
+    with pytest.raises(ValueError, match="ovality"):
+        bp.build_api_table(dict(grid, ovality=[ovality]), refine=False)
+    with pytest.raises(ValueError, match="ovality"):
+        bp.lookup_checked(table, **bad)
+
+
+@pytest.mark.parametrize("build,loads,flag", [
+    (bp.build_api_table, dict(strain=[0], ovality=[0]), "pass_seamless_installation"),
+    (bp.build_f101_table, dict(m_knm=[0], s_kn=[0]), "pass_normal"),
+])
+@pytest.mark.parametrize("bad", [{0: 40}, None, False, 0, np.array(0.0)])
+def test_pressure_grid_requires_coordinates(build, loads, flag, bad):
+    grid = dict(D_t=[20], smys_mpa=[448], **loads)
+    # 40 MPa exceeds both collapse pressures: API 35.19159 MPa at zero ovality,
+    # F101 37.22948 MPa at its fixed ovality f_0 = 0.005. Row index 0 would pass.
+    assert not build(dict(grid, p_e_mpa=[40]), refine=False)[0][flag]
+    with pytest.raises(ValueError, match="p_e_mpa"):
+        build(dict(grid, p_e_mpa=bad), refine=False)
+
+
+def test_assumed_api_factors_under_separate_loads():
+    # At D/t = 20, epsilon_b = 1/40. Zero ovality removes the reduction.
+    bending = bp.api_cell(20, 0, 0.001, 0, 448)
+    assert bending["util_seamless_installation"] == pytest.approx(3.33 * 0.001 / 0.025)
+    assert bending["util_seamless_in_place"] == pytest.approx(2.0 * 0.001 / 0.025)
+
+    # Pressure alone isolates the assumed collapse factors at nonzero ovality.
+    pressure = bp.api_cell(20, 40, 0, 0.01, 448)
+    ratio = 40 / 35.191590 * (1 + 20 * 0.01)
+    assert pressure["util_seamless_installation"] == pytest.approx(ratio / 0.7)
+    assert pressure["util_dsaw_installation"] == pytest.approx(ratio / 0.6)
+
+
 def test_api_geometry_limits_and_pressure_sign():
     assert bp.api_cell(50, 0, 0, 0, 448)["pass_seamless_installation"]
     for ratio in (2, 50.01):
