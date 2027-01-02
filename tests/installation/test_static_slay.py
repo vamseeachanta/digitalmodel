@@ -200,3 +200,15 @@ def test_vertical_and_moment_balance_close():
     assert abs(fx) < 1.0
     assert abs(fy) < 1.0
     assert abs(moment) < 100.0
+
+
+def test_stinger_reaction_excludes_loaded_deck_and_seabed():
+    # First review, point 1: stinger_contact holds the stinger reactions only.
+    case = _case(**{**_case_keys(dict(PIPE, water_depth_m=100.0)), "tension_n": 300e3})
+    _, state = SlayModel(case).solve(None)
+    deck, bed = state.x <= 0, state.y <= 0
+    assert np.any(state.contact[deck] > 0)
+    assert np.any(state.contact[bed] > 0)
+    assert np.any(state.stinger_contact > 0)
+    np.testing.assert_array_equal(state.stinger_contact,
+                                  np.where(deck | bed, 0, state.contact))
