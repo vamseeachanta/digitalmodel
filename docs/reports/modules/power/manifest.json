@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "81d16e0d5bacf9801d2c17ba5345a175ac6b99257b58643fe5177ce529f55623",
     "changes.json": "e2822afb4d84c89a36d16b0439dc9e2741cca1f13e4822e7c9e344a85d808134",
-    "index.html": "308ef37aa0ba7d0d8ac0fbc5a0f120bfb6f9c3b8e8cad8afa0897f33249fec26",
+    "index.html": "18e539f50a7a25e99da875e04ef8965dc5f8e3d335502326aac85bbf25f0de8c",
     "results.json": "2d1fad717e28afc098b5eba53a72844afc009ef0642df4f940ecf36865ad45a6"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -22,7 +22,7 @@
     "src/digitalmodel/power/microgrid/droop_control.py": "12a3b64700e538645a2246223d57630f5425a37a80a029b56d2c6bd4775b2410",
     "src/digitalmodel/power/microgrid/island_detector.py": "2d65882dd1da950d9046677f31a9177dbb53f51b87c6a20afd17da3699273eac",
     "src/digitalmodel/power/microgrid/microgrid_ems.py": "eb93a4ed4041637e09b2f35c1b98f6ccb9fecc5459aa71645360c316ceec4e9a",
-    "src/digitalmodel/power/protection/arc_flash.py": "d8a905ed808d685ff79c558488247563aeb0208986e46db1655dd2299b13fa33",
+    "src/digitalmodel/power/protection/arc_flash.py": "4884a023783211a09f5ca1cd486c5840fbf96a71c8e1f0bf99d3bb3e939f24c2",
     "src/digitalmodel/power/protection/fault_current.py": "b444b8ccde7b877c17701204457ca76b9377c8da1bc6e1ca3d75aa90542da848",
     "src/digitalmodel/power/protection/relay_coordination.py": "40e6dc5bba0b8897019d56045c5d7a7b2dbad19c1f654c42f31d99737d91bd8d",
     "src/digitalmodel/power/protocols/iec61850_goose.py": "1387a3a24a1a3acdefa703b70654602ee7a9be006ed0d765dcbf6f1b71105cc5",
