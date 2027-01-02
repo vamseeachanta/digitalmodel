@@ -226,13 +226,13 @@ is checked against the source AST, including nested local functions and classes.
 | `jackup_inputs.py` | `_replayed_annual_maxima.ExtractClient.stream_lines` | 154 | input evidence and extremes | helper | not mapped |
 | `jackup_inputs.py` | `frozen_annual_maxima` | 180 | input evidence and extremes | helper | not mapped |
 | `jackup_inputs.py` | `frozen_environment` | 197 | input evidence and extremes | helper | not mapped |
-| `jackup_rig_move.py` | `rack_phase` | 48 | jack-up rig move | independent | not mapped |
-| `jackup_rig_move.py` | `hull_elevation_cd_m` | 109 | jack-up rig move | independent | not mapped |
-| `jackup_rig_move.py` | `_stage` | 116 | jack-up rig move | helper | not mapped |
-| `jackup_rig_move.py` | `_contact` | 128 | jack-up rig move | helper | not mapped |
-| `jackup_rig_move.py` | `_contact.at` | 131 | jack-up rig move | helper | not mapped |
-| `jackup_rig_move.py` | `_reactions` | 187 | jack-up rig move | helper | not mapped |
-| `jackup_rig_move.py` | `jackup_rig_move` | 201 | jack-up rig move | independent | not mapped |
+| `jackup_rig_move.py` | `rack_phase` | 49 | jack-up rig move | independent | not mapped |
+| `jackup_rig_move.py` | `hull_elevation_cd_m` | 115 | jack-up rig move | independent | not mapped |
+| `jackup_rig_move.py` | `_stage` | 124 | jack-up rig move | helper | not mapped |
+| `jackup_rig_move.py` | `_contact` | 136 | jack-up rig move | helper | not mapped |
+| `jackup_rig_move.py` | `_contact.at` | 139 | jack-up rig move | helper | not mapped |
+| `jackup_rig_move.py` | `_reactions` | 196 | jack-up rig move | helper | not mapped |
+| `jackup_rig_move.py` | `jackup_rig_move` | 216 | jack-up rig move | independent | not mapped |
 | `jackup_screening.py` | `_signed_finite` | 23 | static jack-up equilibrium | helper | not mapped |
 | `jackup_screening.py` | `StaticScreen.admissible` | 40 | static jack-up equilibrium | helper | not mapped |
 | `jackup_screening.py` | `StaticScreen.failing_checks` | 45 | static jack-up equilibrium | helper | not mapped |

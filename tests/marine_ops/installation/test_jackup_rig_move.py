@@ -2,9 +2,14 @@
 
 import json
 import math
+import os
+import subprocess
+import sys
 from dataclasses import asdict, replace
+from datetime import datetime, timedelta
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.geotechnical.spudcan import LayeredProfile, SoilLayer
@@ -210,7 +215,7 @@ def test_invalid_inputs():
         preload_window(HarmonicTide(0, 1, 1e-20, 0, 0, 1), 1, 0, 1)
     with pytest.raises(ValueError, match="noncollinear"):
         rack_phase(Rack([(0, 0, 0)] * 3, 1, None))
-    with pytest.raises(ValueError, match="manual"):
+    with pytest.raises((TypeError, ValueError), match="manual"):
         rack_phase(replace(FLAT, manual_limit_mm=True))
     with pytest.raises(ValueError, match="finite"):
         jackup_rig_move(**{**inputs(), "draft_m": math.nan})
@@ -230,3 +235,105 @@ def test_json_to_sheet():
     assert "manual limit missing" in report
     assert "| X | preload | 1 | 1 | 0 | 2 | 5 | 5 |" in report
     assert "| 0.25 | 0.5 | -1 | 0 |" in report
+
+
+def _observed_below_first_support(zero_gap_tip_m):
+    """Second reader's case: crust, soft band, stiffer band, soft base (all 8 kN/m3)."""
+    case = inputs()
+    profile = LayeredProfile(
+        (
+            SoilLayer("clay", 0, 4, 8, su_kpa=120),
+            SoilLayer("clay", 4, 6, 8, su_kpa=10),
+            SoilLayer("clay", 6, 9, 8, su_kpa=60),
+            SoilLayer("clay", 9, 30, 8, su_kpa=8),
+        )
+    )
+    case["legs"][0] = replace(
+        case["legs"][0],
+        diameter_m=12,
+        profile=profile,
+        draft_tip_m=1,
+        zero_gap_tip_m=zero_gap_tip_m,
+    )
+    # W x = W y = 1 kN m about the unit axes puts 1 kN on X and Y, 18,000 kN on O.
+    weight = 18_002
+    case["operating"] = Weight(weight, 1 / weight, 1 / weight)
+    case["ballast"] = []
+    return case
+
+
+def test_hazard_rechecked_below_an_earlier_penetration():
+    # From the 1 m tip the 21,918 kN full-engagement capacity carries 18,000 kN.
+    # From 5.5 m the load passes the 16,254 kN peak at 7 m before the 13,879 kN
+    # trough at 10 m, so the remaining curve does reach a capacity drop.
+    sheet = jackup_rig_move(**_observed_below_first_support(5.5))
+    leg = sheet.legs[0]
+    assert leg.preload_kn == pytest.approx(18_000)
+    assert "shallower" in leg.support_gap
+    assert leg.stages["preload"].penetration_m is None
+    assert leg.punch_through is True
+    report = render(sheet)
+    assert "O reaches a capacity drop" in report
+    assert "| 18000 | 0 | yes |" in report
+    # Nothing of the investigated profile remains below a 30 m or deeper tip.
+    for tip in (30, 31):
+        assert jackup_rig_move(**_observed_below_first_support(tip)).legs[0].punch_through is None
+
+
+def test_ballast_must_be_a_json_array():
+    data = json.loads(json.dumps(inputs(), default=asdict))
+    for bad in ("", {}, None, 0):
+        with pytest.raises(TypeError, match="ballast"):
+            calculate({**data, "ballast": bad})
+    with pytest.raises(KeyError):
+        calculate({k: v for k, v in data.items() if k != "ballast"})
+    # An explicit empty array still means zero added ballast.
+    empty = calculate({**data, "ballast": []})
+    assert [r.preload_kn for r in empty.legs] == pytest.approx([Q, Q, 2 * Q])
+    with pytest.raises(TypeError, match="ballast"):
+        jackup_rig_move(**{**inputs(), "ballast": ""})
+    with pytest.raises(TypeError, match="Weight"):
+        jackup_rig_move(**{**inputs(), "ballast": [(1, 1, 0)]})
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [True, np.bool_(True), None, math.nan, math.inf, 1j, "1", np.timedelta64(1, "s"),
+     np.datetime64("2026-01-01"), timedelta(hours=1), datetime(2026, 1, 1)],
+)
+def test_scalar_domain_refusals(bad):
+    for key in ("draft_m", "final_gap_m", "final_tide_cd_m"):
+        with pytest.raises((TypeError, ValueError)):
+            jackup_rig_move(**{**inputs(), key: bad})
+    case = inputs()
+    case["ballast"] = [Weight(bad, 1, 0)]
+    with pytest.raises((TypeError, ValueError)):
+        jackup_rig_move(**case)
+
+
+def test_numpy_integer_scalars_match_python_numbers():
+    case = inputs()
+    case.update(draft_m=np.int32(1), final_gap_m=np.int64(1), final_tide_cd_m=np.int32(1))
+    case["ballast"] = [Weight(np.int32(1), np.int32(1), 0), Weight(1, 0, np.int64(1))]
+    assert jackup_rig_move(**case) == jackup_rig_move(**inputs())
+    with pytest.raises(ValueError, match="positive"):
+        jackup_rig_move(**{**inputs(), "draft_m": np.int32(0)})
+
+
+def test_inventory_command_runs_from_the_documented_invocation(tmp_path):
+    # Only the package source from this repository on the path (no site hooks,
+    # which may add the repository root), launched from outside the repository.
+    root = Path(__file__).resolve().parents[3]
+    installed = [
+        p for p in sys.path
+        if p and Path(p).resolve() != root and root not in Path(p).resolve().parents
+    ]
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(root / "src"), *installed])}
+    result = subprocess.run(
+        [sys.executable, "-S", str(root / "scripts/reusable/jackup_move_sheet.py"), "--inventory"],
+        cwd=tmp_path, env=env, capture_output=True, text=True, check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    note = root / "src/digitalmodel/marine_ops/docs/method-inventory.md"
+    assert result.stdout == note.read_text(encoding="utf-8")
+    assert "Total: 27 direct files and 183 explicit definitions." in result.stdout

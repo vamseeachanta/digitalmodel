@@ -13,7 +13,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
-from digitalmodel.geotechnical.spudcan import LayeredProfile, Spudcan, finite, penetration_curve
+from digitalmodel.common import validate
+from digitalmodel.geotechnical.spudcan import LayeredProfile, Spudcan, penetration_curve
 from digitalmodel.marine_ops.jackup_screening import three_leg_equilibrium
 from digitalmodel.marine_ops.preload_tide import Tide, TideWindow, preload_window
 
@@ -46,14 +47,19 @@ class RackCheck:
 
 
 def rack_phase(rack: Rack) -> RackCheck:
-    """Fit the chord elevation plane. Its normal gives apparent leg tilt."""
-    finite("guide height", rack.guide_height_m, strict=True)
-    if len(rack.chords) != 3:
+    """Fit the chord elevation plane. Its normal gives apparent leg tilt.
+
+    Accepted inputs: a positive finite guide height, three noncollinear
+    (x, y, reading) triples of finite reals, and a positive finite manual
+    limit or None. Python and NumPy real scalars are converted to float.
+    """
+    guide = validate.positive("guide height", rack.guide_height_m)
+    if len(rack.chords) != 3 or any(len(chord) != 3 for chord in rack.chords):
         raise ValueError("three chord readings required")
-    for chord in rack.chords:
-        for value in chord:
-            finite("chord coordinate or reading", value, minimum=-math.inf)
-    (x, y, z), (x1, y1, z1), (x2, y2, z2) = rack.chords
+    (x, y, z), (x1, y1, z1), (x2, y2, z2) = [
+        [validate.finite("chord coordinate or reading", value) for value in chord]
+        for chord in rack.chords
+    ]
     a, b, c, d = x1 - x, y1 - y, x2 - x, y2 - y
     det = a * d - b * c
     if abs(det) <= 1e-12 * max(abs(a), abs(b), abs(c), abs(d)) ** 2:
@@ -61,17 +67,17 @@ def rack_phase(rack: Rack) -> RackCheck:
     gx = ((z1 - z) * d - (z2 - z) * b) / det
     gy = ((z2 - z) * a - (z1 - z) * c) / det
     slope_mm_m = math.hypot(gx, gy)
-    finite("rack gradient", slope_mm_m)
+    validate.non_negative("rack gradient", slope_mm_m)
     difference = max(z, z1, z2) - min(z, z1, z2)
-    margin = None
+    limit = margin = None
     if rack.manual_limit_mm is not None:
-        finite("manual RPD limit", rack.manual_limit_mm, strict=True)
-        margin = rack.manual_limit_mm - difference
+        limit = validate.positive("manual RPD limit", rack.manual_limit_mm)
+        margin = limit - difference
     return RackCheck(
         difference,
         math.degrees(math.atan(slope_mm_m / 1000)),
-        rack.guide_height_m * slope_mm_m,
-        rack.manual_limit_mm,
+        guide * slope_mm_m,
+        limit,
         margin,
     )
 
@@ -107,20 +113,22 @@ class Stage:
 
 
 def hull_elevation_cd_m(reference_cd_m: float, height_above_keel_m: float) -> float:
-    """Convert a waterline (draft) or a deck (hull depth) to keel elevation."""
-    finite("reference elevation", reference_cd_m, minimum=-math.inf)
-    finite("height above keel", height_above_keel_m)
-    return reference_cd_m - height_above_keel_m
+    """Convert a waterline (draft) or a deck (hull depth) to keel elevation.
+
+    Accepted inputs: a finite real reference and a finite nonnegative height.
+    """
+    reference = validate.finite("reference elevation", reference_cd_m)
+    return reference - validate.non_negative("height above keel", height_above_keel_m)
 
 
 def _stage(leg: Leg, tide: float, hull: float, tip: float | None) -> Stage:
-    finite("tide", tide, minimum=-math.inf)
-    finite("hull", hull, minimum=-math.inf)
+    validate.finite("tide", tide)
+    validate.finite("hull", hull)
     length = mark = None
     if tip is not None:
-        finite("tip penetration", tip)
+        validate.non_negative("tip penetration", tip)
         length = hull + leg.depth_cd_m + tip
-        finite("length below hull", length, strict=True)
+        validate.positive("length below hull", length)
         mark = leg.mark_at_bearing_flush_m + length - leg.tip_to_bearing_m
     return Stage(hull, tide, hull - tide, tip, length, mark)
 
@@ -140,9 +148,10 @@ def _contact(leg: Leg, draft_m: float) -> tuple[float | None, Stage]:
 
     previous = -math.inf
     for t, tide, mark in leg.lowering_history:
-        finite("increasing history hour", t, minimum=previous, strict=True)
-        finite("history tide", tide, minimum=-math.inf)
-        finite("history mark", mark, minimum=-math.inf)
+        if validate.finite("history hour", t) <= previous:
+            raise ValueError("history hours must be strictly increasing")
+        validate.finite("history tide", tide)
+        validate.finite("history mark", mark)
         previous = t
     last = None
     for t, tide, mark in leg.lowering_history:
@@ -186,15 +195,21 @@ class MoveSheet:
 
 def _reactions(legs: Sequence[Leg], weights: Sequence[Weight]):
     for weight in weights:
-        finite("weight", weight.force_kn, strict=True)
-        finite("CG x", weight.x_m, minimum=-math.inf)
-        finite("CG y", weight.y_m, minimum=-math.inf)
-    total = sum(w.force_kn for w in weights)
+        if not isinstance(weight, Weight):
+            raise TypeError(f"expected a Weight, got {type(weight).__name__}")
+    checked = [
+        (
+            validate.positive("weight", w.force_kn),
+            validate.finite("CG x", w.x_m),
+            validate.finite("CG y", w.y_m),
+        )
+        for w in weights
+    ]
     return three_leg_equilibrium(
-        total,
+        sum(f for f, _, _ in checked),
         [leg.xy_m for leg in legs],
-        -sum(w.force_kn * w.y_m for w in weights),
-        sum(w.force_kn * w.x_m for w in weights),
+        -sum(f * y for f, _, y in checked),
+        sum(f * x for f, x, _ in checked),
     )
 
 
@@ -219,6 +234,17 @@ def jackup_rig_move(
     elevated. A noncompressive preload invalidates the entire support solution.
     The layered curve evaluates from full bearing engagement to the investigated
     tip limit. Its returned depth already includes the tip offset.
+
+    Accepted inputs: ``ballast`` is a list or tuple of ``Weight`` (empty for
+    no added ballast); each weight has a finite positive force and finite
+    plan coordinates. ``draft_m`` and leg chart depth are finite and positive;
+    ``final_gap_m``, tip offsets and the draft and zero-gap penetrations are
+    finite and nonnegative; ``final_tide_cd_m`` and leg marks are finite reals.
+    Booleans, NaN, None, complex, timedelta and text are refused.
+
+    When an earlier supplied penetration lies below the first static support,
+    the preload depth stays open and the capacity-drop flag is re-evaluated on
+    the curve remaining below that earlier penetration (open at the profile base).
     """
     if (
         len(legs) != 3
@@ -226,21 +252,25 @@ def jackup_rig_move(
         or len({leg.name.strip() for leg in legs}) != 3
     ):
         raise ValueError("three distinct leg names required")
-    finite("draft", draft_m, strict=True)
-    finite("final gap", final_gap_m)
-    finite("final tide", final_tide_cd_m, minimum=-math.inf)
+    if not isinstance(operating, Weight):
+        raise TypeError("operating must be a Weight")
+    if not isinstance(ballast, (list, tuple)):
+        raise TypeError("ballast must be a list of Weight; use an empty list for none")
+    validate.positive("draft", draft_m)
+    validate.non_negative("final gap", final_gap_m)
+    validate.finite("final tide", final_tide_cd_m)
     draft_hull = hull_elevation_cd_m(draft_tide_cd_m, draft_m)
     window = preload_window(tide, preload_hull_cd_m, min_gap_m, max_gap_m)
     still, still_contact = _reactions(legs, [operating])
     loaded, preload_contact = _reactions(legs, [operating, *ballast])
     rows = []
     for leg, sw, load in zip(legs, still, loaded, strict=True):
-        finite("depth below CD", leg.depth_cd_m, strict=True)
-        finite("current mark", leg.current_mark_m, minimum=-math.inf)
-        finite("flush mark", leg.mark_at_bearing_flush_m, minimum=-math.inf)
-        finite("tip offset", leg.tip_to_bearing_m)
-        finite("draft penetration", leg.draft_tip_m)
-        finite("zero gap penetration", leg.zero_gap_tip_m)
+        validate.positive("depth below CD", leg.depth_cd_m)
+        validate.finite("current mark", leg.current_mark_m)
+        validate.finite("flush mark", leg.mark_at_bearing_flush_m)
+        validate.non_negative("tip offset", leg.tip_to_bearing_m)
+        validate.non_negative("draft penetration", leg.draft_tip_m)
+        validate.non_negative("zero gap penetration", leg.zero_gap_tip_m)
         contact_hour, contact = _contact(leg, draft_m)
         assert contact.mark_m is not None
         if not leg.profile.layers:
@@ -253,6 +283,7 @@ def jackup_rig_move(
             preload_kn=load if preload_contact else None,
         )
         tip = curve.preload_support_depth_m
+        punch = curve.punch_through_flag
         gap = None
         if not preload_contact:
             gap = "loss of three-leg contact"
@@ -265,6 +296,14 @@ def jackup_rig_move(
             if tip < prior and not math.isclose(tip, prior, rel_tol=1e-12, abs_tol=1e-12):
                 tip = None
                 gap = "first support is shallower than a supplied earlier penetration"
+                # The can already sits below the first crossing. Re-read the
+                # hazard on the curve that remains below the earlier tip.
+                bottom = leg.profile.layers[-1].bottom_m
+                punch = None
+                if prior < bottom:
+                    punch = penetration_curve(
+                        leg.profile, can, [prior, bottom], preload_kn=load
+                    ).punch_through_flag
         final = tip if leg.final_tip_m == "retain_preload" else leg.final_tip_m
         stages = {
             "contact": contact,
@@ -282,7 +321,7 @@ def jackup_rig_move(
                 sw,
                 load,
                 load - sw,
-                curve.punch_through_flag,
+                punch,
                 gap,
                 rack_phase(leg.rack),
             )

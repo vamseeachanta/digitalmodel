@@ -46,6 +46,7 @@ arguments of `digitalmodel.marine_ops.jackup_rig_move.jackup_rig_move`.
   (plan x and y in m, corresponding tooth elevation in mm on a common datum).
   Enter the applicable manual spread limit or null to leave the comparison open.
 - Supply `operating` and a `ballast` array of added weights. Each has `force_kn`, `x_m`, `y_m`.
+  The `ballast` value must be a JSON array. Write `[]` for no added ballast.
   Use effective elevated weights and a common plan origin with the supports.
 - Supply `draft_m`, `draft_tide_cd_m`, `zero_gap_tide_cd_m`, `preload_hull_cd_m`,
   `min_gap_m`, `max_gap_m`, `final_tide_cd_m` and `final_gap_m`.
@@ -86,6 +87,8 @@ use level-hull geometry and vertical equilibrium.
   is the full-engagement boundary. Shallower support is unresolved.
   If the first crossing is shallower than an earlier supplied penetration,
   the sheet leaves the preload depth open because load history is missing.
+  It then re-reads the capacity-drop flag on the curve below that earlier
+  penetration. At or below the profile base the flag is not established.
 - The largest rack phase difference is the reading range. Subtract it from the
   manual limit. Fit a plane through the readings using the two independent chord
   differences. With elevations converted to metres, gradient magnitude is the

@@ -26,6 +26,8 @@ def calculate(case: dict) -> MoveSheet:
         profile = LayeredProfile(**{**soil, "layers": layers})
         return Leg(**{**data, "profile": profile, "rack": Rack(**data["rack"])})
 
+    if not isinstance(case["ballast"], list):
+        raise TypeError("ballast must be a JSON array of weights; use [] for no ballast")
     tide = case["tide"]
     return jackup_rig_move(
         **{
@@ -241,6 +243,7 @@ arguments of `digitalmodel.marine_ops.jackup_rig_move.jackup_rig_move`.
   (plan x and y in m, corresponding tooth elevation in mm on a common datum).
   Enter the applicable manual spread limit or null to leave the comparison open.
 - Supply `operating` and a `ballast` array of added weights. Each has {names(Weight)}.
+  The `ballast` value must be a JSON array. Write `[]` for no added ballast.
   Use effective elevated weights and a common plan origin with the supports.
 - Supply `draft_m`, `draft_tide_cd_m`, `zero_gap_tide_cd_m`, `preload_hull_cd_m`,
   `min_gap_m`, `max_gap_m`, `final_tide_cd_m` and `final_gap_m`.
@@ -281,6 +284,8 @@ use level-hull geometry and vertical equilibrium.
   is the full-engagement boundary. Shallower support is unresolved.
   If the first crossing is shallower than an earlier supplied penetration,
   the sheet leaves the preload depth open because load history is missing.
+  It then re-reads the capacity-drop flag on the curve below that earlier
+  penetration. At or below the profile base the flag is not established.
 - The largest rack phase difference is the reading range. Subtract it from the
   manual limit. Fit a plane through the readings using the two independent chord
   differences. With elevations converted to metres, gradient magnitude is the
@@ -302,25 +307,34 @@ with surveyed tip offsets and an applicable manual limit."""
 
 
 def marine_inventory() -> str:
-    """Regenerate marine counts and line numbers using the reviewed classifications."""
+    """Regenerate marine counts and line numbers using the reviewed classifications.
+
+    Takes no input. Reads the checked-in inventory below this repository and
+    works from any current directory and without the repository root on the path.
+    """
+    import contextlib
+    import sys
     from pathlib import Path
 
-    from scripts.reusable import refresh_registers
+    here = Path(__file__).resolve().parent
+    if str(here) not in sys.path:
+        sys.path.insert(0, str(here))
+    import refresh_registers
 
     package = "src/digitalmodel/marine_ops"
     note = Path(package) / "docs/method-inventory.md"
-    _, _, rows = refresh_registers.table(
-        note.read_text(encoding="utf-8"), "Direct definitions", "File"
-    )
-    definitions = {}
-    for line in rows.splitlines():
-        file, symbol, _, *classification = [
-            cell.strip().strip("`") for cell in line.strip("|").split("|")
-        ]
-        definitions[f"{file}:{symbol}"] = classification
-    review = json.dumps({"package": package, "definitions": definitions})
-    return refresh_registers.inventory(None, review, None)[note]
-
+    with contextlib.chdir(here.parents[1]):
+        _, _, rows = refresh_registers.table(
+            note.read_text(encoding="utf-8"), "Direct definitions", "File"
+        )
+        definitions = {}
+        for line in rows.splitlines():
+            file, symbol, _, *classification = [
+                cell.strip().strip("`") for cell in line.strip("|").split("|")
+            ]
+            definitions[f"{file}:{symbol}"] = classification
+        review = json.dumps({"package": package, "definitions": definitions})
+        return refresh_registers.inventory(None, review, None)[note]
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
