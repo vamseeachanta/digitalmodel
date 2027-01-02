@@ -1,0 +1,1 @@
+- Foam sizing report revision M binds the reviewed revision to main commit 7d4f22b0 (#8673) and refreshes its docs index row (#7993).
