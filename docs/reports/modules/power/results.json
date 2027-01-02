@@ -474,45 +474,7 @@
     },
     "f29": {
       "list_it_mw": "ValueError: it_mw takes one value, not 2",
-      "list_lng_capex": "ValueError: lng_capex_mm takes one value, not 2",
-      "text_pue": "ValueError: input pue: 'abc' is not a number"
-    },
-    "inputs": {
-      "amortisation_years": 5,
-      "block_shares": [
-        1.0
-      ],
-      "block_start_years": [
-        2
-      ],
-      "discount_rates": [
-        0.08,
-        0.1
-      ],
-      "expensed_fraction": 0.85,
-      "facility_phasing": [
-        1.0
-      ],
-      "facility_rate_2026_mm_per_mw": 12.0,
-      "facility_rate_mm_per_mw": 10.0,
-      "it_generations": 1,
-      "it_life_years": 2,
-      "it_mw": 10.0,
-      "it_rate_2026_mm_per_mw": 6.0,
-      "it_rate_mm_per_mw": 5.0,
-      "lng_capex_mm": 100.0,
-      "lng_contract_years": 2,
-      "lng_fee_revenue_mm_per_year": 30.0,
-      "lng_om_mm_per_year": 5.0,
-      "other_opex_mm_per_mw_year": 0.5,
-      "power_usd_per_mwh": 50.0,
-      "pue": 1.25,
-      "rate": 0.1,
-      "rent_usd_per_kw_month": 150.0,
-      "revenue_2026_mm_per_mw_year": 5.0,
-      "revenue_mm_per_mw_year": 4.0,
-      "tax_rate": 0.2,
-      "utilisation": 0.8
+      "list_lng_capex": "ValueError: lng_capex_mm takes one value, not 2"
     },
     "irr_at_zero_irr_revenue": 1.1102230246251565e-16,
     "irr_by_revenue": {
@@ -602,6 +564,7 @@
       "Power one year late",
       "Power one year late, IT already bought"
     ],
+    "table": "tests/power/datacenter/data/campus_synthetic_inputs_7106.csv",
     "zero_irr_revenue": 8.438
   },
   "campus_sensitivity": {

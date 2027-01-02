@@ -352,6 +352,7 @@ SOURCES = [
     f"{PACKAGE}/{MODULE_V}.py",
     "tests/power/datacenter/test_campus_inputs_7106.py",
     "tests/power/datacenter/data/ai_campus_economics_inputs.csv",
+    "tests/power/datacenter/data/campus_synthetic_inputs_7106.csv",
     "scripts/reports/build_power_module_report.py",
     "tests/reporting/test_power_module_report.py",
     "tests/power/microgrid/test_droop_control.py",
@@ -572,10 +573,8 @@ CAMPUS_W = {"it_mw": 10.0, "facility_rate_mm_per_mw": 10.0, "it_rate_mm_per_mw":
             "expensed_fraction": 0.85, "amortisation_years": 5, "rate": 0.10}
 # [H] synthetic later-generation factor for the revision W block; not a contract on file.
 CAMPUS_X = {"later_revenue_factor": 0.75}
-# [H] synthetic comparison inputs for the revision W block; not a campus, lease or terminal on file.
-CAMPUS_Y = {"discount_rates": [0.08, 0.10], "facility_rate_2026_mm_per_mw": 12.0, "it_rate_2026_mm_per_mw": 6.0,
-            "revenue_2026_mm_per_mw_year": 5.0, "rent_usd_per_kw_month": 150.0, "lng_capex_mm": 100.0,
-            "lng_fee_revenue_mm_per_year": 30.0, "lng_om_mm_per_year": 5.0, "lng_contract_years": 2}
+# [H] synthetic table: the revision W block plus comparison inputs; not a campus, lease or terminal on file.
+CAMPUS_Y_TABLE = "tests/power/datacenter/data/campus_synthetic_inputs_7106.csv"
 CITED_TABLE = "tests/power/datacenter/data/ai_campus_economics_inputs.csv"
 # Arithmetic stated in the NOTE column of the cited table copy: key, operands as the note prints them, the
 # expression and its value. The sources behind the operands are not re-read here.
@@ -1008,52 +1007,34 @@ def calculate_campus_sensitivity():
     }
 
 
-def _campus_table(path, values):
-    """Write a KEY,VALUE table; a list is joined with ';'."""
-    lines = "".join(
-        f"{k},{';'.join((v if isinstance(v, str) else format(v, 'g')) for v in (val if isinstance(val, list) else [val]))}\n"
-        for k, val in values.items())
-    Path(path).write_text("KEY,VALUE\n" + lines, encoding="utf-8", newline="\n")
-    return path
-
-
 def calculate_campus_run():
     """Revision Y: load_inputs, base_case, run and main on a synthetic table; the cited copy; F29."""
     import contextlib
     import csv
     import io
-    import tempfile
     from dataclasses import fields, replace
 
     from digitalmodel.power.datacenter import campus_economics as ce
 
-    x = {**CAMPUS_W, **CAMPUS_Y}
-    x.pop("rate")
-    with tempfile.TemporaryDirectory() as tmp:
-        path = _campus_table(Path(tmp) / "inputs.csv", x)
-        loaded = ce.load_inputs(path)
-        base = ce.base_case(loaded)
-        result = ce.run(loaded)
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            ce.main([str(path)])
-        main_matches = json.loads(out.getvalue()) == json.loads(json.dumps(result))
-
-        def bad(**changes):
-            table = _campus_table(Path(tmp) / "bad.csv", {**x, **changes})
-            return refused(lambda: ce.run(ce.load_inputs(table)))
-
-        f29 = {"text_pue": bad(pue="abc"), "list_it_mw": bad(it_mw=[10.0, 20.0]),
-               "list_lng_capex": bad(lng_capex_mm=[100.0, 200.0])}
+    path = ROOT / CAMPUS_Y_TABLE
+    loaded = ce.load_inputs(path)
+    base = ce.base_case(loaded)
+    result = ce.run(loaded)
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        ce.main([str(path)])
+    main_matches = json.loads(out.getvalue()) == json.loads(json.dumps(result))
+    # A non-numeric value is refused by load_inputs; test_campus_inputs_7106.py covers it on a file.
+    f29 = {"list_it_mw": refused(lambda: ce.run({**loaded, "it_mw": (10.0, 20.0)})),
+           "list_lng_capex": refused(lambda: ce.run({**loaded, "lng_capex_mm": (100.0, 200.0)}))}
     zero_revenue = (82.4 + 40.6 + 12.008) / 16  # [H] sum of net flows is zero at rate 0
     cited_path = ROOT / CITED_TABLE
     cited = ce.load_inputs(cited_path)
-    with cited_path.open(newline="", encoding="utf-8") as handle:
-        notes = {row["KEY"]: row["NOTE"] for row in csv.DictReader(handle)}
+    notes = {row["KEY"]: row["NOTE"] for row in csv.DictReader(io.StringIO(cited_path.read_text(encoding="utf-8")))}
     cited_run = ce.run(cited)
     keep = ("npv_usd_bn", "npv_pre_tax_usd_bn", "irr")
     return {
-        "inputs": {**CAMPUS_W, **CAMPUS_Y},
+        "table": CAMPUS_Y_TABLE,
         "loaded": loaded,
         "base_case": {f.name: getattr(base, f.name) for f in fields(base)},
         "main_matches_run": main_matches,
@@ -1415,7 +1396,7 @@ nav a {{ margin-right: 1em; }}
 <p>[H28] Campus paths and sensitivity (revision X), on the H27 block. <i>Later generation</i> (two generations, later contracts at 0.75 of the rate): the second IT purchase of 50 USD million falls in index 3, the year before its life (indices 4 and 5), where revenue is 4 &times; 0.75 &times; 10 = 30. The second purchase is deducted 42.5 + 1.5 in index 3, 1.5 in index 4 and 4.5 in index 5, so deductions are 88, 47, 4.5, 48.5, 6 and 6, and tax is &minus;17.6, &minus;9.4, 5.224, 0.2 &times; (30.62 &minus; 48.5) = &minus;3.576, 0.2 &times; (30 &minus; 9.38 &minus; 6) = 2.924 and 2.924; the module gives {', '.join(f'{t:.3f}' for t in cx['later_generation']['tax_mm'])}. <i>Power one year late</i>: facility spending keeps index 0, the IT purchase waits until index 2 and revenue moves to indices 3 and 4; the 100 USD million facility is deducted 3 in index 1 against no income, a net inflow of 0.6. Net flows are &minus;82.4, 0.6, &minus;40.6, 25.396 and 25.996; the module gives {', '.join(f'{v:.3f}' for v in cx['delay']['net_mm'])}. <i>One year late, IT already bought</i>: the IT is paid in index 1 as planned and its 2-year life ends in index 3 as planned, so only index 3 earns; net flows are &minus;82.4, &minus;40.6, 0.2 &times; 4.5 = 0.9 and 26.596; the module gives {', '.join(f'{v:.3f}' for v in cx['delay_bought']['net_mm'])}. <i>Sensitivity</i> (Table 5n), base NPV at 10 % {cx['base_npv_10pct_mm']:.3f} USD million: revenue &plusmn;20 % moves each earning year by 0.8 &times; 10 &times; 0.8 = 6.4 after tax, &plusmn;6.4 &times; (1.1<sup>&minus;2.5</sup> + 1.1<sup>&minus;3.5</sup>) = &plusmn;9.628; power price &plusmn;50 % moves power by 2.19 a year, &plusmn;1.752 after tax and &plusmn;2.636 in NPV; capital +20 % adds 20 and 10 in indices 0 and 1 less 20 % tax on 20 % more deductions (88, 47, 4.5, 10.5), a change of &minus;16.48, &minus;8.12, 0.18 and 0.42, &minus;22.309 in NPV; the two delay rows equal the paths above [H, S].</p>
 <table><thead><tr><th>Sensitivity</th><th>Case</th><th>Changed inputs</th><th>NPV at 10 % [USD million]</th><th>Change from base [USD million]</th></tr></thead><tbody>{campus_x_rows}</tbody></table>
 <p class="caption">Table 5n. Sensitivity rows of the H27 campus block, unfavourable case first (revision X) [H, S].</p>
-<p>[H29] Input table and comparison cases (revision Y). A synthetic table holds the H27 block, discount rates 8 and 10 % and the comparison inputs of Table 5o; <code>load_inputs</code> keeps the one-value lists as lists (facility phasing {'; '.join(format(v, 'g') for v in cy['loaded']['facility_phasing'])}), splits the rates on ';' ({'; '.join(format(v, 'g') for v in cy['loaded']['discount_rates'])}) and <code>base_case</code> turns the year and count inputs into whole numbers (IT life {cy['base_case']['it_life_years']}, start years {'; '.join(str(v) for v in cy['base_case']['block_start_years'])}) with the later-contract factor {cy['base_case']['later_revenue_factor']:g} and no delay, because it reads only the first 16 fields. <code>run</code> repeats the revision W flows and break-even revenue ({cy['breakeven_revenue_mm_per_mw_year']['10%']:.6f} at 10 %) and the six sensitivity rows of revision X. <i>Late-2026 prices</i> (facility 12, IT 6 and revenue 5 USD million per MW): capital 120 and 60 in indices 0 and 1, deductions 102 + 3.6 = 105.6, 51 + 3.6 + 1.8 = 56.4, 5.4 and 7.2 + 5.4 = 12.6, tax &minus;21.12, &minus;11.28, 0.2 &times; (50 &minus; 9.38 &minus; 5.4) = 7.044 and 5.604; the break-even revenue at 10 % is 5 + 84.967 / (8 &times; (1.1<sup>&minus;2.5</sup> + 1.1<sup>&minus;3.5</sup>)) = 12.060, and the module gives {cy['late_2026_prices']['breakeven_revenue_mm_per_mw_year']['10%']:.3f}. <i>Landlord</i> (rent 150 USD per kW a month = 150 &times; 12 / 1,000 = 1.8 USD million per MW a year; no IT, no power): revenue 18 in indices 2 and 3 against other cost 5, deductions 88, 3, 3 and 6, tax &minus;17.6, &minus;0.6, 2 and 1.4. The landlord case keeps the table's full other cost; whether part of it belongs to the tenant is not established. <i>LNG terminal</i> (capital 100 over the campus phasing, fee 30 and cost 5 a year for a 2-year contract from index 1, the year after the phasing ends): deductions 88, 3 and 9, tax &minus;17.6, 4.4 and 3.2. <i>Revenue scan</i>: {cy['scan_points']} rates from 6 to 24; net flows sum to 16 R &minus; 135.008 at a zero rate, so the IRR is zero at R = 135.008 / 16 = {cy['zero_irr_revenue']:.3f}, where the module gives an IRR {'within 1e-9 of zero' if abs(cy['irr_at_zero_irr_revenue']) < 1e-9 else format(cy['irr_at_zero_irr_revenue'], 'g')}, between the scan values {cy['irr_by_revenue']['8']:.4f} at 8 and {cy['irr_by_revenue']['8.5']:.4f} at 8.5. <code>main</code> prints the same JSON as <code>run</code>: {'yes' if cy['main_matches_run'] else 'no'} [H, S].</p>
+<p>[H29] Input table and comparison cases (revision Y). A synthetic table, <code>{CAMPUS_Y_TABLE}</code>, holds the H27 block, discount rates 8 and 10 % and the comparison inputs of Table 5o; <code>load_inputs</code> keeps the one-value lists as lists (facility phasing {'; '.join(format(v, 'g') for v in cy['loaded']['facility_phasing'])}), splits the rates on ';' ({'; '.join(format(v, 'g') for v in cy['loaded']['discount_rates'])}) and <code>base_case</code> turns the year and count inputs into whole numbers (IT life {cy['base_case']['it_life_years']}, start years {'; '.join(str(v) for v in cy['base_case']['block_start_years'])}) with the later-contract factor {cy['base_case']['later_revenue_factor']:g} and no delay, because it reads only the first 16 fields. <code>run</code> repeats the revision W flows and break-even revenue ({cy['breakeven_revenue_mm_per_mw_year']['10%']:.6f} at 10 %) and the six sensitivity rows of revision X. <i>Late-2026 prices</i> (facility 12, IT 6 and revenue 5 USD million per MW): capital 120 and 60 in indices 0 and 1, deductions 102 + 3.6 = 105.6, 51 + 3.6 + 1.8 = 56.4, 5.4 and 7.2 + 5.4 = 12.6, tax &minus;21.12, &minus;11.28, 0.2 &times; (50 &minus; 9.38 &minus; 5.4) = 7.044 and 5.604; the break-even revenue at 10 % is 5 + 84.967 / (8 &times; (1.1<sup>&minus;2.5</sup> + 1.1<sup>&minus;3.5</sup>)) = 12.060, and the module gives {cy['late_2026_prices']['breakeven_revenue_mm_per_mw_year']['10%']:.3f}. <i>Landlord</i> (rent 150 USD per kW a month = 150 &times; 12 / 1,000 = 1.8 USD million per MW a year; no IT, no power): revenue 18 in indices 2 and 3 against other cost 5, deductions 88, 3, 3 and 6, tax &minus;17.6, &minus;0.6, 2 and 1.4. The landlord case keeps the table's full other cost; whether part of it belongs to the tenant is not established. <i>LNG terminal</i> (capital 100 over the campus phasing, fee 30 and cost 5 a year for a 2-year contract from index 1, the year after the phasing ends): deductions 88, 3 and 9, tax &minus;17.6, 4.4 and 3.2. <i>Revenue scan</i>: {cy['scan_points']} rates from 6 to 24; net flows sum to 16 R &minus; 135.008 at a zero rate, so the IRR is zero at R = 135.008 / 16 = {cy['zero_irr_revenue']:.3f}, where the module gives an IRR {'within 1e-9 of zero' if abs(cy['irr_at_zero_irr_revenue']) < 1e-9 else format(cy['irr_at_zero_irr_revenue'], 'g')}, between the scan values {cy['irr_by_revenue']['8']:.4f} at 8 and {cy['irr_by_revenue']['8.5']:.4f} at 8.5. <code>main</code> prints the same JSON as <code>run</code>: {'yes' if cy['main_matches_run'] else 'no'} [H, S].</p>
 <table><thead><tr><th>Case</th><th>Net flows by hand [USD million]</th><th>NPV at 10 % [USD million]</th><th>NPV at 8 % [USD million]</th></tr></thead><tbody>{campus_y_rows}</tbody></table>
 <p class="caption">Table 5o. Comparison cases of <code>run</code> on the H29 synthetic table, net flows from index 0 (revision Y) [H, S].</p>
 <p>[H30] Cited table copy (revision Y), <code>{CITED_TABLE}</code>. Table 5p repeats the arithmetic each row's note states; the sources behind the operands are not re-read, so the values themselves are not established here. The IT rate note gives 29 and the table carries 30, the rounding to the central value that the note states. The LNG pre-tax NPV at 8 % of the copy is, in closed form, &minus;11,800 &times; (0.15 &times; 1.08<sup>&minus;0.5</sup> + 0.30 &times; 1.08<sup>&minus;1.5</sup> + 0.35 &times; 1.08<sup>&minus;2.5</sup> + 0.20 &times; 1.08<sup>&minus;3.5</sup>) + (1,287 &minus; 421.2) &times; 1.08<sup>&minus;4.5</sup> &times; (1 &minus; 1.08<sup>&minus;20</sup>) / (1 &minus; 1.08<sup>&minus;1</sup>); the module gives {cy['cited']['lng_terminal']['npv_pre_tax_usd_bn']['8%']:.6f} USD billion [H, S].</p>
@@ -1491,7 +1472,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F26, open.</b> <code>payback_year</code> returns None (no payback) for flows 10, &minus;5 and 20 USD million, although cumulative cash (10, 5, 25) is never negative; by its docstring the payback is 0 years. Campus flows start with spending, so no campus result is affected. The module gives {'None' if ce['f26_payback_never_negative'] is None else ce['f26_payback_never_negative']}. Whether a never-negative history should give 0 or a separate status is a method choice left to the module owner [S, T].</li>
 <li><b>F27, open.</b> With one IT generation there is no later contract, yet <code>sensitivity</code> still returns the row "Later contracts, 20 % lower", and its result equals the base case (NPV change {cx['sensitivity']['Later contracts, 20 % lower'][0]['npv_10pct_mm'] - cx['base_npv_10pct_mm']:+.3f} USD million in Table 5n). A reader can take the row for a measured zero sensitivity when the input does not apply. Whether to drop the row or mark it not applicable is a method choice left to the module owner [S, T].</li>
 <li><b>F28, open.</b> For a valid case with a one-year IT life, <code>sensitivity</code> builds the row "Power one year late, IT already bought" with a delay equal to the IT life, which <code>CampusEconomics</code> refuses, so the whole call fails ({cx['f28_one_year_life']}) and <code>run</code> fails with it. Whether to skip that row or report it as not evaluated is a method choice left to the module owner [S, T].</li>
-<li><b>F29, fixed in revision Y.</b> <code>load_inputs</code> raised <code>could not convert string to float</code> for a non-numeric value without naming the input, and a list given for a single-valued input reached the calculation and raised a TypeError (for example <code>'&lt;=' not supported between instances of 'tuple' and 'int'</code>). Each now names the input: {esc(cy['f29']['text_pue'])}; {esc(cy['f29']['list_it_mw'])}; {esc(cy['f29']['list_lng_capex'])} [S, T].</li>
+<li><b>F29, fixed in revision Y.</b> <code>load_inputs</code> raised <code>could not convert string to float</code> for a non-numeric value without naming the input, and a list given for a single-valued input reached the calculation and raised a TypeError (for example <code>'&lt;=' not supported between instances of 'tuple' and 'int'</code>). Each now names the input: <code>ValueError: input pue: 'abc' is not a number</code> (tested in <code>tests/power/datacenter/test_campus_inputs_7106.py</code>); {esc(cy['f29']['list_it_mw'])}; {esc(cy['f29']['list_lng_capex'])} [S, T].</li>
 <li>NOT_EVALUATED: dynamics (inertia, governor time constants), reactive-power sharing between parallel machines, frequency limits of any grid code, phase-shifting transformers in the load flow, and the sub-packages <code>microgrid_ems</code> and the rest of <code>microgrid</code>. For <code>datacenter</code>: campus cost, the values of the cited campus input table against their sources (only the arithmetic in its notes is repeated), the landlord's share of other cost, the cooling plant, commissioning, the block-redundant and maintenance-mode paths of <code>critical_power_capacity</code> and a textbook capacity-outage example with a printed page, the ABS checks and EPW weather; power-factor and load-dependent loss models, and any equivalence of the local levels to Uptime Institute tiers. For <code>protocols</code>: frame encoding, retransmission timing and the IEC 61850-8-1 clauses behind the app_id range. For <code>arc_flash</code>: the IEEE 1584-2018 VCB path and its coefficients, arcing-current reduction in the Lee path, and any PPE category. For <code>relay_coordination</code>: the curve constants against IEEE C37.112, the 0.3 s default margin, breaker opening time after an instantaneous trip, differential tripping, and relay and breaker tolerances. For <code>fault_current</code>: X/R, conductor runs, motor contribution and the transformer impedance tolerance, which the module states are not established.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>

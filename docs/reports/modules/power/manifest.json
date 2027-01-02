@@ -2,15 +2,15 @@
   "artifacts": {
     "README.md": "81d16e0d5bacf9801d2c17ba5345a175ac6b99257b58643fe5177ce529f55623",
     "changes.json": "e2822afb4d84c89a36d16b0439dc9e2741cca1f13e4822e7c9e344a85d808134",
-    "index.html": "ef530898edff96cf7a4f47129477fd7a2a1ebba8e119b94d8f9313b9cd48ccb5",
-    "results.json": "c5f9e7226b17fb095895433899fd5018a66fe54029ab91dadc980c2034de9d27"
+    "index.html": "308ef37aa0ba7d0d8ac0fbc5a0f120bfb6f9c3b8e8cad8afa0897f33249fec26",
+    "results.json": "2d1fad717e28afc098b5eba53a72844afc009ef0642df4f940ecf36865ad45a6"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_power_module_report.py": "faf22daed41fd5d6cf6c3f402deb900a5142da7792422fe8851c3eaff876e29a",
+    "scripts/reports/build_power_module_report.py": "739bbb41ef3bbb363009305481b85b5feb4bcd87e24c3654b7a790508731c37a",
     "src/digitalmodel/power/analysis/docs/reference-cases.md": "710065924c8c92b745e6b3a8dd22f0d48d0334cf08e029ff85c791ebc9512a4d",
     "src/digitalmodel/power/analysis/load_flow.py": "905e139a3b17821ccc631ffd3d4dc88780e257d0cdadd848a078063596f110d1",
     "src/digitalmodel/power/commissioning/test_sequence_validator.py": "923e82ea0da27c800ccd98f84f18e8a78f84418929decbb2dd1ccec986eaa7db",
@@ -31,6 +31,7 @@
     "tests/power/analysis/test_load_flow_q_limits_7106.py": "d043f8093e7bdf7a106f2ce2758025c0bddeff48b5dc86043b4dc4be40897d22",
     "tests/power/commissioning/test_commissioning_resistance_criterion.py": "10e3130fb5545a51fda7ba30dbef3bcab744ca0729bc2d967249b7d7e564bd32",
     "tests/power/datacenter/data/ai_campus_economics_inputs.csv": "7fc5cc26f428847f71bd99fd42b0f53d692442c8fe2ad9f2dfab5747f4a1810e",
+    "tests/power/datacenter/data/campus_synthetic_inputs_7106.csv": "a3db0c65465c3189b7241a8ae3e19dba909f033cc4bda93076eaeec812378c33",
     "tests/power/datacenter/test_campus_inputs_7106.py": "15d0e06d08a3de1cb2c50b89afe59db8de7af30dcdb561fc88303785363e0e4a",
     "tests/power/datacenter/test_topology.py": "dc1d4296a9d26c49a1119e7cbeb45be13753e78b6adfaa80b9777a5328590dbf",
     "tests/power/datacenter/test_validator.py": "770997a2d8ebf1de70c5bdfa092a436c9824ccf9bb11ef196ffa742039c4e840",
@@ -51,6 +52,6 @@
     "tests/power/protection/test_relay_inputs_7106.py": "4d2557bbc95c2417274aad097213bd675da8fdf89330ff86e86f924f649dda84",
     "tests/power/protocols/test_goose_binding_inputs_7106.py": "d3c2898fea799cf0b067cc14a84f2606832b8ec7ff4788bb718e09acf2381185",
     "tests/power/protocols/test_iec61850_goose.py": "abdb54e20d1142c2742f482cdf4f0581507a13dd4f3f03dbfab72c74aac5cc93",
-    "tests/reporting/test_power_module_report.py": "418614927e0e81ce8818e35206afcaf0ce294491ec674a2662e1d342eafd5859"
+    "tests/reporting/test_power_module_report.py": "b4413e6794cf4ee80ce977b87cad43d89a3c8b0dbd3f458cd8490135a84b2279"
   }
 }

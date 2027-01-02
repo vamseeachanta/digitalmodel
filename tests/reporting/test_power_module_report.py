@@ -801,8 +801,7 @@ def assert_campus_run_oracle(cy):
     assert cy["irr_at_zero_irr_revenue"] == pytest.approx(0.0, abs=1e-9)
     assert cy["irr_by_revenue"]["8"] < 0 < cy["irr_by_revenue"]["8.5"]
     # F29: a bad input is refused by name.
-    assert cy["f29"] == {"text_pue": "ValueError: input pue: 'abc' is not a number",
-                         "list_it_mw": "ValueError: it_mw takes one value, not 2",
+    assert cy["f29"] == {"list_it_mw": "ValueError: it_mw takes one value, not 2",
                          "list_lng_capex": "ValueError: lng_capex_mm takes one value, not 2"}
     # H30: arithmetic stated in the notes of the cited table copy.
     rows = {r["key"]: r for r in cy["cited"]["arithmetic"]}
