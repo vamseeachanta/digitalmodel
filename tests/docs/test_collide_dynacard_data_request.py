@@ -171,3 +171,53 @@ def test_fluid_level_domain_accepts_numpy_reals(good):
 def test_rod_size_domain_refuses(bad):
     with pytest.raises(ValueError):
         _expected(bad)
+
+
+def test_gap_matrix_tracks_each_request_with_evidence_and_purpose():
+    text = DOC.read_text(encoding="utf-8")
+    items = re.findall(r"^### (\d+)\. ", text, re.MULTILINE)
+    rows = [line for line in text.splitlines() if re.match(r"^\| G\d+ ", line)]
+    assert len(rows) == len(items) == 13
+    assert "| Gap | Evidence needed | Have | Value | What it establishes |" in text
+    for number, row in zip(items, rows, strict=True):
+        gap, request, have, value, purpose = (
+            cell.strip() for cell in row.strip("|").split("|")
+        )
+        assert gap == f"G{number}"
+        assert request and purpose
+        assert (have, value) == ("[ ]", ""), f"{gap} needs confirmed public evidence"
+    assert "reopened" in rows[0].lower()
+
+
+def test_g4_requests_bottom_section_inclination_for_buckling():
+    text = DOC.read_text(encoding="utf-8").lower()
+    row = next(line for line in text.splitlines() if line.startswith("| g4 |"))
+    evidence = row.split("|")[2]
+    assert "tubing inside diameter" in evidence
+    assert "bottom-section inclination" in evidence
+    request = text.split("### 4. ")[1].split("### 5. ")[0]
+    assert "degrees from vertical" in request
+    assert "directional survey" in request
+    assert "bottom rod section" in request
+
+
+def test_stage_c_withholds_buckling_verdicts_for_unknown_or_vertical_sections():
+    text = DOC.read_text(encoding="utf-8").lower()
+    stage = next(line for line in text.splitlines() if line.startswith("| c |"))
+    assert "inclination is unknown" in stage
+    assert "vertical" in stage
+    assert "sinusoidal and helical buckling" in stage
+    assert "undetermined" in stage
+
+
+def test_roadmap_assigns_each_gap_to_its_first_stage():
+    text = DOC.read_text(encoding="utf-8")
+    stages = re.findall(r"^\| ([A-D]) \| ([^|]+) \| (.+) \|$", text, re.MULTILINE)
+    assert [(stage, gaps) for stage, gaps, _ in stages] == [
+        ("A", "G1–G3"),
+        ("B", "G4–G7"),
+        ("C", "G8–G10"),
+        ("D", "G11–G13"),
+    ]
+    trend = stages[-1][2].lower()
+    assert "controller" in trend and "strokes" in trend and "dates" in trend
