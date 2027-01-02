@@ -241,6 +241,10 @@ def rebuild_committed(slug):
     blocked = sorted(left & (sources | inputs | {"scripts/reports/module_report_kit.py"}))
     if blocked:
         return False, f"inputs still conflict: {', '.join(blocked)}"
+    for path in sorted(p for p in left if p.startswith(f"{MODULES}/{slug}/")):
+        # A builder may read its destination first: give it one side's bytes, not markers.
+        if git("checkout", "--ours", "--", path, check=False).returncode:
+            git("checkout", "--theirs", "--", path, check=False)
     with tempfile.TemporaryDirectory() as scratch:
         command = [scratch if part is None else part for part in command]
         built = subprocess.run([sys.executable, *command], capture_output=True,
