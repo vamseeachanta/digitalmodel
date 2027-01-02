@@ -1,0 +1,1 @@
+- The diffraction benchmark r2 acceptance record lists check dispositions and keeps inspection findings private. Readiness remains UNVERIFIED (#2539).

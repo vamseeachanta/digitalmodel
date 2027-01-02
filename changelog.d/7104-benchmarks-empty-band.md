@@ -1,0 +1,1 @@
+- `field_development.benchmarks.predict_concept_type` reports `band_project_count`, and a depth band with no benchmark project now says that its base probabilities are a uniform prior, not benchmark data; `validate_against_cases` with no case study gives accuracy None (not established) instead of 0.0 (#7104).

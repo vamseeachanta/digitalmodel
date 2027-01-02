@@ -1,0 +1,50 @@
+# Julia and Stones only. Screening result. Verify with a qualified engineer before use.
+# The ultimate recovery gap ranges from zero to about 39 MMbbl (gross USD 0 to
+# 3.1 billion). Its upper end is about 1.3% of the assumed low Wilcox resource.
+# This sensitivity cannot establish a dry-tree benefit or oil deferred by 2035.
+# Both fields are subsea. Reservoir differences can explain the entire spread.
+#
+# Run from the repository root in Python:
+#   from pathlib import Path
+#   import yaml
+#   from digitalmodel.field_development import stranded_barrels as sb
+#   path = Path("examples/field_development/lower_tertiary.yml")
+#   case = yaml.safe_load(path.read_text(encoding="utf-8"))
+#   fields = sb.load_field_recoveries(path)
+#   gap = sb.aggregate_stranded_barrels(fields, *case["price_usd_per_bbl"])
+#   print(gap, sb.reconcile_with_resource(gap, *case["resource_mmboe"]))
+#
+# OOIP in MMbbl = sum of 2024sands OIP in bbl by field / 1,000,000.
+# The five sand values per field come from tests/well_access/test_well_access.py
+# (#893). The original atlas rows have not been independently rechecked here.
+# https://www.data.bsee.gov/Main/GandG.aspx
+#
+# Assumption for observed_recovery (current-plan ultimate oil / OOIP):
+# hold the cumulative 2023 oil share of produced BOE constant over field life.
+# Multiply BOEM mean original reserves (MMboe, includes past production) by
+# field oil (MMSTB) / field production (MMboe). Use field totals across leases.
+# BOEM Table 4, ranks 144 and 141, and Jan-Mar 2024 Field Directory pp. 120-121.
+# https://www.boem.gov/sites/default/files/documents/oil-gas-energy/resource-evaluation/Reserve%20Data%20for%201%2C336%20Fields.pdf?VersionId=SGO0MBZwLXmzmy44Pu0rvjkfa112T.N4
+# https://www.boem.gov/sites/default/files/documents/regions/gulf-mexico-ocs-region/resource-evaluation/Operations-Field-Directory-Jan-Mar-2024.pdf
+#
+# Use the two proxies as common analog bounds. Only Stones gains if it
+# matches Julia. Keep nine decimal places so rounding costs less than one
+# barrel per field. No intervention data enter this case. The loader's zero
+# deferred volume is a default and gives no evidence of fleet availability.
+fields:
+  - name: Julia  # WR627
+    ooip_mmbbl: 698.807978
+    observed_recovery: &julia 0.179113886  # 127.6 * (72.0 / 73.4) / 698.807978
+    analog_recovery_low: &stones 0.136230808
+    analog_recovery_high: *julia
+  - name: Stones  # WR508
+    ooip_mmbbl: 916.264723
+    observed_recovery: *stones  # 128.3 * (75.4 / 77.5) / 916.264723
+    analog_recovery_low: *stones
+    analog_recovery_high: *julia
+
+# Assumed gross prices exclude costs, royalties and discounting. Julia's NPV
+# belongs to a separate cash flow calculation. The Wilcox range is assumed
+# from #894 (3 to 15 BBOE). Count one bbl as one boe for scale only.
+price_usd_per_bbl: [50, 80]
+resource_mmboe: [3000, 15000]
