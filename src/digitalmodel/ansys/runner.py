@@ -218,12 +218,10 @@ def _standard_paths() -> list[Path]:
     roots = [Path(r"C:\Program Files\ANSYS Inc")]
     exes: list[Path] = []
     for root in roots:
-        if not root.is_dir():
+        try:
+            versions = [path for path in root.iterdir() if re.fullmatch(r"v[0-9]+", path.name)]
+        except OSError:
             continue
-        versions = [
-            path for path in root.glob("v*")
-            if re.fullmatch(r"v[0-9]+", path.name) and path.is_dir()
-        ]
         # Equal numeric releases use descending directory names for stable ties.
         for ver_dir in sorted(
             versions, key=lambda path: (int(path.name[1:]), path.name), reverse=True,
@@ -231,9 +229,12 @@ def _standard_paths() -> list[Path]:
             bin_dir = ver_dir / "ansys" / "bin" / "winx64"
             for name in ("MAPDL.exe", f"ANSYS{ver_dir.name[1:]}.exe"):
                 exe = bin_dir / name
-                if exe.is_file():
-                    exes.append(exe)
-                    break
+                try:
+                    if exe.is_file():
+                        exes.append(exe)
+                        break
+                except OSError:
+                    continue
     return exes
 
 

@@ -273,6 +273,18 @@ def git_changed_files(base: str, head: str) -> list[str]:
     return [path for path in result.stdout.split("\0") if path]
 
 
+def affected_rename_destinations(fork: str, base: str, changed: list[str]) -> list[str]:
+    """Git can apply a pull request edit at a path renamed on the base."""
+    result = subprocess.run(
+        ["git", "diff", "--find-renames", "--diff-filter=R", "--name-status", "-z", fork, base],
+        check=True, text=True, encoding="utf-8", capture_output=True,
+    )
+    # Each rename is a status, source and destination, all NUL-delimited.
+    fields = result.stdout.split("\0")
+    edited = set(changed)
+    return [dest for src, dest in zip(fields[1::3], fields[2::3]) if src in edited]
+
+
 def git_merge_base(base: str, head: str) -> str:
     """Return the fork point of ``head`` from ``base``; raise when there is none."""
     result = subprocess.run(
@@ -907,6 +919,8 @@ def main(argv: list[str] | None = None) -> int:
                     # No common ancestor is handled like an unreachable base below.
                     diff_start = git_merge_base(args.base, args.head)
                 changed = git_changed_files(diff_start, args.head)
+                if changed and diff_start != args.base:
+                    changed.extend(affected_rename_destinations(diff_start, args.base, changed))
             except subprocess.CalledProcessError:
                 # Base SHA unreachable: zero-SHA new branch or force-push pruned
                 # history. Fail SAFE to the full matrix when asked; otherwise let

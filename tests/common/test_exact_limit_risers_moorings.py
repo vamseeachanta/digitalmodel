@@ -119,7 +119,8 @@ def _touchdown(dff):
 
 def _report_row(life):
     required = 64.0
-    return {"segment_id": "s", "wave_damage": 0.1, "viv_damage": 0.1, "total_damage": 0.2,
+    damage = 8.0 / life
+    return {"segment_id": "s", "wave_damage": damage, "viv_damage": 0.0, "total_damage": damage,
             "fatigue_life_years": life, "required_life_years": required,
             "dff_margin": life / required, "passes_dff": True}
 

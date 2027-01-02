@@ -1,0 +1,1 @@
+- Skip inaccessible MAPDL installations, reject inconsistent or incomplete riser fatigue reports, and select tests moved on the base when a pull request edits their original paths.
