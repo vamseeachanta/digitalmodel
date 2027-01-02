@@ -1,0 +1,1 @@
+- `subsea.pipeline.pipeline_pressure.api_propagation_required_wall`: the limit wall of the API RP 1111 Eq. (18) propagating buckle check (f_p 0.80), with the corrosion allowance and the collapse flag of issue #6357 (part of aceengineer-website#1007).
