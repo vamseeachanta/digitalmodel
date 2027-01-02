@@ -1,8 +1,8 @@
 """Code-based target design response spectra (#1184), in units of g.
 
-Two spectra are built here: the ASCE 7 two-period design spectrum
-(``asce7_design_spectrum``) and the Eurocode 8 horizontal elastic response
-spectrum (``ec8_elastic_spectrum``, described in its own docstring).
+Three spectra: the ASCE 7 two-period design spectrum (below), and the
+Eurocode 8 elastic spectrum (``ec8_elastic_spectrum``) and ISO 19901-2
+offshore site spectrum (``iso19901_site_spectrum``), each in its docstring.
 
 ASCE 7 two-period design response spectrum: from the design spectral
 response accelerations SDS (short period) and SD1 (1 s), both in g, and
@@ -182,4 +182,90 @@ def ec8_elastic_spectrum(
     return Ec8Spectrum(
         period_s=periods, sa_g=sa, soil_factor=soil, tb_s=tb, tc_s=tc,
         td_s=td, eta=eta,
+    )
+
+
+_ISO_SHORT_PERIOD_S = 0.2
+_ISO_LONG_PERIOD_S = 4.0
+_EDGE_RTOL = 1e-9
+
+
+@dataclass(frozen=True)
+class Iso19901Spectrum:
+    """ISO 19901-2 site spectral acceleration (g), horizontal and vertical."""
+
+    period_s: np.ndarray
+    sa_g: np.ndarray
+    sa_vertical_g: np.ndarray
+    t0_s: float
+    damping_factor: float
+
+
+def iso19901_site_spectrum(
+    periods_s: float | list[float] | np.ndarray,
+    *,
+    sa_map_02_g: float,
+    sa_map_10_g: float,
+    ca: float,
+    cv: float,
+    damping_percent: float = 5.0,
+) -> Iso19901Spectrum:
+    """Build the ISO 19901-2 simplified-method 1000-year site spectrum in g.
+
+    This is the offshore spectrum that DNV practice refers to. From the
+    1000-year rock-outcrop map accelerations Sa,map(0.2) and Sa,map(1.0)
+    (g) and the site coefficients Ca and Cv, with T0 = Cv*Sa,map(1.0) /
+    (Ca*Sa,map(0.2)):
+
+    - T <= 0.2 s:      Sa = (3*T + 0.4)*Ca*Sa,map(0.2)
+    - 0.2 s < T <= 4 s: Sa = min(Cv*Sa,map(1.0)/T, Ca*Sa,map(0.2))
+    - T > 4 s:         Sa = min(4*Cv*Sa,map(1.0)/T², Ca*Sa,map(0.2))
+
+    Every ordinate is then multiplied by D = ln(100/eta)/ln(20), with eta
+    the damping in percent of critical (D = 1 at 5 %). The vertical
+    ordinate is half the horizontal one. A period within a relative 1e-9
+    of 0.2 s or 4 s counts as on that edge. Ca and Cv come from the
+    standard's site-class tables and are supplied by the caller.
+
+    Basis: DNV report EP034373-2011-01 rev. 1 (BOEMRE TA&R 677, 2012),
+    section 10.2.5 and page 121, quoting ISO 19901-2 (first edition).
+    Not checked against the ISO text itself (assumed for later editions).
+
+    Accepted inputs: periods_s is a scalar or array of finite periods
+    >= 0 s; sa_map_02_g, sa_map_10_g, ca and cv are finite real scalars
+    > 0; damping_percent is a finite real scalar in (0, 100). Booleans,
+    None, text, complex, time values, NaN, infinity and masked entries are
+    refused.
+
+    Raises:
+        TypeError: A scalar input that is not a real number.
+        ValueError: An empty or invalid period array, or a value outside
+            its domain.
+    """
+    periods = non_negative_values("periods_s", periods_s).astype(float).ravel()
+    if periods.size == 0:
+        raise ValueError("periods_s must contain at least one period")
+    s02 = positive("sa_map_02_g", sa_map_02_g)
+    s10 = positive("sa_map_10_g", sa_map_10_g)
+    short = positive("ca", ca) * s02
+    long_ = positive("cv", cv) * s10
+    eta = in_range(
+        "damping_percent", damping_percent, 0.0, 100.0,
+        low_inclusive=False, high_inclusive=False,
+    )
+    factor = float(np.log(100.0 / eta) / np.log(20.0))
+    on_short = np.isclose(periods, _ISO_SHORT_PERIOD_S, rtol=_EDGE_RTOL, atol=0.0)
+    on_long = np.isclose(periods, _ISO_LONG_PERIOD_S, rtol=_EDGE_RTOL, atol=0.0)
+    periods_edge = np.where(on_short, _ISO_SHORT_PERIOD_S, periods)
+    periods_edge = np.where(on_long, _ISO_LONG_PERIOD_S, periods_edge)
+    safe = np.where(periods_edge > 0.0, periods_edge, 1.0)
+    sa = np.select(
+        [periods_edge <= _ISO_SHORT_PERIOD_S, periods_edge <= _ISO_LONG_PERIOD_S],
+        [(3.0 * periods_edge + 0.4) * short, long_ / safe],
+        default=_ISO_LONG_PERIOD_S * long_ / (safe * safe),
+    )
+    sa = np.minimum(sa, short) * factor
+    return Iso19901Spectrum(
+        period_s=periods, sa_g=sa, sa_vertical_g=0.5 * sa,
+        t0_s=long_ / short, damping_factor=factor,
     )
