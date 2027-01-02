@@ -18,10 +18,11 @@ Drained shape factors (phi > 0), with B'/L' the effective plan ratio:
     sc     = 1 + (B'/L') * Nq/Nc
     sq     = 1 + (B'/L') * tan(phi)
     sgamma = 1 - 0.4 * (B'/L')
-sq and sgamma are the De Beer (1970) factors as modified by Vesic (1973), not
-Brinch Hansen's own set: Brinch Hansen (1970) writes sq = 1 + (B'/L') * sin(phi)
-(Lyamin et al., Table 1; Qureshi et al. 2026, Eqs. 22 and 36; issue #8204).
-``_shape_factors`` states the source of each factor.
+sc and sgamma are the same in Brinch Hansen (1970) and Vesic (1973); only sq
+differs. The tan form of sq used here is Vesic's (1973); Brinch Hansen (1970)
+writes sq = 1 + (B'/L') * sin(phi) (Lyamin et al. 2007, Table 1; Qureshi et al.
+2026, Eqs. 19/20, 21/22, 24/25 and 36-38; issue #8204). ``_shape_factors``
+states the source of each factor.
 
 Load-inclination factors, for a horizontal load H at base level:
     undrained: ic = 0.5 + 0.5*sqrt(1 - H/(A'*su)), and p0' is not reduced.
@@ -125,21 +126,41 @@ def _shape_factors(
 ) -> dict[str, float]:
     """Shape factors sc, sq and sgamma for the effective plan ratio B'/L'.
 
-    Drained, phi > 0 (issue #8204):
+    Drained, phi > 0 (issues #8204 and #8217): sc and sgamma are the same in
+    Brinch Hansen (1970) and Vesic (1973); only sq differs.
 
-    - sc = 1 + (B'/L') Nq/Nc: source assumed (one secondary source, Qureshi
-      et al. 2026, Eqs. 19 and 37).
-    - sq = 1 + (B'/L') tan(phi): Vesic's (1973) form, De Beer (1970) as
-      modified by Vesic (1973). Brinch Hansen (1970) gives
-      sq = 1 + (B'/L') sin(phi) (Lyamin et al., Table 1; Qureshi et al.
-      2026, Eq. 36); this module does not use that form.
-    - sgamma = 1 - 0.4 B'/L': De Beer (1970) as modified by Vesic (1973)
-      (Lyamin et al., Table 1; Qureshi et al. 2026, Eq. 38).
+    - sc = 1 + (B'/L') Nq/Nc: Brinch Hansen (1970) and Vesic (1973) alike
+      (one secondary source: Qureshi et al. 2026, Eqs. 19, 20 and 37).
+    - sq = 1 + (B'/L') tan(phi): Vesic's (1973) form (Lyamin et al. 2007,
+      Table 1; Qureshi et al. 2026, Eq. 22). Brinch Hansen (1970) gives
+      sq = 1 + (B'/L') sin(phi) (Lyamin et al. 2007, Table 1; Qureshi et al.
+      2026, Eqs. 21 and 36); this module does not use that form.
+    - sgamma = 1 - 0.4 B'/L': Brinch Hansen (1970) and Vesic (1973) alike,
+      both with the floor sgamma >= 0.6 (Lyamin et al. 2007, Table 1; Qureshi
+      et al. 2026, Eqs. 24, 25 and 38). B'/L' <= 1 keeps sgamma >= 0.6.
 
     phi = 0 (undrained, or drained with phi' = 0): sc = 1 + 0.2 B'/L', the
     additive s'c of Brinch Hansen (1970) used as a product (source assumed,
     #5989), and sq = sgamma = 1.
+
+    Accepted inputs (``common.validate``; each refusal is a ``ValueError``
+    naming the argument): phi_deg real, finite, in [0, 90); b_eff and l_eff
+    real, finite, positive, with b_eff <= l_eff; nc and nq real, finite,
+    positive. Booleans, NaN, None, complex, text, timedelta and datetime
+    values are refused.
     """
+    try:
+        phi_deg = _validate.in_range(
+            "phi_deg", phi_deg, 0.0, 90.0, high_inclusive=False
+        )
+        b_eff = _validate.positive("b_eff", b_eff)
+        l_eff = _validate.positive("l_eff", l_eff)
+        nc = _validate.positive("nc", nc)
+        nq = _validate.positive("nq", nq)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    if b_eff > l_eff:
+        raise ValueError(f"b_eff must not exceed l_eff, got {b_eff!r} > {l_eff!r}")
     ratio = b_eff / l_eff
     if phi_deg == 0.0:
         return {"sc": 1.0 + 0.2 * ratio, "sq": 1.0, "sgamma": 1.0}
