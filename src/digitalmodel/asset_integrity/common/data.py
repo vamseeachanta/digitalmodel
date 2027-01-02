@@ -220,18 +220,27 @@ class ReadData():
             }
         }
 
-        all_lines_as_strings = self.from_ascii_file_get_lines_as_string_arrays(cfg)
-        keyword_line_number = self.get_array_rows_containing_keywords(all_lines_as_strings, cfg['line']['key_words'])
-
-        if keyword_line_number is None:
+        lines, start, total = self._ascii_selection(cfg)
+        row = self.get_array_rows_containing_keywords(lines, cfg['line']['key_words'])
+        if row is None:
             raise ValueError("key_words did not match any line")
-        if cfg['line'].__contains__('transform'):
-            keyword_line_number = keyword_line_number * cfg['line']['transform']['scale'] + cfg['line']['transform'][
-                'shift']
-
-        return keyword_line_number
+        line = start + row - 1
+        if 'transform' in cfg['line']:
+            transform = cfg['line']['transform']
+            scale = _number('scale', transform['scale'])
+            shift = _number('shift', transform['shift'])
+            line = line * scale + shift
+            if not line.is_integer():
+                raise ValueError("transformed line must be an integer")
+        return _position("line", int(line), total)
 
     def get_array_rows_containing_keywords(self, array, key_words):
+        if isinstance(key_words, str):
+            key_words = [key_words]
+        if not isinstance(key_words, (list, tuple)) or not key_words or any(
+            not isinstance(key, str) or not key.strip() for key in key_words
+        ):
+            raise ValueError("key_words must contain nonempty strings")
         for rownum in range(0, len(array)):
             if any(keyword in array[rownum] for keyword in key_words):
                 return rownum + 1
@@ -286,6 +295,13 @@ class ReadData():
         return [list(column) for column in zip(*rows)]
 
     def from_ascii_file_get_lines_as_string_arrays(self, cfg):
+        lines, _, _ = self._ascii_selection(cfg)
+        if 'lines_from_end' not in cfg and cfg.get('end_line', 0) is None:
+            return lines[0]
+        return lines
+
+    def _ascii_selection(self, cfg):
+        """Return selected records, their first file line and the total line count."""
         sample_cfg_format_1 = {'io': r'data_manager\data\orcaflex\common.mds'}
         sample_cfg_format_2 = {'io': r'data_manager\data\orcaflex\common.mds', 'start_line': 5, 'end_line': None}
         sample_cfg_format_2 = {'io': r'data_manager\data\orcaflex\common.mds', 'start_line': 5}  # Get till end of lines
@@ -313,11 +329,11 @@ class ReadData():
 
         start_line = _position("start_line", start_line, len(all_lines))
         if end_line is None:
-            return all_lines[start_line - 1]
+            end_line = start_line
         end_line = _position("end_line", end_line, len(all_lines))
         if end_line < start_line:
             raise ValueError("end_line precedes start_line")
-        return all_lines[start_line - 1:end_line]
+        return all_lines[start_line - 1:end_line], start_line, len(all_lines)
 
     def get_file_list_from_folder(self, folder_with_file_type, with_path=True, with_extension=True):
         # folder_with_file_type example: r"<folder>\*.log"
@@ -465,11 +481,9 @@ class SaveData():
 
         https://xlsxwriter.readthedocs.io/working_with_pandas.html
         """
-        import pandas as pd
+        from .DataFrame_To_xlsx import DataFrame_To_xlsx_xlsxwriter
 
-        writer = pd.ExcelWriter(data['FileName'], engine='xlsxwriter')
-        df.to_excel(writer, sheet_name=data['SheetName'])
-        writer.close()  # pandas 2 removed ExcelWriter.save()
+        return DataFrame_To_xlsx_xlsxwriter(df, data)
 
     """
     References:
@@ -483,18 +497,9 @@ class SaveData():
         A new file is created. An existing workbook keeps its other sheets; a
         sheet of the same name is replaced (#4349).
         """
-        import os
+        from .DataFrame_To_xlsx import DataFrame_To_xlsx_openpyxl
 
-        import pandas as pd
-
-        if os.path.exists(data['FileName']):
-            writer = pd.ExcelWriter(
-                data['FileName'], engine='openpyxl', mode='a', if_sheet_exists='replace'
-            )
-        else:
-            writer = pd.ExcelWriter(data['FileName'], engine='openpyxl')
-        df.to_excel(writer, sheet_name=data['SheetName'])
-        writer.close()  # pandas 2 removed ExcelWriter.save()
+        return DataFrame_To_xlsx_openpyxl(df, data)
 
     def DataFrameArray_To_xlsx_openpyxl(self, dfArray, data):
         from .DataFrame_To_xlsx import DataFrameArray_To_xlsx_openpyxl
@@ -662,21 +667,36 @@ def _table_json(df, orient):
     import numpy as np
 
     encoded = df.to_json(orient=orient, double_precision=15)
-    if orient != 'records':
-        return encoded
-    # Preserve pandas date and null handling. Its 15-place limit still rounds
-    # small damage increments (e.g. 1.2e-15 to 1e-15) in measurement columns.
-    records = json.loads(encoded)
-    for record, row in zip(records, df.itertuples(index=False, name=None)):
-        keys = list(record)
-        if len(keys) != len(row):
-            continue
-        # Match cells by position: column labels and dtypes vary (object, dates).
+
+    def unique_keys(pairs):
+        obj = dict(pairs)
+        if len(obj) != len(pairs):
+            raise ValueError("duplicate JSON key after converting table labels")
+        return obj
+
+    # Keep pandas date, null and label handling. Its 15-place limit rounds
+    # small damage increments (e.g. 1.2e-15 to 1e-15) in every layout.
+    result = json.loads(encoded, object_pairs_hook=unique_keys)
+    if orient in ('columns', None):
+        containers = result.values()
+        values = (series for _, series in df.items())
+    else:
+        if orient in ('split', 'table'):
+            containers = result['data']
+        elif orient == 'index':
+            containers = result.values()
+        else:
+            containers = result
+        values = df.itertuples(index=False, name=None)
+
+    for container, row in zip(containers, values):
+        # Table orientation prepends the index fields to each record.
+        keys = list(container)[-len(row):] if isinstance(container, dict) else range(len(row))
         for key, value in zip(keys, row):
             if (isinstance(value, (float, np.floating)) and math.isfinite(value)
-                    and record[key] is not None):
-                record[key] = float(value)
-    return json.dumps(records)
+                    and container[key] is not None):
+                container[key] = float(value)
+    return json.dumps(result)
 
 
 class Transform():
@@ -721,43 +741,38 @@ class Transform():
             import pyproj
             # UTM zones are numbered 1 to 60.
             zone = _position('zone', data_set_cfg['gis']['zone'], 60)
-            p = pyproj.Proj(proj='utm', zone=zone, ellps='WGS84')
-            if data_set_cfg['gis']['long_lat_to_northing_easting']['flag']:
-                longitude_column = data_set_cfg['gis']['long_lat_to_northing_easting']['Longitude']
-                latitude_column = data_set_cfg['gis']['long_lat_to_northing_easting']['Latitude']
-                from digitalmodel.common.validate import in_range
+            from digitalmodel.common.validate import in_range
 
-                # UTM covers 80 degrees south through 84 degrees north.
-                lon = [in_range('Longitude', _number('Longitude', x), -180, 180) for x in df[longitude_column]]
-                lat = [in_range('Latitude', _number('Latitude', y), -80, 84) for y in df[latitude_column]]
-                df['Easting'], df['Northing'] = p(lon, lat)
-            elif data_set_cfg['gis']['long_lat_to_x_y']['flag']:
-                import utm
-                longitude_column = data_set_cfg['gis']['long_lat_to_x_y']['Longitude']
-                latitude_column = data_set_cfg['gis']['long_lat_to_x_y']['Latitude']
-                from digitalmodel.common.validate import in_range
-
-                # The x/y columns share one grid even when a survey crosses a zone
-                # boundary or the equator: one zone and one false northing.
-                lat = [in_range('Latitude', _number('Latitude', y), -80, 84)
-                       for y in df[latitude_column]]
+            gis = data_set_cfg['gis']
+            forward = gis['long_lat_to_northing_easting']
+            if forward['flag'] or gis['long_lat_to_x_y']['flag']:
+                xy = not forward['flag']
+                columns = gis['long_lat_to_x_y'] if xy else forward
                 lon = [in_range('Longitude', _number('Longitude', x), -180, 180)
-                       for x in df[longitude_column]]
-                northern = not lat or max(lat) >= 0
-                points = [
-                    utm.from_latlon(y, x, force_zone_number=zone, force_northern=northern)
-                    for y, x in zip(lat, lon)
-                ]
-                df['x'] = [point[0] for point in points]
-                df['y'] = [point[1] for point in points]
-            elif data_set_cfg['gis']['northing_easting_to_long_lat']['flag']:
-                inverse = data_set_cfg['gis']['northing_easting_to_long_lat']
-                legacy = data_set_cfg['gis']['long_lat_to_northing_easting']
-                Easting_column = inverse.get('Easting', legacy.get('Easting'))
-                Northing_column = inverse.get('Northing', legacy.get('Northing'))
+                       for x in df[columns['Longitude']]]
+                lat = [in_range('Latitude', _number('Latitude', y), -80, 84)
+                       for y in df[columns['Latitude']]]
+                # Keep one false northing per survey. Only an all-southern x/y
+                # survey uses the southern grid. Both routes use the same PROJ
+                # calculation even far from the configured central meridian.
+                south = xy and bool(lat) and max(lat) < 0
+                p = pyproj.Proj(proj='utm', zone=zone, ellps='WGS84', south=south)
+                x, y = ('x', 'y') if xy else ('Easting', 'Northing')
+                try:
+                    df[x], df[y] = p(lon, lat, errcheck=True)
+                except pyproj.exceptions.ProjError as exc:
+                    raise ValueError("coordinates cannot be projected in this UTM zone") from exc
+            elif gis['northing_easting_to_long_lat']['flag']:
+                p = pyproj.Proj(proj='utm', zone=zone, ellps='WGS84')
+                inverse = gis['northing_easting_to_long_lat']
+                Easting_column = inverse.get('Easting', forward.get('Easting'))
+                Northing_column = inverse.get('Northing', forward.get('Northing'))
                 east = [_number('Easting', x) for x in df[Easting_column]]
                 north = [_number('Northing', y) for y in df[Northing_column]]
-                df['Longitude'], df['Latitude'] = p(east, north, inverse=True)
+                lon, lat = p(east, north, inverse=True)
+                for y in lat:
+                    in_range('Latitude', y, -80, 84)
+                df['Longitude'], df['Latitude'] = lon, lat
 
         return df
 
@@ -867,13 +882,7 @@ class Transform():
 
     def dataframe_to_html(self, df=None, cfg_settings={}):
         if df is None:
-            import pandas as pd
-            df = pd.DataFrame({
-                'name': ['Somu', 'Kiku', 'Amol', 'Lini'],
-                'physics': [68, 74, 77, 78],
-                'chemistry': [84, 56, 73, 69],
-                'algebra': [78, 88, 82, 87]
-            })
+            raise ValueError("df must contain a table")
         index = cfg_settings.get('index', True)
         justify = cfg_settings.get('justify', 'center')
         classes = cfg_settings.get('classes',
@@ -935,7 +944,7 @@ class TransformData():
             except TypeError as exc:
                 raise ValueError(f"{name} must be numeric") from exc
             # Use Python integer arithmetic so fixed-width counts cannot wrap.
-            return value.item() if isinstance(value, np.generic) else value
+            return value.item() if isinstance(value, (np.generic, np.ndarray)) else value
 
         scale = scalar('scale', cfg['scale'])
         shift = scalar('shift', cfg['shift'])

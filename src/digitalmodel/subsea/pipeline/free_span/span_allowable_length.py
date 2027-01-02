@@ -1,7 +1,8 @@
 """
 Allowable free span length from the DNV-RP-F105 screening fatigue criteria.
 
-Edition: DNV-RP-F105, February 2006. Two screens are solved for the span length L:
+DNV-RP-F105, February 2006. Clause and table locations are assumed pending
+edition verification. Two screens are solved for the span length L:
 
 1. In-line VIV (Sec. 2.3.3):
        fn_IL / gamma_IL > Uc / (VR_onset_IL D) x (1 - (L/D)/250) / alpha
@@ -35,12 +36,13 @@ import math
 from dataclasses import dataclass
 from typing import Callable
 
-from .models import BoundaryConditionF105, PipeSpanInput, hydrodynamic_diameter
+from digitalmodel.common import validate
+
+from .models import BoundaryConditionF105, PipeSpanInput, combined_velocity, hydrodynamic_diameter
 from .span_natural_frequency import (
     _C1,
     _EULER_FACTORS,
-    _validate_finite,
-    _validate_span_input,
+    SpanNaturalFrequency,
 )
 
 # Reduced onset velocity for a stability parameter below 0.4 (Sec. 4.3.5), the lowest value.
@@ -182,20 +184,40 @@ def _first_violation(margin: Callable[[float], float], start: float, cap: float)
     return math.inf
 
 
+def _validate_frequencies(
+    fn: tuple[float, float] | None,
+) -> tuple[float, float] | None:
+    """Accept an omitted pair or two finite, strictly positive modal frequencies [Hz]."""
+    if fn is None:
+        return None
+    pair = validate.finite_values("external frequencies", fn)
+    if pair.shape != (2,) or (pair <= 0).any():
+        raise ValueError("external frequencies must be two strictly positive values in Hz")
+    return float(pair[0]), float(pair[1])
+
+
 class SpanAllowableLength:
     """Allowable free span length from the F105 (2006) Sec. 2.3 screens.
 
+    All numeric inputs must be finite real scalars. The pipe follows
+    ``_validate_span_input`` and ``combined_velocity``. Submerged weight is
+    non-negative. Stiffness, effective mass and both external frequencies
+    must be strictly positive when supplied.
+
     Parameters
     ----------
-    inp                  PipeSpanInput; wave_velocity_ms must be resolved if a
+    inp                  PipeSpanInput with a resolved wave speed when a
                          sea state is given (FreespanVIVFatigue does that)
     submerged_weight_N_m Submerged weight of pipe + contents + coating [N/m],
                          used only by ``expected_scour_span_m``
     m_e                  Effective mass [kg/m]; if None it is estimated from inp
+                         at each call, so a later change to inp is followed
     EI                   Bending stiffness [N·m²]; if None computed from inp
+                         at each call; supplied values are used as given
     external_frequencies (fn_IL, fn_CF) [Hz] of the span of inp.span_length_m
                          from a modal analysis. They are scaled with 1/L² in
-                         place of the straight-beam frequency.
+                         place of the straight-beam frequency, from the span
+                         length at construction.
     """
 
     def __init__(
@@ -206,71 +228,75 @@ class SpanAllowableLength:
         EI: float | None = None,
         external_frequencies: tuple[float, float] | None = None,
     ) -> None:
-        _validate_span_input(inp)
-        _validate_finite("submerged_weight_N_m", submerged_weight_N_m, minimum=0.0)
-        if inp.wave_velocity_ms is None and any(
-            value is not None for value in (inp.Hs_m, inp.Tp_s, inp.water_depth_m)
-        ):
-            raise ValueError(
-                "No allowable span: a sea state is given without wave_velocity_ms; "
-                "resolve the wave induced velocity at pipe level first"
-            )
         self._inp = inp
-        self._W_sub = submerged_weight_N_m
-        self._EI = EI if EI is not None else self._compute_EI()
-        self._m_e = m_e if m_e is not None else self._compute_m_e()
-        self._external = external_frequencies
-        _validate_finite("EI", self._EI, strictly_positive=True)
-        _validate_finite("m_e", self._m_e, strictly_positive=True)
+        try:
+            self._W_sub = validate.non_negative("submerged_weight_N_m", submerged_weight_N_m)
+            self._EI_supplied = None if EI is None else validate.positive("EI", EI)
+            self._m_e_supplied = None if m_e is None else validate.positive("m_e", m_e)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        self._update_section()
+        try:
+            self._flow_velocity()
+        except ValueError as exc:
+            raise ValueError(f"No allowable span: {exc}") from exc
+        self._external = _validate_frequencies(external_frequencies)
+        # The modal result belongs to the span at construction.
+        self._external_length = float(inp.span_length_m)
 
-    # ------------------------------------------------------------------
-    # Fallback geometry helpers (used when EI/m_e not supplied)
-    # ------------------------------------------------------------------
+    def _update_section(self) -> None:
+        """Use the current validated pipe and positive finite EI and mass.
 
-    def _compute_EI(self) -> float:
-        inp = self._inp
-        id_m = inp.od_m - 2.0 * inp.wt_m
-        I = math.pi / 64.0 * (inp.od_m**4 - id_m**4)
-        return inp.e_modulus_pa * I
-
-    def _compute_m_e(self) -> float:
-        """Effective mass [kg/m]; Ca near the seabed from DNV-RP-F105 (2006) Sec. 6.9.1."""
-        from .span_natural_frequency import _added_mass_coefficient
-        inp = self._inp
-        id_m = inp.od_m - 2.0 * inp.wt_m
-        A_steel = math.pi / 4.0 * (inp.od_m**2 - id_m**2)
-        A_bore = math.pi / 4.0 * id_m**2
-        m_pipe = inp.steel_density_kgm3 * A_steel
-        m_content = inp.content_density_kgm3 * A_bore
-        d_h = hydrodynamic_diameter(inp)
-        Ca = _added_mass_coefficient(inp.seabed_gap_m / d_h)
-        m_added = Ca * inp.water_density_kgm3 * math.pi / 4.0 * d_h**2
-        return m_pipe + m_content + inp.coating_mass_kgm + m_added
+        Resolve the section once per decision, before any search or shortcut.
+        A trial length changes neither stiffness nor mass per unit length.
+        """
+        beam = SpanNaturalFrequency(self._inp)
+        ei = self._EI_supplied if self._EI_supplied is not None else beam._bending_stiffness()
+        mass = self._m_e_supplied if self._m_e_supplied is not None else beam._effective_mass()
+        # F105 (2006) Sec. 6.7.2 (assumed). Use the same effective EI for
+        # frequency, axial stability and scour.
+        stiffening = 1.0 + float(self._inp.concrete_stiffness_factor)
+        self._stiffness = validate.positive("stiffened EI", ei * stiffening)
+        self._m_e = validate.positive("m_e", mass)
 
     # ------------------------------------------------------------------
     # Allowable span limits
     # ------------------------------------------------------------------
 
     def _frequency(self, length: float, mode: int) -> float:
-        """Natural frequency [Hz] at span ``length``; mode 0 = in-line, 1 = cross-flow.
+        """Frequency [Hz] at a positive finite length [m] for mode 0 (IL) or 1 (CF).
 
         The straight-beam value is the SpanNaturalFrequency form without the sag
         term, which raises the frequency and belongs to the surveyed span.
         """
+        length = validate.positive("length", length)
+        if validate.finite("mode", mode) not in (0, 1):
+            raise ValueError("mode must be 0 (in-line) or 1 (cross-flow)")
         if self._external is not None:
-            return self._external[mode] * (self._inp.span_length_m / length) ** 2
-        stiffening = 1.0 + self._inp.concrete_stiffness_factor  # F105 (2006) Sec. 6.7.2
-        axial = 1.0 + self._inp.effective_axial_force_N * length**2 / (
-            _EULER_FACTORS[self._inp.bc] * self._EI * stiffening
+            scaled = self._external[int(mode)] * (self._external_length / length) ** 2
+            return validate.positive("scaled external frequency", scaled)
+        axial = 1.0 + float(self._inp.effective_axial_force_N) * length**2 / (
+            _EULER_FACTORS[self._inp.bc] * self._stiffness
         )
-        return (
+        frequency = (
             _C1[self._inp.bc] / (_TWO_PI * length**2)
-            * math.sqrt(stiffening * self._EI / self._m_e) * math.sqrt(max(0.0, axial))
+            * math.sqrt(self._stiffness / self._m_e) * math.sqrt(max(0.0, axial))
         )
+        return validate.non_negative("frequency", frequency)
 
     def _flow_velocity(self) -> float:
-        """Uc + Uw at pipe level [m/s]."""
-        return self._inp.current_velocity_ms + (self._inp.wave_velocity_ms or 0.0)
+        """Recheck non-negative finite speeds and any sea state on each call."""
+        return combined_velocity(self._inp)
+
+    def meets_frequency_screens(self) -> bool:
+        """Apply both strict comparisons after rechecking the constructor inputs."""
+        self._update_section()
+        inp = self._inp
+        length = float(inp.span_length_m)
+        velocity = self._flow_velocity()
+        factor = 1.0 - length / (_LD_DIVISOR * hydrodynamic_diameter(inp))
+        return (self._frequency(length, 0) / inp.gamma_IL > _in_line_demand(inp, velocity) * factor
+                and self._frequency(length, 1) / inp.gamma_CF > _cross_flow_demand(inp, velocity))
 
     def _L_max_in_line(self) -> float:
         """Span limit of the in-line screen, Sec. 2.3.3 [m]."""
@@ -302,14 +328,13 @@ class SpanAllowableLength:
     def _L_max_axial(self) -> float:
         """Span length at which effective compression equals the Euler load [m].
 
-        The next lower representable length is returned, so the limit itself is
-        stable under the strict check in SpanNaturalFrequency.
+        The signed axial force must be finite. Reduce the Euler length by a
+        relative 1e-12 to stay below the strict stability boundary.
         """
-        compression = -self._inp.effective_axial_force_N
+        compression = -float(self._inp.effective_axial_force_N)
         if compression <= 0.0:
             return math.inf
-        stiffening = 1.0 + self._inp.concrete_stiffness_factor  # Pcr, F105 (2006) Sec. 6.7.2
-        length = math.sqrt(_EULER_FACTORS[self._inp.bc] * self._EI * stiffening / compression)
+        length = math.sqrt(_EULER_FACTORS[self._inp.bc] * self._stiffness / compression)
         return length * (1.0 - 1e-12)
 
     # ------------------------------------------------------------------
@@ -317,7 +342,8 @@ class SpanAllowableLength:
     # ------------------------------------------------------------------
 
     def limits(self) -> SpanLimits:
-        """The three span limits and the one that governs."""
+        """Recheck the current pipe against the constructor requirements before searching."""
+        self._update_section()
         return SpanLimits(self._L_max_in_line(), self._L_max_cross_flow(), self._L_max_axial())
 
     def max_span_m(self) -> float:
@@ -334,11 +360,12 @@ class SpanAllowableLength:
         """True where Uc / (Uc + Uw) <= 2/3: Sec. 2.3.6 then requires a fatigue
         analysis for direct wave action, whatever the span length."""
         velocity = self._flow_velocity()
-        return velocity > 0.0 and self._inp.current_velocity_ms / velocity <= 2.0 / 3.0
+        return velocity > 0.0 and self._inp.current_velocity_ms <= 2 * (self._inp.wave_velocity_ms or 0.0)
 
     def expected_scour_span_m(self) -> float:
         """Estimated scour span at one outer diameter of static deflection [m].
 
+        Uses the current pipe section and non-negative submerged weight.
         The DNV-RP-F105 (February 2006) attributions are assumed pending
         verification against that edition. The model uses one diameter
         (Sec. 2.2.2), an axial multiplier (Sec. 6.7.7) and the span L as
@@ -351,12 +378,12 @@ class SpanAllowableLength:
         Euler length. At zero weight, infinity means no finite one-diameter
         solution. The separate axial stability limit still applies.
         """
+        self._update_section()
         if self._W_sub == 0.0:
             return math.inf
         coefficient = _STATIC_COEFFICIENT[self._inp.bc]
-        stiffness = self._EI * (1.0 + self._inp.concrete_stiffness_factor)
-        a = coefficient * self._W_sub / stiffness
-        b = self._inp.effective_axial_force_N / (_EULER_FACTORS[self._inp.bc] * stiffness)
+        a = coefficient * self._W_sub / self._stiffness
+        b = self._inp.effective_axial_force_N / (_EULER_FACTORS[self._inp.bc] * self._stiffness)
         # Steel od_m: F105 (2006) ties no clause to this one-diameter sag length,
         # so whether it takes the coated D (as delta/D in Sec. 6.7.2) is not
         # established (#7298).
