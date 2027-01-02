@@ -1,7 +1,7 @@
 slug: "drilling"
 title: "Drilling module analysis"
 subtitle: "Casing seats, static kick tolerance, maximum anticipated surface pressure (MASP), annular hydraulics, pump output and bottoms-up, swab and surge, primary cementing"
-reviewed_revision: "1e57b0f6aab6f29327eb2010dace39a9beb3e50c"
+reviewed_revision: "c264f79061330ac9e890d90b6e57b2e705bdb3e6"
 report_test: "tests/reporting/test_drilling_module_report.py"
 changes:
   - {"revision": "A", "date": "2026-12-25", "change": "Initial module report for #7856: API inventory of the static MASP screens in masp; a synthetic deepwater well worked by hand through pore pressure, shut-in and mudline pressures, the evacuation and shoe cases and the annular volumes; open findings F1 (shoe case below the mud weight returned unflagged), F2 (overbalance above the mud weight gives a negative pore pressure) and F3 (the other eleven modules outside the report)."}

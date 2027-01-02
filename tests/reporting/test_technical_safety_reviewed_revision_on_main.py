@@ -55,7 +55,8 @@ def holds_bound_bytes(kit, ref, manifest):
     """True when every source the manifest binds has the bound bytes at ``ref``."""
     sources = manifest.get("sources")
     assert isinstance(sources, dict) and sources, "expected nonempty manifest sources"
-    for path, digest in sources.items():
+    # A pull request changing a bound source keeps the reviewed digests (#9788).
+    for path, digest in kit.reviewed_digests(manifest)[0].items():
         shown = kit._git("show", f"{ref}:{path}")
         if shown.returncode or hashlib.sha256(shown.stdout).hexdigest() != digest:
             return False

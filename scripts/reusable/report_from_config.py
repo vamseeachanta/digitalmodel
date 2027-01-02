@@ -103,6 +103,10 @@ class Config(StrictModel):
     title: Text
     subtitle: Text
     reviewed_revision: Annotated[str, Field(pattern=r"^[a-f0-9]{40}$")]
+    # Changed bound path -> SHA-256 at reviewed_revision, null if new (#9788).
+    review_baseline: dict[Text, Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")] | None] = Field(
+        default_factory=dict
+    )
     changes: list[Revision] = Field(min_length=1)
     report_test: Text
     sources: dict[Text, Text] = Field(min_length=1)
@@ -213,6 +217,7 @@ class Report:
             sources=sources,
             changes=[row.model_dump() for row in cfg.changes],
             readme_intro=cfg.subtitle,
+            review_baseline=dict(cfg.review_baseline),
         )
 
     def calculate(self, scratch=None):

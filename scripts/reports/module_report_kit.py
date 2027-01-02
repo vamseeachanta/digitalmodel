@@ -48,6 +48,8 @@ class ReportSpec:
     readme_intro: str
     inventory_modules: list = field(default_factory=list)
     extra_files: tuple = ()
+    # Changed bound path -> SHA-256 at reviewed_revision, None if new (#9788).
+    review_baseline: dict = field(default_factory=dict)
 
 
 def json_text(value):
@@ -200,6 +202,54 @@ digest matches. A change to a bound source file requires a rebuild.
 """
 
 
+def apply_review_baseline(manifest, baseline):
+    """Record the reviewed digests of bound paths that changed under a kept revision.
+
+    A pull request that changes a bound source keeps the reviewed main revision
+    and declares, in its builder or configuration, each changed path with its
+    SHA-256 at that revision (None for a path new since the review). Accepts a
+    manifest dict with a sources map and that declaration as a dict; an empty
+    dict records nothing. Rebinding to a main commit holding the new bytes
+    removes the declaration. check_report_revisions verifies the digests in Git.
+    Raises ValueError for an unbound path, a malformed digest or a path whose
+    bytes equal the reviewed digest.
+    """
+    if not isinstance(baseline, dict):
+        raise ValueError("review_baseline must map bound paths to reviewed SHA-256 digests")
+    if not baseline:
+        return
+    sources = manifest["sources"]
+    for path, digest in baseline.items():
+        if not isinstance(path, str) or path not in sources:
+            raise ValueError(f"review_baseline path {path!r} is not bound by the manifest")
+        if digest is not None and not (isinstance(digest, str) and SHA256.fullmatch(digest)):
+            raise ValueError(f"review_baseline digest for {path} must be 64 lowercase hex characters or None")
+        if digest == sources[path]:
+            raise ValueError(f"{path} has its reviewed bytes; remove it from review_baseline")
+    reviewed = {path: baseline.get(path, digest) for path, digest in sources.items()}
+    manifest["reviewed_sources"] = {path: digest for path, digest in reviewed.items() if digest is not None}
+    manifest["changed_since_review"] = sorted(baseline)
+
+
+def reviewed_digests(manifest):
+    """Return the digests the reviewed revision must hold and the paths changed since.
+
+    Accepts a manifest dict whose sources map paths to SHA-256 strings. Without
+    reviewed_sources and changed_since_review the reviewed digests are the
+    sources. Raises AssertionError for a malformed baseline; check_report_revisions
+    checks that the list matches the differing digests.
+    """
+    sources = manifest.get("sources")
+    assert isinstance(sources, dict), "manifest sources must map paths to digests"
+    if "reviewed_sources" not in manifest and "changed_since_review" not in manifest:
+        return sources, []
+    reviewed, listed = manifest.get("reviewed_sources"), manifest.get("changed_since_review", [])
+    assert isinstance(reviewed, dict), "reviewed_sources must map bound sources to digests"
+    assert isinstance(listed, list) and all(isinstance(p, str) for p in listed), \
+        "changed_since_review must list paths"
+    return reviewed, listed
+
+
 def build(spec, data, sections, output_dir):
     """Write the deliverables, then bind their exact bytes in the manifest."""
     output_dir = Path(output_dir)
@@ -220,6 +270,7 @@ def build(spec, data, sections, output_dir):
         "sources": {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in all_sources(spec)},
         "artifacts": {n: hashlib.sha256((output_dir / n).read_bytes()).hexdigest() for n in outputs},
     }
+    apply_review_baseline(manifest, spec.review_baseline)
     (output_dir / "manifest.json").write_text(json_text(manifest), encoding="utf-8", newline="\n")
 
 
@@ -235,6 +286,7 @@ def main(build_function, description):
 
 
 FULL_SHA = re.compile(r"[0-9a-f]{40}")
+SHA256 = re.compile(r"[0-9a-f]{64}")
 
 
 def _git(*args):
@@ -259,14 +311,20 @@ def check_reviewed_revision(spec, manifest):
         if shallow:
             raise LookupError(f"{revision} is not in this shallow checkout")
         raise AssertionError(f"reviewed revision {revision} is not a commit of this repository")
+    reviewed, changed = reviewed_digests(manifest)
     for path in spec.sources:
         assert path in manifest["sources"], f"{path} is not bound by the manifest"
         shown = _git("show", f"{revision}:{path}")
+        if path not in reviewed and path in changed:
+            # A source added since the review is listed and absent at the revision.
+            assert shown.returncode, f"{path} exists at {revision} but has no reviewed digest"
+            continue
+        expected = reviewed.get(path, manifest["sources"][path])
         assert shown.returncode == 0, f"{path} does not exist at {revision}"
         digest = hashlib.sha256(shown.stdout).hexdigest()
-        assert digest == manifest["sources"][path], (
+        assert digest == expected, (
             f"{path} at {revision} has SHA-256 {digest[:12]}, manifest binds "
-            f"{manifest['sources'][path][:12]}; set reviewed_revision to the commit the report was built from")
+            f"{str(expected)[:12]}; set reviewed_revision to the commit the report was built from")
 
 
 def check_delivery(spec, build_function, tmp_path):

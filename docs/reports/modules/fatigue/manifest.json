@@ -13,7 +13,7 @@
   "generator": "scripts/reports/build_fatigue_module_report.py",
   "generator_sha256": "bdbd8ee913717ed6aeb9022b2dd8241a8e7bdc9ae4da0bd314d8f55dfabaeb90",
   "kit": "scripts/reports/module_report_kit.py",
-  "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
+  "kit_sha256": "e658056263b7f7c44ae5120497d300e069b92c4d1ca52ca088b696ac93b1d4e7",
   "reviewed_source_revision": "13233f892e8880f3adc4f145e8d87bb240929c11",
   "reviewed_sources": {
     "src/digitalmodel/structural/fatigue/__init__.py": "15337d0f7106f84018a5420b914274bad3eb41f55b4892818b0855c636602ad2",

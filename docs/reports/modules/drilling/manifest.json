@@ -2,16 +2,16 @@
   "artifacts": {
     "README.md": "7c708a4a78ce3b539e95dc6b366356009437c59c078629a81bd393b5cbb99f5c",
     "changes.json": "9b3369abd40bc343f201952e6c045ff91bf21ccca05d427411d4dbf42d14ad6f",
-    "index.html": "d10ff574f25f73e7eae8100b48b2d6f68026258a8a2833e60e935b08b697f3a3",
+    "index.html": "b381af41032c686180e6323a4c08bc3403db3ebbed1ceb959ed5aa0fa98edcd9",
     "results.json": "6c30c3c1c7de2ea2e6cbdfbe95196a8659b94b48d83747a98f6c90e73c17d06c"
   },
-  "config_sha256": "bf5edaca29ca6ad510fc939c0fb0ed215b08078eac0d8bfcb9cd0e26e81e0c6a",
+  "config_sha256": "154f5ceb06e3dd007c5968d49d912a47a7b320ce93f3b0de68ed53b12742e52d",
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reusable/report_from_config.py",
-  "generator_sha256": "9c3bd6681a2cf492b3cccd9ca958a6b78702f03651e26fff2481d0074954ee17",
+  "generator_sha256": "58fce9e7465f7b10db3a3a8820c6d77b009248799d4e8b805f26936609006c57",
   "kit": "scripts/reports/module_report_kit.py",
-  "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
-  "reviewed_source_revision": "1e57b0f6aab6f29327eb2010dace39a9beb3e50c",
+  "kit_sha256": "e658056263b7f7c44ae5120497d300e069b92c4d1ca52ca088b696ac93b1d4e7",
+  "reviewed_source_revision": "c264f79061330ac9e890d90b6e57b2e705bdb3e6",
   "schema_version": 1,
   "slug": "drilling",
   "sources": {

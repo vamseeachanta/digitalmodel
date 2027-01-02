@@ -7,8 +7,8 @@ Revisions B to D left the reviewed revision at revision A's commit afb48bc5
 while their fixes changed the bound sources, so the manifest digests named
 bytes that commit does not hold. The revision must be an ancestor of
 ``refs/remotes/origin/main`` (skip if unavailable) and hold every bound source
-byte for byte. When a change binds bytes main does not hold yet, the test skips
-on that pull request and is checked after the merge. Kept out of the report
+byte for byte. Check the named revision even if the PR also changes an input
+that main does not hold yet (#7331). Kept out of the report
 test because that file is a bound source.
 """
 import hashlib
@@ -38,7 +38,8 @@ def main_ref(kit):
 
 
 def holds_bound_bytes(kit, ref, manifest):
-    for path, digest in manifest["sources"].items():
+    # A pull request changing a bound source keeps the reviewed digests (#9788).
+    for path, digest in kit.reviewed_digests(manifest)[0].items():
         shown = kit._git("show", f"{ref}:{path}")
         if shown.returncode or hashlib.sha256(shown.stdout).hexdigest() != digest:
             return False
@@ -50,8 +51,9 @@ def test_reviewed_revision_is_on_main_and_holds_the_bound_bytes():
     kit = module.kit
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     ref = main_ref(kit)
-    if not holds_bound_bytes(kit, ref, manifest):
-        pytest.skip(f"this change binds source bytes {ref} does not hold yet")
+    # KeyError is a LookupError. Check both required fields before the shallow-history skip.
+    assert "reviewed_source_revision" in manifest, "the manifest names no reviewed revision"
+    assert isinstance(manifest.get("sources"), dict) and manifest["sources"], "the manifest binds no sources"
     try:
         kit.check_reviewed_revision(module.SPEC, manifest)
     except LookupError as error:
@@ -61,3 +63,23 @@ def test_reviewed_revision_is_on_main_and_holds_the_bound_bytes():
     revision = manifest["reviewed_source_revision"]
     assert kit._git("merge-base", "--is-ancestor", revision, ref).returncode == 0, \
         f"{revision} is not an ancestor of {ref}"
+    assert holds_bound_bytes(kit, revision, manifest), f"{revision} differs from the manifest"
+
+
+@pytest.mark.parametrize("field,reason", [
+    ("reviewed_source_revision", "names no reviewed revision"),
+    ("sources", "binds no sources"),
+])
+def test_missing_review_field_fails_rather_than_skips(tmp_path, monkeypatch, field, reason):
+    """Neither missing field may be mistaken for an unavailable Git revision."""
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    del manifest[field]
+    stripped = tmp_path / "manifest.json"
+    stripped.write_text(json.dumps(manifest), encoding="utf-8")
+    monkeypatch.setitem(globals(), "MANIFEST", stripped)
+    monkeypatch.setitem(globals(), "main_ref", lambda kit: MAIN)
+    try:
+        with pytest.raises(AssertionError, match=reason):
+            test_reviewed_revision_is_on_main_and_holds_the_bound_bytes()
+    except pytest.skip.Exception:
+        pytest.fail(f"missing {field} skipped the revision check")

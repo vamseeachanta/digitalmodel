@@ -21,7 +21,7 @@ SPEC = kit.ReportSpec(
     subtitle=("Mass, signed weight and outer diameter of a straight umbilical section, and burst "
               "and collapse differentials against supplied limits; draft for technical review"),
     package=PACKAGE,
-    reviewed_revision="448fe47ba203c4b3e537975cae1a7bad2574a06f",
+    reviewed_revision="b4f4d19761b6c5d709d178cfe87228c98f8412bd",
     builder="scripts/reports/build_umbilicals_module_report.py",
     report_test="tests/reporting/test_umbilicals_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
