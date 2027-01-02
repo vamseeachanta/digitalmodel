@@ -1,0 +1,1 @@
+- `ScatterDiagram` refuses Hs/Tp bin edges that are not finite, non-negative and strictly increasing, also when assigned after construction; `OperabilityInput` refuses boolean, text and complex limits instead of casting them; a complex or set-row scatter assigned later gives `ValueError` without a `ComplexWarning` (#9851).

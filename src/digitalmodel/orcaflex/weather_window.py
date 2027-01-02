@@ -19,6 +19,7 @@ from typing import Dict, List, Optional, Sequence
 import numpy as np
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 
 
@@ -43,6 +44,12 @@ class ScatterDiagram(BaseModel):
         None,
         description="2D array [n_hs x n_tp] of occurrence counts or probabilities",
     )
+
+    @field_validator("hs_bins", "tp_bins", mode="before")
+    @classmethod
+    def _refuse_bad_edges(cls, value, info):
+        """Refuse edges that are not finite, non-negative and increasing (#9851)."""
+        return _check_edges(info.field_name, value)
 
     @field_validator("occurrences", mode="before")
     @classmethod
@@ -104,14 +111,23 @@ class ScatterDiagram(BaseModel):
         Returns:
             Total probability (0-1), rounded to 4 decimals.
 
+        Accepted domain: each limit is a finite real scalar (``tp_limit`` may
+        be None); bin edges are finite, non-negative and strictly increasing.
+        Edges and cells are checked again here, so values assigned after
+        construction are refused too (#9851).
+
         Raises:
-            ValueError: ``hs_limit`` or ``tp_limit`` is NaN; a cell is boolean,
-                NaN, infinite or negative; or the counted cells sum to zero.
+            TypeError: a limit is not a real scalar (boolean, text, complex,
+                None for ``hs_limit``).
+            ValueError: a limit is NaN or infinite; an edge is not finite,
+                negative or out of order; a cell is not a finite,
+                non-negative number; or the counted cells sum to zero.
         """
-        if math.isnan(hs_limit):
-            raise ValueError("hs_limit must not be NaN")
-        if tp_limit is not None and math.isnan(tp_limit):
-            raise ValueError("tp_limit must not be NaN")
+        hs_limit = validate.finite("hs_limit", hs_limit)
+        if tp_limit is not None:
+            tp_limit = validate.finite("tp_limit", tp_limit)
+        _check_edges("hs_bins", self.hs_bins)
+        _check_edges("tp_bins", self.tp_bins)
         if self.occurrences is not None:
             _check_cells(self.occurrences)  # also covers assignment after construction
         scatter = self.get_occurrences()
@@ -130,25 +146,41 @@ class ScatterDiagram(BaseModel):
         return round(float(below / total), 4)
 
 
+def _check_edges(name: str, edges) -> List[float]:
+    """Return ``edges`` as floats; raise ValueError unless they are finite,
+    non-negative and strictly increasing. Two edges within ``rel_tol=1e-9``
+    of each other count as repeated."""
+    try:
+        values = validate.non_negative_values(name, edges)
+    except TypeError as exc:
+        raise ValueError(f"{name} must be finite, non-negative numbers: {exc}") from None
+    if values.ndim != 1:
+        raise ValueError(f"{name} must be a 1D list of bin edges")
+    for low, high in zip(values[:-1], values[1:]):
+        if high <= low or math.isclose(low, high, rel_tol=1e-9):
+            raise ValueError(f"{name} must be strictly increasing, got {low!r} then {high!r}")
+    return values.tolist()
+
+
 def _check_cells(rows) -> None:
-    """Raise ValueError unless every cell is a finite, non-negative number."""
-    if isinstance(rows, (str, bytes)):
+    """Raise ValueError unless every cell is a finite, non-negative number.
+
+    Rows must be lists, tuples or arrays: a set has no cell order. Each row is
+    checked with ``validate.non_negative_values`` before any float cast, so
+    booleans, text, complex, time values, None and masked cells are refused
+    without a ``ComplexWarning`` (#9851).
+    """
+    if isinstance(rows, (str, bytes)) or not isinstance(rows, (list, tuple, np.ndarray)):
         raise ValueError("scatter occurrences must be a 2D array of numbers")
+    if np.ma.isMaskedArray(rows) and np.ma.getmask(rows).any():
+        raise ValueError("scatter occurrences must not have masked cells")
     for row in rows:
-        if isinstance(row, (str, bytes)) or not hasattr(row, "__iter__"):
+        if not isinstance(row, (list, tuple, np.ndarray)) or np.ndim(row) != 1:
             raise ValueError("scatter occurrences must be a 2D array of numbers")
-        for cell in row:
-            if isinstance(cell, (bool, np.bool_)):
-                raise ValueError("scatter occurrences must be numbers, not booleans")
-            try:
-                value = float(cell)
-            except (TypeError, ValueError):
-                raise ValueError(f"scatter occurrence {cell!r} is not a number") from None
-            if not math.isfinite(value) or value < 0.0:
-                raise ValueError(
-                    "scatter occurrences must be finite and non-negative, got "
-                    f"{cell!r}"
-                )
+        try:
+            validate.non_negative_values("scatter occurrences", row)
+        except TypeError as exc:
+            raise ValueError(f"scatter occurrences must be numbers: {exc}") from None
 
 
 # ---------------------------------------------------------------------------
@@ -174,6 +206,19 @@ class OperabilityInput(BaseModel):
     )
     scatter: ScatterDiagram = Field(default_factory=ScatterDiagram)
 
+    @field_validator(
+        "hs_limit", "tp_limit", "wind_limit_mps", "current_limit_mps", mode="before"
+    )
+    @classmethod
+    def _refuse_coercion(cls, value, info):
+        """Refuse booleans, text and complex before pydantic casts them (#9851)."""
+        if value is None:
+            return value
+        try:
+            return validate.positive(info.field_name, value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from None
+
     @model_validator(mode="after")
     def _require_wave_only_limits(self) -> "OperabilityInput":
         """Reject unsupported active criteria rather than silently ignore them."""
@@ -196,12 +241,18 @@ class OperabilityInput(BaseModel):
 
         Raises:
             ValueError: A wind/current limit is active, including one added
-                through assignment or a trusted-data model copy.
+                through assignment or a trusted-data model copy; or
+                ``hs_limit``/``tp_limit`` is not finite and positive.
+            TypeError: A limit assigned after construction is not a real
+                scalar (boolean, text, complex).
 
         Returns:
             Dict with wave-only operability metrics.
         """
         self._require_wave_only_limits()
+        validate.positive("hs_limit", self.hs_limit)  # assignment skips the field check
+        if self.tp_limit is not None:
+            validate.positive("tp_limit", self.tp_limit)
         prob = self.scatter.total_probability_below(self.hs_limit, self.tp_limit)
 
         return {
