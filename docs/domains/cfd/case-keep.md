@@ -40,7 +40,10 @@ Use total force vectors in N from `force.dat` or add the force components in
 Moment values are excluded from the drift. For an object with a force file,
 a moment file in a newer start folder or with a later suffix in the same
 folder marks a restart without its force history and gives `null`. An object
-with only moment files contributes no history.
+with only moment files contributes no history. A link or directory junction to
+a folder, or a dangling link, at `postProcessing/<object>` or
+`postProcessing/<region>/<object>` is not read and gives `null`, so a healthy
+object beside it cannot pass the case.
 
 The window must be a whole number of at least 1 and the limit a finite
 percentage of at least 0. The Python API refuses booleans, masked values,

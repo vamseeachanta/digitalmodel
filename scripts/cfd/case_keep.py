@@ -218,6 +218,26 @@ def convergence(case, paths, window, limit_pct, links=()):
         elif order == latest[key][0]:
             latest[key][1].append(path)
     checks = []
+    for path in sorted(skipped):
+        # A skipped link or junction where a function-object folder stands,
+        # postProcessing/<object> or postProcessing/<region>/<object>, may hold
+        # a history the walk never reads, so it must not let others pass.
+        full = case / path
+        folder_like = is_junction(full) or full.is_dir() or not full.exists()
+        nested = (
+            len(path.parts) == 3
+            and path.parent not in latest
+            and path.parent not in moments
+            and not re.fullmatch(NUMBER, path.name)
+        )
+        if folder_like and (len(path.parts) == 2 or nested):
+            checks.append(
+                {
+                    "source": path.as_posix(),
+                    "reason": "linked function-object folder unavailable",
+                    "converged": None,
+                }
+            )
     for key, (order, sources) in latest.items():
         start = order[0]
         # Only inspect siblings of known force histories. A newer start can

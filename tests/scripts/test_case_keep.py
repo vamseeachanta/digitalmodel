@@ -515,3 +515,50 @@ def test_junction_system_keeps_case_in_inventory(tmp_path, monkeypatch, capsys):
     report(root, root / "a", root / "b")
     out = capsys.readouterr().out
     assert "The 2 cases under" in out and "total 220 bytes" in out
+
+
+@pytest.mark.parametrize(
+    "where,kind",
+    [
+        ("postProcessing/forcesB", "symlink"),
+        ("postProcessing/forcesB", "junction"),
+        ("postProcessing/region1/forcesB", "junction"),
+        ("postProcessing/forcesB", "dangling"),
+    ],
+)
+def test_linked_function_object_folder_blocks_pass(tmp_path, monkeypatch, where, kind):
+    # Review round 6, point 2: forcesB holds a failing history the walk skips.
+    root = tmp_path / "case"
+    put(root, "system/controlDict", "application simpleFoam;")
+    put(root, "postProcessing/forcesA/0/force.dat", "0 100 0 0\n1 100 0 0")
+    outside = put(tmp_path, "outside/0/force.dat", "0 100 0 0\n1 200 0 0").parents[1]
+    link = root / where
+    link.parent.mkdir(parents=True, exist_ok=True)
+    if kind == "symlink":
+        link.symlink_to(outside, target_is_directory=True)
+    elif kind == "dangling":
+        link.symlink_to(tmp_path / "missing", target_is_directory=True)
+    elif sys.platform == "win32":
+        subprocess.run(["cmd", "/c", "mklink", "/J", link, outside], check=True)
+    else:
+        put(link, "0/force.dat", "0 100 0 0\n1 200 0 0")
+        monkeypatch.setattr(
+            Path, "is_junction", lambda path: path == link, raising=False
+        )
+    result = keep(root, window=1, limit_pct=1)
+    assert result["skipped_links"] == [where]
+    assert result["converged"] is None
+    assert {"source": where, "converged": None}.items() <= result["histories"][0].items()
+    assert result["histories"][1]["converged"] is True
+
+
+def test_linked_file_beside_healthy_history_still_passes(tmp_path):
+    root = tmp_path / "case"
+    put(root, "system/controlDict", "application simpleFoam;")
+    put(root, "postProcessing/forcesA/0/force.dat", "0 100 0 0\n1 100 0 0")
+    notes = put(tmp_path, "notes.txt", "n")
+    (root / "postProcessing/readme").symlink_to(notes)
+    (root / "postProcessing/forcesA/notes").symlink_to(notes)
+    result = keep(root, window=1, limit_pct=1)
+    assert len(result["skipped_links"]) == 2
+    assert result["converged"] is True
