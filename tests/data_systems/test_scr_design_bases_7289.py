@@ -239,10 +239,16 @@ def test_paper_unit_and_angle_basis():
 
 
 def test_jip_coating_and_grade_scope():
-    text = (DATA / "README.md").read_text(encoding="utf-8")
+    text = " ".join((DATA / "README.md").read_text(encoding="utf-8").split())
     assert "The three JIP case studies give no" not in text
     assert "three stored rows hold none of these fields" in text
     assert "Table 4.2" in text and "X65" in text
+    # The report compares its alternatives with conventional X-65 welded riser
+    # (494aa pp. 8-1 and 9-1), so X65 is not only an alternative-design grade.
+    assert "not the case-study basis" not in text
+    assert "Table 4.1 gives no" in text
+    assert "conventional X-65 welded riser" in text
+    assert "pp. 8-1 and 9-1" in text
 
 
 def test_jip_scope_ends_before_paper_case():

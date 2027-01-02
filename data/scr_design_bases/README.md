@@ -27,11 +27,14 @@ a 20 deg hang-off angle for the configuration with a 100 m titanium segment
 internal pressure (section 4.2, page 4-1). The report gives neither for the
 other two rows, so they hold `null`.
 
-The three JIP case studies (Table 4.1) give no field name, line length, coating, material
-grade, contents or soil, and the three stored rows hold none of these fields. Table 4.2
-(page 4-3) gives X65 steel with 9, 5 and 5 in (229, 127 and 127 mm) of thick lightweight
-coating for the three cases; these are alternative TDZ designs, not the case-study
-basis, and are not stored. The full model rows are in `data/scr_configurations/`.
+Table 4.1 gives no field name, line length, coating, material grade, contents or
+soil for the three JIP case studies, and the three stored rows hold none of these
+fields. Elsewhere the report compares its alternative TDZ designs with conventional
+X-65 welded riser sections (pp. 8-1 and 9-1), and its Gulf of Mexico and West of
+Africa upset-end production risers are steel grade X65 (p. 7-4). Table 4.2 (page 4-3)
+gives X65 steel with 9, 5 and 5 in (229, 127 and 127 mm) of thick lightweight coating
+for the three cases; that coating is an alternative TDZ design and is not stored. The
+full model rows are in `data/scr_configurations/`.
 
 A fourth row, `ogbeifun-2021-fpso-8in-x70` (`kind` `si_paper_design_basis`),
 holds the generic FPSO study case of Ogbeifun et al., *Vessel relocation
