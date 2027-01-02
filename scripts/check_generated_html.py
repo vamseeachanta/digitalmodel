@@ -221,6 +221,7 @@ GENERATORS = (
     Generator(
         "scripts/capabilities/build_sloshing_cfd_showcase.py",
         ("docs/api/cfd/sloshing-cfd-study.html",),
+        inputs=("docs/api/cfd/sloshing-convergence.json",),
     ),
     # Exact input/output digests and command are in the generated data record.
     Generator(

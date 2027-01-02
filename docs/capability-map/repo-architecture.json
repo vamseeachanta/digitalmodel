@@ -600,7 +600,7 @@
       "provenance": "registered generator",
       "producer": "scripts/capabilities/build_sloshing_cfd_showcase.py",
       "prerequisites": [],
-      "inputs": [],
+      "inputs": ["docs/api/cfd/sloshing-convergence.json"],
       "calculations": [],
       "artifacts": [],
       "limitation": "Upstream analysis not executed by this inventory.",
