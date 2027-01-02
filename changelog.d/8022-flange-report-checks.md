@@ -1,0 +1,1 @@
+- Check every flange pressure sweep result independently and correct the worked calculations and input validation notes in the PVEng example (#8022).

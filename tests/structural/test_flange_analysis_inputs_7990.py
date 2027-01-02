@@ -3,9 +3,10 @@
 
 """Fix F1 of the flange_analysis module report (#7990).
 
-Before the fix ``temperature_F: True`` passed as a reported temperature of
-1 degF, an integer too large for a float raised OverflowError, and a
-non-mapping input raised AttributeError, not the documented ValueError.
+Before the fix the finiteness check converted True to 1.0 and the input
+table echoed True. Oversized integers in temperature or fields converted
+by _number raised OverflowError. Non-mapping settings raised AttributeError.
+The separate bolts.count overflow remains open under F2.
 """
 from copy import deepcopy
 from pathlib import Path
