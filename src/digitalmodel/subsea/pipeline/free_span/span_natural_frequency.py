@@ -1,11 +1,18 @@
 """
-Free span natural frequency. All F105 clause, table and page locations
-in this module are assumed pending verification against the cited editions.
+Free-span fundamental frequency approximation. All F105 clause, table and
+page locations in this module are assumed pending verification against the
+cited editions.
 
-DNV PET v4.1, Eq. 4.18 (PDF page 36), using angular eigenvalues here:
-    f_n = C1 / (2π L²) × √(EI / m_e) × √(1 + Se/Pcr + Ce × (δ/D)²)
+DNV-RP-F105 (February 2006) Sec. 6.7.2 provides background on the fundamental
+mode. DNV PET v4.1, Eq. 4.18 (PDF page 36), adds the axial and sag terms
+under one root, using angular eigenvalues here:
+    f_n = C1 / (2π L²) × √((1 + CSF) EI / m_e) × √(1 + Se/Pcr + Ce × (δ/D)²)
 
-C1 boundary-condition factors (angular eigenvalue squared, Table 6-1):
+Sec. 6.8 covers higher order modes of isolated single spans. Sec. 6.9.1
+addresses added mass Ca. The assumed range for the approximate formulae is
+L/Ds below 140 (Sec. 6.7.1). This module does not enforce that limit.
+
+C1 boundary-condition factors (angular eigenvalue squared):
     pinned-pinned  C1 = π²   ≈ 9.87
     fixed-fixed    C1 = 22.4
     fixed-pinned   C1 = 15.42
@@ -64,21 +71,21 @@ _TWO_PI = 2.0 * math.pi
 
 
 def _validate_finite(name: str, value: float, *, minimum: float | None = None,
-                     strictly_positive: bool = False) -> None:
-    """Reject invalid scalar inputs with the caller's argument name."""
+                     strictly_positive: bool = False) -> float:
+    """Require a finite real scalar, positive or at least the supplied minimum."""
     try:
-        valid = math.isfinite(value)
         if strictly_positive:
-            valid = valid and value > 0.0
-        elif minimum is not None:
-            valid = valid and value >= minimum
-    except (TypeError, ValueError):
-        valid = False
-    if not valid:
+            return validate.positive(name, value)
+        number = validate.finite(name, value)
+        if minimum is not None and number < validate.finite("minimum", minimum):
+            raise ValueError(f"{name} must be >= {minimum}")
+        return number
+    except (TypeError, ValueError) as exc:
+        # Preserve the full domain in the error even when finiteness fails first.
         bound = " and strictly positive" if strictly_positive else (
             f" and >= {minimum}" if minimum is not None else ""
         )
-        raise ValueError(f"{name} must be finite{bound}")
+        raise ValueError(f"{name} must be finite{bound}") from exc
 
 
 def _validate_span_input(inp: PipeSpanInput) -> None:
@@ -141,7 +148,17 @@ _EULER_FACTORS = {
 
 
 class SpanNaturalFrequency:
-    """Calculates in-line and cross-flow natural frequencies per F105 Sec 6.8.
+    """Fundamental frequency approximation for in-line and cross-flow motion.
+
+    See F105 (2006) Sec. 6.7.2 for background (clause assumed).
+
+    Supply a PipeSpanInput with finite real scalars and a BoundaryConditionF105.
+    Diameters, wall thickness, span, modulus, steel and water densities and
+    safety and stress factors must be positive. The wall must be thinner than
+    half the steel OD. The optional coated OD must be at least the steel OD.
+    Coating mass, CSF, contents density, speeds, gap, sag and damping must be
+    non-negative. Omit the coated OD or wave speed with None. Either sign of
+    axial force is allowed, but frequency requires Se > -Pcr.
 
     Usage::
 
@@ -223,9 +240,10 @@ class SpanNaturalFrequency:
             )
 
     def _fn(self, ce: float) -> float:
-        """f_n [Hz] for a given Ce sag-correction factor.
+        """Fundamental frequency approximation [Hz] for finite real Ce >= 0.
 
-        Axial load and vertical sag add in the squared frequency (PET Eq. 4.18).
+        F105 (2006) Sec. 6.7.2 is background (clause assumed). Axial load and
+        vertical sag add in the squared frequency (PET Eq. 4.18).
         Se = effective axial force (positive = tension, raises fn)
         Pcr = (1 + CSF) × k_bc × EI / L², with k_bc from Euler end conditions.
         With concrete stiffening (opt-in, F105 2006 Sec. 6.7.2) f_n is also
@@ -234,12 +252,12 @@ class SpanNaturalFrequency:
         fixed and mixed supports. At and beyond Pcr the straight span has
         buckled and has no natural frequency: ValueError, not 0 Hz.
         """
-        _validate_finite("ce", ce, minimum=0.0)
+        ce = _validate_finite("ce", ce, minimum=0.0)
         self.require_axial_stability()
         inp = self._inp
         C1 = _C1[inp.bc]
-        # delta/D with D the outer diameter including coating: DNV-RP-F105 (2006)
-        # Sec. 6.7.2 (p. 32) and the Sec. 1.14 symbol list (p. 11).
+        # D in the sag ratio includes the coating (F105 2006, assumed
+        # Sec. 6.7.2 and Sec. 1.14 symbol list).
         sag_ratio = inp.sag_m / hydrodynamic_diameter(inp)
         stiffness_ratio = 1.0 + inp.effective_axial_force_N / self.critical_compressive_load_N
         # Concrete stiffening, F105 (2006) Sec. 6.7.2: sqrt(1 + CSF); 1 when CSF = 0.
@@ -253,14 +271,19 @@ class SpanNaturalFrequency:
     # ------------------------------------------------------------------
 
     def fn_IL(self) -> float:
-        """In-line natural frequency [Hz] (F105 Sec 6.8.3)."""
+        """In-line frequency approximation [Hz].
+
+        See F105 (2006) Sec. 6.7.2 for background (clause assumed).
+        The in-line sag coefficient is zero, so sag does not change it.
+        """
         _validate_span_input(self._inp)
         return self._fn(_CE_IL[self._inp.bc])
 
     def fn_CF(self) -> float:
-        """Cross-flow natural frequency [Hz] (F105 Sec 6.8.3).
+        """Cross-flow frequency approximation [Hz].
 
-        For δ=0 fn_CF equals fn_IL.
+        See F105 (2006) Sec. 6.7.2 for background (clause assumed).
+        At zero sag the cross-flow and in-line frequencies agree.
         """
         _validate_span_input(self._inp)
         return self._fn(_CE_CF[self._inp.bc])

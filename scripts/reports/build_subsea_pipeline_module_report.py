@@ -185,7 +185,34 @@ def _rows(values):
 
 
 def render(data):
-    """Render every result cell from the canonical results."""
+    """Render the complete calculation mapping with finite real scalar values."""
+    from digitalmodel.common import validate
+
+    # Keep the input table in calculation order even when reading sorted JSON.
+    fields = {
+        "inputs": INPUTS,
+        "pressure": ("burst_capacity_Pa", "containment_utilisation", "local_buckling_utilisation",
+                     "von_mises_Pa", "buckle_arrest_expression_N"),
+        "span": ("EI_Nm2", "effective_mass_kg_per_m", "critical_compressive_load_N",
+                 "fn_inline_Hz", "fn_crossflow_Hz"),
+    }
+    if not isinstance(data, dict) or data.keys() != fields.keys() | {"thermal_growth_m"}:
+        raise ValueError("Report data requires inputs, pressure, span and thermal_growth_m")
+    for section, keys in fields.items():
+        values = data[section]
+        if not isinstance(values, dict):
+            raise ValueError(f"{section} must be a mapping of field names to numbers")
+        if mismatch := values.keys() ^ set(keys):
+            raise ValueError(f"Missing or unexpected {section} fields {mismatch}")
+    try:
+        data = {
+            **{section: {key: validate.finite(key, data[section][key]) for key in keys}
+               for section, keys in fields.items()},
+            "thermal_growth_m": validate.finite("thermal_growth_m", data["thermal_growth_m"]),
+        }
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
     brand = re.sub(r"/\*.*?\*/", "", (ROOT / STYLE[0]).read_text(encoding="utf-8"), flags=re.S)
     exemplar = (ROOT / STYLE[1]).read_text(encoding="utf-8")
     layout = re.search(r"<style>(.*?)</style>", exemplar, re.S)[1]
@@ -266,6 +293,8 @@ def render(data):
 <li>[H1] to [H6]: hand calculations in section 5.</li></ul>
 <p>Source register bound by the manifest:</p><ul>{references}</ul>
 <details id="changes-panel"><summary>Change history</summary><pre>{html.escape(json_text(CHANGES))}</pre><a href="changes.json">Machine-readable change history</a></details>
+<h3>Continual improvement</h3>
+<p>Check the sag coefficients for fixed and mixed supports against the February 2006 edition of DNV-RP-F105 before using the approximation for a compliance decision.</p>
 <script id="calculation" type="application/json">{payload}</script>
 </main></body></html>
 """

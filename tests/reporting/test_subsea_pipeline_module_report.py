@@ -7,6 +7,7 @@ Expected values come from the closed forms H1 to H6 written out in section 5 of
 the report, never from the builder.
 """
 import copy
+import datetime
 import hashlib
 import importlib.util
 import json
@@ -15,6 +16,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -98,6 +100,29 @@ def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch):
 def test_nonfinite_result_is_refused():
     with pytest.raises(ValueError, match="finite"):
         builder().canonical_results({"inputs": {}, "thermal_growth_m": math.nan})
+
+
+def test_render_requires_complete_finite_report_values():
+    module = builder()
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    original_page = module.render(data)
+    for values, key in [(data["inputs"], "span_length_m"), (data["span"], "fn_inline_Hz"),
+                        (data["pressure"], "von_mises_Pa"), (data, "thermal_growth_m")]:
+        original = values[key]
+        for bad in (True, np.bool_(True), np.ma.masked, math.nan, math.inf, None, "30", "bad",
+                    np.timedelta64(1, "s"), datetime.datetime(2020, 1, 1), 1j, np.complex64(1j)):
+            values[key] = bad
+            with pytest.raises(ValueError, match=key):
+                module.render(data)
+        values[key] = original
+    data["inputs"].pop("span_length_m")
+    with pytest.raises(ValueError, match="span_length_m"):
+        module.render(data)
+    data["inputs"]["span_length_m"] = np.int32(30)
+    assert module.render(data) == original_page
+    data["span"]["unreported"] = 1.0
+    with pytest.raises(ValueError, match="unreported"):
+        module.render(data)
 
 
 def test_scratch_inside_checkout_is_refused():

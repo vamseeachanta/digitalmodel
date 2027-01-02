@@ -122,10 +122,12 @@ class PipeSpanInput:
     sn_curve_class: str = "F"
     environment: EnvironmentType = EnvironmentType.SEAWATER_CP
 
-    # --- axial force (F105 Eq 6.8-1 complete form) ---
+    # --- axial force for the frequency approximation ---
+    # Se/Pcr and the sag term add under one root (PET Eq. 4.18). For fundamental
+    # frequency background see F105 (2006) Sec. 6.7.2 (clause assumed).
     # Se > 0 = tensile (increases fn); Se < 0 = compressive (reduces fn)
     # Includes thermal contraction, internal pressure end-cap, residual tension.
-    # Default 0 is conservative (no tension to raise fn).
+    # At the default of zero the axial term Se/Pcr is zero.
     effective_axial_force_N: float = 0.0
 
     # --- partial safety factors ---
