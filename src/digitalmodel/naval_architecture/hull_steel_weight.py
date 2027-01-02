@@ -118,27 +118,56 @@ class HullSteel:
         )
 
 
-def _section(mesh: TriMesh, axis: int, position: float, *, internal: bool = True):
-    """Assemble closed cut loops in the remaining axes, retaining holes and islands."""
+def _components(mesh: TriMesh) -> list[np.ndarray]:
+    """Face index arrays of the vertex-connected shells of the mesh."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+
+    faces = mesh.faces
+    n = len(mesh.vertices)
+    rows = np.repeat(faces[:, 0], 2)
+    cols = faces[:, 1:].ravel()
+    graph = coo_matrix((np.ones(len(rows)), (rows, cols)), shape=(n, n))
+    _, labels = connected_components(graph, directed=False)
+    face_labels = labels[faces[:, 0]]
+    return [np.flatnonzero(face_labels == k) for k in np.unique(face_labels)]
+
+
+def _section(
+    mesh: TriMesh, axis: int, position: float, *, internal: bool = True
+):
+    """Cut every shell separately and union the regions, retaining holes and islands.
+
+    Each closed component is assembled on its own, so shells that touch along
+    a coincident face neither drop a component nor fill an opening between
+    them. Returns None when the plane misses every shell interior and
+    ``internal`` is False; an internal plate raises instead.
+    """
     eps = _SNAP_REL * mesh.scale_diag
     if internal:
         near = np.abs(mesh.vertices[:, axis] - position) <= eps
         if near[mesh.faces].all(axis=1).any():
             raise ValueError("internal plate coincides with a hull face")
-    v, _, _, edges, _ = _clip_keep_below(
-        mesh.vertices,
-        mesh.faces,
-        np.zeros(len(mesh.faces), bool),
-        np.eye(3)[axis],
-        position,
-        eps,
-    )
-    if len(edges):
-        segments = np.delete(v[edges], axis, axis=2)
-        region = shapely.build_area(shapely.multilinestrings(segments))
-        if region.area > 0 and region.is_valid:
-            return region
-    raise ValueError(f"no interior hull section at {'xyz'[axis]}={position} m")
+    regions = []
+    for faces in _components(mesh):
+        v, _, _, edges, _ = _clip_keep_below(
+            mesh.vertices,
+            mesh.faces[faces],
+            np.zeros(len(faces), bool),
+            np.eye(3)[axis],
+            position,
+            eps,
+        )
+        if len(edges):
+            segments = np.delete(v[edges], axis, axis=2)
+            region = shapely.build_area(shapely.multilinestrings(segments))
+            if region.area > 0 and region.is_valid:
+                regions.append(region)
+    if regions:
+        return shapely.union_all(regions)
+    if internal:
+        raise ValueError(f"no interior hull section at {'xyz'[axis]}={position} m")
+    return None
 
 
 Cut = tuple[float, Scantling]
@@ -256,6 +285,9 @@ def _drawing(mesh: TriMesh, zones: np.ndarray, positions: list[list[float]]) -> 
     lo, hi = mesh.bounds
     mid = float((lo[0] + hi[0]) / 2)
     section = _section(mesh, 0, mid, internal=False)
+    section_title = f"Midship section · x = {mid:g} m · port right"
+    if section is None:
+        section_title = f"Midship section · x = {mid:g} m · no hull section"
     deck_faces = mesh.faces[zones == "deck"]
     if not len(deck_faces):
         raise ValueError(
@@ -272,9 +304,12 @@ def _drawing(mesh: TriMesh, zones: np.ndarray, positions: list[list[float]]) -> 
         '<g font-family="sans-serif" font-size="17" fill="#17354a">',
     ]
     for top, title, region, vertical, horizontal in (
-        (0, f"Midship section · x = {mid:g} m · port right", section, ys, zs),
+        (0, section_title, section, ys, zs),
         (300, "Deck plan · forward right · port up", plan, xs, ys),
     ):
+        svg.append(f'<text x="36" y="{top + 30}">{title}</text>')
+        if region is None:
+            continue
         left, low, right, high = region.bounds
         scale = min(820 / (right - left), 220 / (high - low))
 
@@ -294,7 +329,6 @@ def _drawing(mesh: TriMesh, zones: np.ndarray, positions: list[list[float]]) -> 
 
         lines = [((x, low), (x, high)) for x in vertical]
         lines.extend(((left, y), (right, y)) for y in horizontal)
-        svg.append(f'<text x="36" y="{top + 30}">{title}</text>')
         outline = path(region.boundary)
         svg.append(
             f'<path d="{outline}" stroke="#17354a" stroke-width="2" '

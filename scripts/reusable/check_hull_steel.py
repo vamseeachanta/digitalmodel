@@ -254,7 +254,9 @@ faces closer to horizontal than vertical are bottom or deck by normal sign.
 Supply `face_zones` for a known bilge or strake boundary.
 
 Enter each internal plate as a mesh coordinate paired with a `Scantling`.
-A plane spans the whole interior including separate lobes. Each scantling takes
+A plane spans the whole interior including separate lobes. Each closed shell
+is cut on its own and the regions are joined, so pontoons touching along a face
+keep both areas and any opening between them. Each scantling takes
 a plate thickness and either an equivalent framing thickness or a member
 area divided by frame spacing. Openings reduce plate mass uniformly.
 Brackets and welds each multiply the sum of net plate and framing mass.
@@ -263,7 +265,9 @@ need separate treatment.
 
 `elements` follows input order within type. `by_type` and `total` give gross
 area, masses and mass-weighted centres, positive forward from AP, starboard
-and above baseline. Write `result.svg` as UTF-8. Pass `result.to_register()`
+and above baseline. Write `result.svg` as UTF-8. Where no shell crosses the
+mid-length station the section view carries only its title, marked no hull
+section. Pass `result.to_register()`
 to `weight_control.rollup` or `write_register_csv`. The register uses point
 masses, so the export does not preserve distributed inertia.
 

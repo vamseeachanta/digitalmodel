@@ -200,3 +200,49 @@ def test_published_calculation_matches_script():
     page, svg = report()
     assert (DOCS / "hull-steel-weight.md").read_text(encoding="utf-8") == page
     assert len(ElementTree.fromstring(svg).findall(".//{*}path")) == 6
+
+
+def _shells(*boxes):
+    """Separate closed boxes (length, beam, depth, x, y), own vertex indices."""
+    vs, fs, n = [], [], 0
+    for length, beam, depth, x, y in boxes:
+        v, f = box_mesh(length, beam, depth)
+        vs.append(v + [x, y, 0])
+        fs.append(f + n)
+        n += len(v)
+    return np.vstack(vs), np.vstack(fs)
+
+
+@pytest.mark.parametrize(
+    "cross_x, deck_area",
+    [
+        # 2 * 72 * 12 + 576, one 12 x 48 cross pontoon.
+        ((0,), 2304),
+        # 2 * 72 * 12 + 2 * 576 around a 48 x 48 m opening, not 72 * 72.
+        ((-30, 30), 2880),
+    ],
+)
+def test_touching_pontoons_keep_each_shell_and_opening(cross_x, deck_area):
+    arrays = _shells(
+        (72, 12, 8, 0, -30),
+        (72, 12, 8, 0, 30),
+        *[(12, 48, 8, x, 0) for x in cross_x],
+    )
+    result = takeoff(arrays, decks=[(4, PLATE)])
+    deck = result.by_type["internal_deck"]
+    assert deck.area_m2 == pytest.approx(deck_area)
+    assert deck.weight_t == pytest.approx(deck_area * 0.006 * RHO)
+    if cross_x == (0,):
+        # Shell 2 * 3072 + 2112 = 8256 m², 388.8576 t.
+        assert deck.weight_t == pytest.approx(108.5184)
+        assert result.total.weight_t == pytest.approx(497.3760)
+
+
+def test_separate_shells_without_midship_section_still_weigh():
+    # Two 10 x 6 x 3 boxes at x = -6 and +6: 2 * 216 m², no hull at x = 0.
+    result = takeoff(_shells((10, 6, 3, -6, 0), (10, 6, 3, 6, 0)))
+    assert result.total.area_m2 == pytest.approx(432)
+    assert result.total.weight_t == pytest.approx(20.3472)
+    svg = ElementTree.fromstring(result.svg)
+    assert "x = 0 m · no hull section" in result.svg
+    assert len(svg.findall(".//{*}path")) == 1  # deck plan outline only
