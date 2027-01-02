@@ -1,0 +1,1 @@
+- Free spans: `seabed_span_fatigue_screen_case` runs the VIV fatigue screen of a single span on the seabed with the Leff frequencies (DNV-RP-F105, February 2006, Sec. 6.7.2 and Table 6-1) and the Sec. 6.7.5 unit stress amplitude with the Table 6-1 C4, larger of shoulder and mid-span (#7298).
