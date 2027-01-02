@@ -1,0 +1,39 @@
+{
+  "basename": "weather_window",
+  "atlas_id": "a9b3493406de",
+  "physics": "linear",
+  "response": "operability_pct",
+  "axes": [
+    {
+      "name": "hs_limit_m",
+      "scale": "linear",
+      "grid": [
+        2.0,
+        2.15,
+        2.25,
+        2.27,
+        2.32,
+        2.36,
+        2.5,
+        2.73,
+        2.8,
+        2.86,
+        3.0,
+        3.5,
+        4.0
+      ]
+    },
+    {
+      "name": "required_window_hours",
+      "scale": "linear",
+      "grid": [
+        12.0,
+        24.0,
+        36.0,
+        48.0,
+        60.0,
+        72.0
+      ]
+    }
+  ]
+}
