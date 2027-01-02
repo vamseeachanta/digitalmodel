@@ -17,7 +17,7 @@ from digitalmodel.solvers.orcaflex.yaml_validator import (
     OrcaFlexYAMLValidator,
     Severity,
     ValidationResult,
-    _source_unit_selectors,
+    _source_assignments,
     validate_orcaflex_yaml,
 )
 
@@ -61,9 +61,9 @@ def _exact_repeat(text):
     np.ma.masked, float("nan"), None, np.timedelta64(1, "s"),
     np.datetime64("2026-12-30"), 1j,
 ])
-def test_unit_source_requires_yaml_text(raw):
+def test_assignment_source_requires_yaml_text(raw):
     with pytest.raises(TypeError, match="raw_text"):
-        _source_unit_selectors(raw)
+        _source_assignments(raw)
 
 
 @pytest.mark.parametrize("strict", [False, True])
