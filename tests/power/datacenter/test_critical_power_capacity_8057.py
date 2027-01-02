@@ -429,7 +429,8 @@ def test_screen_derated_2n_and_block_carry_boundary_load(load, topology, ratings
     assert screen["normal_shortfall_kw"] == 0.0
     assert screen["worst_single_failure"]["shortfall_kw"] == 0.0
     assert screen["concurrently_maintainable"] is True
-    assert screen["fault_tolerant"] is True
+    # #8074 follow-up: a block design lists its transfer switch, so only 2N passes.
+    assert screen["fault_tolerant"] is (topology == "2N")
 
 
 def test_screen_derated_numpy_types_agree():

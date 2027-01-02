@@ -1,0 +1,1 @@
+- The critical power screen (#8057, follow-up to #8074) now requires concurrent maintainability and no listed single point of failure for fault tolerance. The transfer switch prevents a block-redundant design from passing. The revision Y power report records the updated source digest. Its worked results are unchanged.

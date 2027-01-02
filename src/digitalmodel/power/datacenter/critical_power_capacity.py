@@ -8,9 +8,11 @@ Method
 ------
 - Usable rating of each path or module is its rating times the product of the
   user's derating factors (each in (0, 1]). The example 0.8 = 1/1.25 is an
-  assumed equipment derating, applied only if supplied. The feeder provisions
-  of NEC (NFPA 70, 2020) 215.2(A)(1) and 215.3 and their applicability to
-  equipment ratings have not been verified.
+  assumed equipment derating, applied only if supplied. It models 125 %
+  continuous-load sizing for equipment not listed for 100 % continuous
+  operation. The assumed feeder clauses in NEC (NFPA 70, 2020) are
+  215.2(A)(1) and 215.3. Their wording and applicability to equipment
+  ratings have not been verified.
 - Topologies (Uptime Institute Tier concepts, cited by concept only:
   concurrent maintainability and fault tolerance):
 
@@ -29,8 +31,10 @@ Method
 - Worst single failure: each path, module or block is taken out in turn; the
   shortfall is the load not carried. Concurrent maintainability (capacity view)
   passes when every single removal leaves no shortfall. Fault tolerance
-  (capacity view) passes when that holds and no shared output bus exists
-  (2N, block redundant). Decimal inputs are compared exactly, so the worst
+  (capacity view) passes when that holds and ``single_points_of_failure`` is
+  empty, so the flag and the list come from one rule. The shared output bus
+  of N and N+k and the transfer switch of each active block of a block
+  redundant design are always listed, so only 2N can pass. Decimal inputs are compared exactly, so the worst
   unit is the true largest shortfall whatever the order of the ratings; a
   shortfall within one float step of roundoff counts as zero (see
   ``_carries_load``).
@@ -41,8 +45,9 @@ Method
   unit out) and ``utilisation`` the highest load-to-usable ratio among them.
 - ``power_path_availability``: capacity-outage probability table built by
   adding one two-state unit at a time (Billinton and Allan, Reliability
-  Evaluation of Power Systems, 2nd ed., 1996, Chapter 2, capacity outage
-  probability table); loss-of-load probability is the probability that the
+  Evaluation of Power Systems, 1996, Chapter 2 "Generating capacity - basic
+  probability methods", pp. 18-82, by its Crossref record; the edition and
+  the table clause are assumed); loss-of-load probability is the probability that the
   available capacity is below the load.
 
 Not established by this module: failure and forced-outage data (IEEE 493
@@ -81,11 +86,15 @@ NOTICE = (
 REFERENCES = [
     "Uptime Institute Tier Standard: Topology, concepts of concurrent maintainability "
     "and fault tolerance (assumed topology, edition and clause not established)",
-    "NEC (NFPA 70), 2020 edition, 215.2(A)(1) and 215.3: feeder provisions and "
-    "applicability unverified (assumed equipment derating 0.8 = 1/1.25). Article 645 (information technology equipment) "
+    "NEC (NFPA 70), 2020 edition, assumed feeder clauses 215.2(A)(1) and 215.3. "
+    "Wording and applicability unverified (assumed equipment derating "
+    "0.8 = 1/1.25 for 125 % continuous-load sizing). "
+    "Article 645 (information technology equipment) "
     "and Article 708 (critical operations power systems) cited by article only",
-    "Billinton and Allan, Reliability Evaluation of Power Systems, 2nd ed. (1996), "
-    "Chapter 2: capacity outage probability table and loss-of-load probability",
+    "Billinton and Allan, Reliability Evaluation of Power Systems (Springer US, 1996), "
+    "Chapter 2, Generating capacity - basic probability methods, pp. 18-82, "
+    "doi:10.1007/978-1-4899-1860-4_2: capacity outage probability table and "
+    "loss-of-load probability (assumed: 2nd edition and table clause not confirmed)",
     "Capacity-outage check: pwsyseng revision 459d869f, lesson 18, sections 1–3, "
     "cells 18_adequacy-004 and 18_adequacy-008 (WSCC9 teaching case)",
     "Unit unavailability assumed from user inputs. IEEE Std 493-2007 failure-rate "
@@ -370,7 +379,8 @@ def critical_power_capacity_screen(
         )
 
     maintainable = ws == 0 and normal_short == 0
-    fault_tolerant = maintainable and kind in ("2N", "block")
+    # One rule: no single listed failure may drop critical load.
+    fault_tolerant = maintainable and not spofs
     if kind == "parallel" and k:
         firm = sum(sorted(usable)[:-k])
         if not _carries_load(firm, load):

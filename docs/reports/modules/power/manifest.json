@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "81d16e0d5bacf9801d2c17ba5345a175ac6b99257b58643fe5177ce529f55623",
     "changes.json": "e2822afb4d84c89a36d16b0439dc9e2741cca1f13e4822e7c9e344a85d808134",
-    "index.html": "308ef37aa0ba7d0d8ac0fbc5a0f120bfb6f9c3b8e8cad8afa0897f33249fec26",
+    "index.html": "e3c8d31712c2ac9fb22bbdd0cc65104ea0f776c66f946ed815753cac3fc5da4a",
     "results.json": "2d1fad717e28afc098b5eba53a72844afc009ef0642df4f940ecf36865ad45a6"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -15,7 +15,7 @@
     "src/digitalmodel/power/analysis/load_flow.py": "905e139a3b17821ccc631ffd3d4dc88780e257d0cdadd848a078063596f110d1",
     "src/digitalmodel/power/commissioning/test_sequence_validator.py": "923e82ea0da27c800ccd98f84f18e8a78f84418929decbb2dd1ccec986eaa7db",
     "src/digitalmodel/power/datacenter/campus_economics.py": "c39f388718d1c7245f78eff40c4c05dc499711a9aca4802f614c65f0239805fc",
-    "src/digitalmodel/power/datacenter/critical_power_capacity.py": "31a8b16e4d313e84151d17d323676907d97330e082eee4ba36516533b6aba8a4",
+    "src/digitalmodel/power/datacenter/critical_power_capacity.py": "4b7cbbba052aacdfb884cd1bcfb2d8b680b1f72eff6421ebe93a725a68cff9fd",
     "src/digitalmodel/power/datacenter/topology.py": "63a943ef86ef247f2806a5fb78343b7aa2244aa8199b2b4fb98b097e43721e61",
     "src/digitalmodel/power/datacenter/validator.py": "e28ee57121748cf8ed32005bd53e2a06b40b03cd8bbbea9d554dfe4a29107e8a",
     "src/digitalmodel/power/microgrid/bess_controller.py": "09707452856c643804c8be7e465e3dc52c6f7ab70397d5e26952966e386432d1",
