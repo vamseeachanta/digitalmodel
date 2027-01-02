@@ -68,6 +68,27 @@ stop the batch. Dependency/import failures also stop the batch rather than being
 misrepresented as individual model failures. Failed output is diagnostic only;
 only cases with generation PASS may be supplied to a later native batch.
 
+## Prepare launcher inputs
+
+Before the separately authorized run, check a saved generation manifest against
+the source and generated files and export the eligible cases.
+
+```bash
+PYTHONPATH=src uv run python scripts/attestation_manifest.py \
+  --solver-version "${ATTESTATION_SOLVER_VERSION:?}" \
+  --input-manifest "$TMPDIR/attestation-manifest.json" \
+  --generated-root "$TMPDIR/attestation-generated" \
+  --manifest "$TMPDIR/attestation-checked.json" \
+  --launcher-inputs "$TMPDIR/launcher-inputs.json"
+```
+
+The checked manifest retains all cases. The launcher JSON contains the requested
+`solver_version` and a `cases` list in manifest order. Each generation PASS
+contributes its `case_id`, relative `master`, `source_sha256` and complete `files`
+digest map. The export excludes previous native outcomes. An unknown generation
+status or an empty batch stops export. Keep all outputs outside the generated
+root and supply `--results` only in a separate reconciliation step.
+
 ## Stored native-result contract
 
 A later, separately authorized native runner will consume only generation-PASS

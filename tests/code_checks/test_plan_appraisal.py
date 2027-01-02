@@ -129,7 +129,7 @@ def test_empty_load_cases_rejected():
 
 def test_unsupported_code_fails_closed():
     packet = _packet()
-    packet["code"] = "AISC-360"
+    packet["code"] = "AASHTO-LRFD"
     with pytest.raises(ValueError, match="unsupported code"):
         run_appraisal(packet)
 
