@@ -43,8 +43,8 @@ resampling of t squared gives roll bias -3/7, worked by hand. F22 is fixed
 (`min_overlap_samples` shall be an integer >= 1); F23 (NaN residuals without
 a warning) stays open.
 
-Revision K fixes F23: `overlap_error` drops a non-finite measured or forecast
-sample from its DOF and counts it in `dropped_samples`. With the heave sample
+Revision K fixes F23: `overlap_error` drops an aligned pair with a non-finite
+measured or resampled forecast value and counts it in `dropped_samples`. With the heave sample
 at 5 s lost, the heave bias is 33 / 6 = 5.5 m and the RMSE sqrt(209.5 / 6),
 worked by hand.
 
@@ -91,3 +91,5 @@ calculation against `results.json`, a byte-identical rebuild and the manifest.
 ## Continual improvement
 
 Compare sampled crossing times with higher-rate measurements to quantify missed peaks.
+
+Compare directional responses with measured motions over a range of wave headings.
