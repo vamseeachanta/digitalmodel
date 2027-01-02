@@ -242,3 +242,38 @@ def test_non_string_grade_names_raise_instead_of_returning_a_value(name):
     for query in (smts_mpa, smys_mpa):
         with pytest.raises((AttributeError, KeyError, TypeError)):
             query(name)
+
+
+def test_materials_package_does_not_export_superseded_grade_tables():
+    import digitalmodel.materials as materials
+
+    retired = {
+        "legacy_smys_table_mpa",
+        "legacy_pipe_db_grades_mpa",
+        "legacy_pipe_db_grades_pa",
+        "legacy_riser_pipe_grades_mpa",
+        "legacy_pipeline_material_library_mpa",
+    }
+    assert retired.isdisjoint(vars(materials))
+    assert retired.isdisjoint(materials.__all__)
+
+
+def test_former_legacy_table_consumers_import_and_use_canonical_x52():
+    """The five retired exports had these consumers (#1089 map rows 3-7)."""
+    from digitalmodel.asset_integrity.pipeline_skill import SMYS_TABLE
+    from digitalmodel.data_systems.data_procurement.riser.database_clients.pipe_db_client import (
+        PipeSpecificationClient,
+    )
+    from digitalmodel.orcaflex.riser_config import PIPE_GRADES
+    from digitalmodel.structural.analysis.wall_thickness_parametric import API_5L_GRADES
+    from digitalmodel.subsea.pipeline.pipeline_pressure import MATERIAL_LIBRARY
+
+    # Canonical X52: ISO L360 yield 360 MPa, PSL2 tensile 460 MPa.
+    assert SMYS_TABLE["X52"] == 360.0
+    assert PipeSpecificationClient.API_5L_GRADES["X52"] == {
+        "yield_strength": 360.0,
+        "tensile_strength": 460.0,
+    }
+    assert API_5L_GRADES["X52"] == {"smys": 360.0e6, "smts": 460.0e6}
+    assert (PIPE_GRADES["X52"]["smys_mpa"], PIPE_GRADES["X52"]["smts_mpa"]) == (360.0, 460.0)
+    assert (MATERIAL_LIBRARY["X52"].SMYS, MATERIAL_LIBRARY["X52"].SMTS) == (360.0, 460.0)

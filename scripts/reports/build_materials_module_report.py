@@ -64,6 +64,13 @@ CHANGES = [{
         "OD and scheduled wall and stores the tabulated dimensions. The NPS "
         "key remains exact. The worked example and wall sweep are unchanged."
     ),
+}, {
+    "revision": "F", "date": "2026-12-30",
+    "change": (
+        "The materials package no longer exports the historical MPa and Pa "
+        "grade tables (#1147). Use smys_mpa and smts_mpa or their Pa equivalents. "
+        "The psi dictionaries and calculated results are unchanged."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in ("__init__.py", "grades.py", "line_pipe.py")
@@ -77,7 +84,6 @@ SOURCES = [
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
-_ADAPTER = ("-", "Legacy strength dict snapshot, kept verbatim for zero-change routing (issue 1089).")
 INVENTORY = {
     "MaterialGrade": ("Name, standard, SMYS and SMTS [MPa], E [MPa], ν, ρ [kg/m³].",
                       "Frozen grade record with psi views."),
@@ -95,11 +101,6 @@ INVENTORY = {
     "smts_pa": ("Grade name; psl.", "SMTS [Pa]."),
     "legacy_smys_psi_dict": ("-", "SMYS [psi] = grade number × 1000 for X42 to X80."),
     "legacy_smts_psi_dict": ("-", "PSL2 SMTS [psi], rounded to 100 psi, X42 to X80."),
-    "legacy_smys_table_mpa": _ADAPTER,
-    "legacy_pipe_db_grades_mpa": _ADAPTER,
-    "legacy_pipe_db_grades_pa": _ADAPTER,
-    "legacy_riser_pipe_grades_mpa": _ADAPTER,
-    "legacy_pipeline_material_library_mpa": _ADAPTER,
     "MPA_PER_PSI": ("-", "1 / 145.0377 MPa per psi."),
     "PSI_PER_MPA": ("-", "145.0377 psi per MPa (finding F5)."),
     "LinePipe": ("OD and wall [in], an API 5L MaterialGrade, NPS, schedule.",
@@ -305,6 +306,8 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 </ul>
 <p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+<h3>Continual improvement</h3>
+<p>Check the package inventory and the units in the migration map whenever a grade lookup changes.</p>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"

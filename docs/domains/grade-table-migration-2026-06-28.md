@@ -4,10 +4,13 @@
 
 **Issue:** [#1089](https://github.com/vamseeachanta/digitalmodel/issues/1089) (EPIC #1080, Workstream B, Phase 2)
 **Date:** 2026-06-28
-**Current status** — Pipeline pressure sizing (row 7) now uses canonical yield
-and PSL2 tensile strengths (#1147). The exported
-`legacy_pipeline_material_library_mpa()` retains the historical values for
-reproducing earlier results.
+**Current status** — Rows 3–7 use the canonical yield strengths. Rows 4–7
+also use PSL2 tensile strengths (#1147). The package no longer exports the
+five historical MPa and Pa tables. Their definitions remain in
+`digitalmodel.materials.grades` pending cleanup. The two psi dictionaries
+retain their original conventions. The consumers moved to canonical lookups
+in #9091 (row 6), #9360 (rows 4 and 5) and #9385 (row 7); row 3 already
+used `smys_mpa`. None imports a retired export.
 
 ## Original migration (#1089)
 
@@ -29,6 +32,7 @@ to sign off **before** any value is converged.
 |---|---|---|
 | 1 | 2026-10-18 | Added the #2726 supersession note so historical conversion values are not treated as current product-level minima. |
 | 2 | 2026-12-29 | Marked pipeline pressure sizing as converged and identified the earlier strengths as historical (#1147). |
+| 3 | 2026-12-30 | Recorded the current lookups for rows 3–7 and retired the historical package exports (#1147). |
 
 ## Canonical reference (`materials.grades`, MPa)
 
@@ -57,14 +61,14 @@ API 5L / ISO 3183. `smys_mpa` = ISO L-grade; `smts_mpa` = PSL2 min;
 
 ## Migration map (consumer -> view)
 
-| # | Consumer (constant) | Unit | View added | Kind |
+| # | Consumer (constant) | Unit | Current lookup | Kind |
 |---|---------------------|------|------------|------|
 | 1 | `asset_integrity/corroded_pipe.py` `SMYS_PSI` | psi | `legacy_smys_psi_dict()` | canonical-derived (grade-ksi×1000) |
 | 2 | `asset_integrity/dnv_rp_f101.py` `SMTS_PSI` | psi | `legacy_smts_psi_dict()` | canonical-derived (PSL2→psi, round 100) |
-| 3 | `asset_integrity/pipeline_skill.py` `SMYS_TABLE` | MPa | `legacy_smys_table_mpa()` | legacy-preserved (US-customary SMYS) |
-| 4 | `data_systems/.../pipe_db_client.py` `API_5L_GRADES` | MPa | `legacy_pipe_db_grades_mpa()` | legacy-preserved |
-| 5 | `structural/analysis/wall_thickness_parametric.py` `API_5L_GRADES` | Pa | `legacy_pipe_db_grades_pa()` | legacy-preserved (= #4 ×1e6) |
-| 6 | `orcaflex/riser_config.py` `PIPE_GRADES` | MPa | `legacy_riser_pipe_grades_mpa()` | legacy-preserved (E/ρ canonical) |
+| 3 | `asset_integrity/pipeline_skill.py` `SMYS_TABLE` | MPa | `smys_mpa(name)` | converged (#1147) |
+| 4 | `data_systems/.../pipe_db_client.py` `API_5L_GRADES` | MPa | `smys_mpa(name)`, `smts_mpa(name, psl="PSL2")` | converged (#1147) |
+| 5 | `structural/analysis/wall_thickness_parametric.py` `API_5L_GRADES` | Pa | `smys_pa(name)`, `smts_pa(name, psl="PSL2")` | converged (#1147) |
+| 6 | `orcaflex/riser_config.py` `PIPE_GRADES` | MPa | `smys_mpa(name)`, `smts_mpa(name, psl="PSL2")` | converged (#1147) |
 | 7 | `subsea/pipeline/pipeline_pressure.py` `MATERIAL_LIBRARY` | MPa | `smys_mpa(name)`, `smts_mpa(name, psl="PSL2")` | converged (#1147) |
 | 8 | `solvers/orcaflex/.../linetype_builder.py` `MATERIAL_PROPERTIES` (`DNVSTF101Fy`) | kN/m² | `smys_kn_m2()` | canonical-derived (ISO SMYS ×1000) |
 
@@ -90,7 +94,7 @@ drift on the low grades (358 vs 359; 413 vs 414; 482 vs 483).
 | X80   | 555 | **552** | **552** | **552** | —   | —   | −3 MPa (−0.54%) |
 | X100  | 690 | 690 ✓ | —   | —   | —   | —   | 0 |
 
-Bold = diverges from canonical and is preserved as legacy. ✓ = already canonical.
+Bold marks historical differences. A ✓ marks values that already matched.
 
 ## Historical deltas — SMTS (specified minimum tensile)
 
@@ -111,8 +115,8 @@ dnv_rp_f101 `SMTS_PSI` (psi) = canonical PSL2 → psi rounded to nearest 100 psi
 
 ## Original convergence plan (#1089)
 
-This plan records the proposals at migration. Row 7 has since converged
-on canonical yield and PSL2 tensile strengths (#1147). The historical
+This plan records the proposals at migration. Rows 3–7 have since adopted canonical
+yield and, where used, PSL2 tensile strengths (#1147). The historical
 PSL1 targets below were superseded by #2726.
 
 All deltas are small (≤ ~1.1%) and engineering-conservative (legacy values are
@@ -133,5 +137,4 @@ approved the move to canonical strengths.
 
 ## Continual improvement
 
-Record each remaining consumer's product level and update its worked examples
-when it switches to canonical strengths.
+Check new grade consumers against the matrix for their units and product level.
