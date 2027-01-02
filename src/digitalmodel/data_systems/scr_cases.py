@@ -70,6 +70,12 @@ two semisubmersible and one FPSO case; and the FPSO study case of Ogbeifun et
 al. 2021, Table 2, which gives a nominal size and no OD). Those rows hold no
 line length, coating or soil, so they are not expanded into case specs.
 
+``cited_field_installation_ranges`` reads cited study ranges (water depth,
+nominal size, hosts, riser types) from the named-field installations in
+``data/scr_field_installations`` (MMS TA&R project 572, 2007: an Auger TLP
+row at 871.728 m and an Independence Hub semisubmersible row at 2438.4 m);
+wall thickness and hang-off angle are not established there.
+
 ``touchdown_bearing_factor`` gives the touchdown backbone bearing factor
 ``Np = F/(c_h D) = a (h/D)^b`` (Eq. 4), capped for trench width by Eqs. 5 to 8,
 from ``data/scr_touchdown_soil`` (a 2006 MMS project 510 report). Table 1 of
@@ -82,7 +88,7 @@ from vertical in MMS TA&R project 572 (2007, page 24, section 7.2). The
 Orcina A05 semisubmersible rows (7 deg, vessel axes) lie 1 deg below the
 range. The screen sets no design limit.
 
-Not covered (see #7289): as-built field configurations, TLP hosts,
+Not covered (see #7289): as-built field geometry (wall, hang-off, length), TLP host geometry,
 site soil at a named field, ranges wider than those design bases, and in the modular writer
 current, vessel motions and the tapered stress-joint row (the source table
 holds two points of the profile, and the shape between them is not
@@ -681,6 +687,71 @@ def cited_design_basis_ranges(
         "hang_off_row_count": len(angles),
         "host_types": tuple(sorted({r["host_type"] for r in rows})),
         "row_count": len(rows),
+    }
+
+
+def _label(name: str, value: Any) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise TypeError(f"{name} must be non-empty text, got {value!r}")
+    return value
+
+
+def cited_field_installation_ranges(rows) -> dict[str, Any]:
+    """Cited study ranges over named-field SCR installations (#7289).
+
+    ``rows`` are the result of
+    :func:`digitalmodel.data_systems.engineering_databases.load_scr_field_installations`
+    (MMS TA&R project 572, 2007: Auger TLP and Independence Hub). Returns
+    ``water_depth_m`` ``(minimum, maximum)`` over all rows, each depth finite
+    and positive; ``nominal_size_in`` over the ``nominal_size_row_count``
+    rows that give a size (finite and positive), or ``None`` if none does;
+    the sorted distinct ``host_types``, ``riser_types``, ``fields`` and
+    non-null ``top_terminations``; and ``row_count``. Wall thickness and
+    hang-off angle are listed in ``not_established``: the report gives
+    neither. The rows are not changed.
+
+    Raises:
+        TypeError: ``rows`` is not a sequence of mappings, a number is not a
+            real scalar (booleans, text, complex, dates and masked values
+            included), or a host type, riser type or field is not non-empty
+            text.
+        ValueError: no row, a missing water depth, or a number that is not
+            finite and positive.
+    """
+    if isinstance(rows, (str, bytes, dict)) or rows is None:
+        raise TypeError("rows must be a sequence of row mappings")
+    rows = list(rows)
+    if not rows:
+        raise ValueError("cited_field_installation_ranges needs at least one row")
+    depths, sizes = [], []
+    hosts, risers, fields, tops = set(), set(), set(), set()
+    for r in rows:
+        if not isinstance(r, dict):
+            raise TypeError(f"each row must be a mapping, got {r!r}")
+        if "water_depth_m" not in r:
+            raise ValueError(f"row {r.get('id')!r} has no water_depth_m")
+        depths.append(validate.positive("water_depth_m", r["water_depth_m"]))
+        if r.get("nominal_size_in") is not None:
+            sizes.append(validate.positive("nominal_size_in", r["nominal_size_in"]))
+        hosts.add(_label("host_type", r.get("host_type")))
+        risers.add(_label("riser_type", r.get("riser_type")))
+        fields.add(_label("field", r.get("field")))
+        if r.get("top_termination") is not None:
+            tops.add(_label("top_termination", r["top_termination"]))
+    return {
+        "water_depth_m": (min(depths), max(depths)),
+        "nominal_size_in": (min(sizes), max(sizes)) if sizes else None,
+        "nominal_size_row_count": len(sizes),
+        "host_types": tuple(sorted(hosts)),
+        "riser_types": tuple(sorted(risers)),
+        "top_terminations": tuple(sorted(tops)),
+        "fields": tuple(sorted(fields)),
+        "row_count": len(rows),
+        "not_established": {
+            "wall_thickness_m": "not established: MMS TA&R 572 gives no wall thickness",
+            "hang_off_angle_from_vertical_deg":
+                "not established: MMS TA&R 572 gives no hang-off angle",
+        },
     }
 
 
