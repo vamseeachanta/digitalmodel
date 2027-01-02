@@ -137,6 +137,9 @@ def solve_py_pile(length, EI, curves, head_shear=0.0, head_moment=0.0, n_steps=1
     out = _run_worker(job)
     deflection = np.array(out["deflection"], dtype=float)
     rotation = np.array(out["rotation"], dtype=float)
+    if not deflection.shape == rotation.shape == z.shape:
+        raise RuntimeError(f"OpenSees result must hold {z.size} deflection and rotation values, "
+                           f"got shapes {deflection.shape} and {rotation.shape}")
     if not (np.isfinite(deflection).all() and np.isfinite(rotation).all()):
         raise RuntimeError("OpenSees result is not finite")
     p = np.array([c.resistance_at(float(y)) for c, y in zip(curves, deflection)])

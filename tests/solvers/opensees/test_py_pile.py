@@ -199,3 +199,29 @@ def test_worker_timeout_refuses_bad_values(bad):
 
     with pytest.raises((TypeError, ValueError)):
         py_pile._run_worker({}, timeout=bad)
+
+
+@pytest.mark.parametrize("rotation", [[0.0, 0.0], [], [0.0] * 4, [[0.0, 0.0, 0.0]]])
+def test_a_worker_reply_of_the_wrong_length_is_refused(monkeypatch, rotation):
+    """The second reader's s3 point 2: rotation must hold n + 1 values.
+
+    The stand-in deflection balances H = 1 kN: 1e4 x (0.5 x 2e-4) = 1 kN, torque 0.
+    """
+    from digitalmodel.solvers.opensees import py_pile
+
+    monkeypatch.setattr(py_pile, "_run_worker", lambda job, timeout=600.0: {
+        "deflection": [2e-4, 0.0, 0.0], "rotation": rotation})
+    spring = Curve((0, 1), (0, 10000), "kN/m", True)
+    with pytest.raises(RuntimeError, match="values"):
+        solve_py_pile(2, 100000, [spring] * 3, head_shear=1)
+
+
+@pytest.mark.parametrize("deflection", [[1e-4, 0.0], [], [1e-4, 5e-5, 0.0, 0.0]])
+def test_a_worker_deflection_of_the_wrong_length_is_refused(monkeypatch, deflection):
+    from digitalmodel.solvers.opensees import py_pile
+
+    monkeypatch.setattr(py_pile, "_run_worker", lambda job, timeout=600.0: {
+        "deflection": deflection, "rotation": [0.0, 0.0, 0.0]})
+    spring = Curve((0, 1), (0, 10000), "kN/m", True)
+    with pytest.raises(RuntimeError, match="values"):
+        solve_py_pile(2, 100000, [spring] * 3, head_shear=1)
