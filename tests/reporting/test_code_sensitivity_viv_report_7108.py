@@ -38,7 +38,7 @@ def assert_viv_oracle(vv):
             assert r["effective_mass_kgm"] == pytest.approx(M_E, rel=1e-12)
             assert r["characteristic_ks"] == pytest.approx(KS, rel=1e-12)
             assert r["reduced_velocity"] == pytest.approx(VR, rel=1e-12)
-    # pi^2 against the module's 9.87: 3.3e-5 on the frequency.
+    # Replacing 9.87 with pi^2 lowers the frequency by about 4.19234e-5 Hz.
     assert vv["fn_with_pi_squared_hz"] / FN == pytest.approx(math.pi**2 / 9.87, rel=1e-12)
     # F105 IL: Ks / gamma_k = 0.1965 < 0.4, so onset 1.0 / 1.1; C205 IL onset 1.0, unfactored.
     assert KS / 1.3 < 0.4
@@ -95,6 +95,10 @@ def test_added_mass_dropped_fails_viv_oracle():
 
 def test_report_shows_revision_j():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
+    delta_hz = FN * (1 - math.pi**2 / 9.87)
+    assert f"{FN:.12f} Hz" in text
+    assert f"{FN - delta_hz:.12f} Hz" in text
+    assert f"{delta_hz:.10f} Hz lower" in text
     assert "5.9 Free-span VIV onset (revision J)" in text and "Table 23." in text
     assert "viv.py</code> (revision J)" in text
     assert "F8, fixed." in text

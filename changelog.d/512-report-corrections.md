@@ -1,0 +1,1 @@
+- The LNG train report rejects blank destinations. The hull-girder report reads UTF-8 inputs across platforms. The code sensitivity report separates the two causes of the plate spread, qualifies the C201 clause and corrects the free-span frequency difference.

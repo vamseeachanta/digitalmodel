@@ -253,6 +253,7 @@ def test_outputs_are_lf_when_the_platform_newline_is_crlf(tmp_path, monkeypatch)
     ``Path.write_text`` without ``newline=`` translates ``\\n`` to CRLF on
     Windows. The wrapper below applies that translation on every platform, so
     any output written without ``newline="\\n"`` is caught here.
+    Simulate a CP1252 default encoding for reads on the same platform.
     """
     original = Path.write_text
 
@@ -261,6 +262,12 @@ def test_outputs_are_lf_when_the_platform_newline_is_crlf(tmp_path, monkeypatch)
             data, newline = data.replace("\n", "\r\n"), ""
         return original(self, data, encoding=encoding, errors=errors, newline=newline)
 
+    read = Path.read_text
+
+    def windows_read_text(self, encoding=None, **kwargs):
+        return read(self, encoding=encoding or "cp1252", **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", windows_read_text)
     monkeypatch.setattr(Path, "write_text", windows_write_text)
     module = builder()
     module.build(tmp_path)

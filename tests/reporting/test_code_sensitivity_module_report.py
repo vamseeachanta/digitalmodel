@@ -8,6 +8,7 @@ import importlib.util
 import json
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -363,7 +364,7 @@ def assert_plate_oracle(data):
     assert [rows[c]["verdict"] for c in (CN301, C201)] == [False, True]
     close(p["spread_ratio"], h[CN301] / h[C201])
     assert p["most_onerous_code"] == CN301 and p["verdict_changes"] is True
-    # The two slenderness values differ only by 0.525 against sqrt(3 (1 - nu^2)) / pi = 0.525935.
+    # The slenderness coefficients are 0.525 and sqrt(3 (1 - nu^2)) / pi.
     close(rows[CN301]["reduced_slenderness"] / rows[C201]["reduced_slenderness"],
           (3.0 * 0.91) ** 0.5 / 3.141592653589793 / 0.525)
     assert [s["breadth_over_thickness"] for s in p["sweep"]] == [40.0, 53.333333, 80.0]
@@ -384,6 +385,98 @@ def test_committed_plate_results_match_hand_calculation():
     assert "5.8 Unstiffened plate in longitudinal compression (revision I)" in text
     assert "Table 21." in text and "Table 7d." in text
     assert "plate_buckling.py</code> (revision I)" in text
+
+
+def test_plate_spread_includes_slenderness():
+    h = plate_hand()
+    # At the same slenderness above 1, the Note resistance is fy / (sqrt(2) * lambda_p).
+    shared = h["cx"] * 2**0.5 * h["lambda_p"]
+    assert shared == pytest.approx(1.143957703)
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert f"same slenderness gives a spread of {shared:.6f}" in text
+    assert f"different slenderness coefficients raise it to {h[CN301] / h[C201]:.6f}" in text
+    assert "formula alone" not in text
+
+
+def test_plate_clause_is_assumed():
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    revision = next(c["change"] for c in changes if c["revision"] == "I")
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    example = text.split("<h3>5.8 ")[1].split("<h3>5.9 ")[0]
+    for section in (revision, example):
+        assert "C201 Sec. 6.2 (assumed" in section
+
+
+def test_revision_r_records_both_report_corrections():
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    (revision,) = [c for c in changes if c["revision"] == "R"]
+    assert "revision I" in revision["change"] and "section 5.8" in revision["change"]
+    assert "frequency" in revision["change"] and "section 5.9" in revision["change"]
+    assert revision["change"] in (REPORT / "index.html").read_text(encoding="utf-8")
+
+
+def test_plate_example_uses_the_unrounded_breadth_ratio():
+    plate = plate_hand()
+    factor = plate["sigma_e"] * (800 / 15) ** 2
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert f"{factor:,.1f} &times; 3.515625" in text
+    assert "0.525 &times; (800 / 15)" in text
+
+
+@pytest.mark.parametrize("value", [
+    True, np.bool_(True), np.ma.masked, np.ma.array(1.0, mask=True),
+    np.nan, np.inf, None, np.timedelta64(1, "D"), np.datetime64("2027-01-01"),
+    1 + 0j, "1.2x", 0, -1,
+])
+def test_render_refuses_invalid_plate_and_frequency_operands(value):
+    report = builder()
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    plate, viv = data["plate_buckling"], data["viv"]
+    chosen = next(r for r in viv["in_line"]["codes"] if r["code"] == viv["chosen_code"])
+    for record, key in [
+        (plate, "spread_ratio"),
+        *((row, "reduced_slenderness") for row in plate["codes"]),
+        (chosen, "natural_frequency_hz"),
+        (viv, "fn_with_pi_squared_hz"),
+    ]:
+        original = record[key]
+        record[key] = value
+        with pytest.raises((TypeError, ValueError), match=key):
+            report.render(data)
+        record[key] = original
+
+
+@pytest.mark.parametrize("code", [CN301, C201])
+def test_shared_spread_requires_both_slendernesses_at_least_one(code):
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    rows = {row["code"]: row for row in data["plate_buckling"]["codes"]}
+    rows[code]["reduced_slenderness"] = 0.99
+    with pytest.raises(ValueError, match="reduced_slenderness"):
+        builder().render(data)
+
+
+def test_render_refuses_a_spread_below_one():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    data["plate_buckling"]["spread_ratio"] = 0.99
+    with pytest.raises(ValueError, match="spread_ratio"):
+        builder().render(data)
+
+
+def test_render_refuses_a_frequency_increase_described_as_a_drop():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    data["viv"]["fn_with_pi_squared_hz"] = 2
+    with pytest.raises(ValueError, match="frequency drop"):
+        builder().render(data)
+
+
+def test_shared_spread_at_unit_slenderness_accepts_numpy_integers():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    plate = data["plate_buckling"]
+    for row in plate["codes"]:
+        row["reduced_slenderness"] = np.int32(1)
+    text = builder().render(data)
+    assert f"same slenderness gives a spread of {plate['spread_ratio']:.6f}" in text
+    assert all(isinstance(r["reduced_slenderness"], np.int32) for r in plate["codes"])
 
 
 def test_api_replay_matches_plate_hand_calculation():
