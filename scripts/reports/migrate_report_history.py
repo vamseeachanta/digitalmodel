@@ -20,7 +20,9 @@ conflicts): for every report main builds at read time,
     gives them the next letters after main's rows, and the PR's reviewed
     revision goes into its last new row, unless main moved it too. A builder that still conflicts keeps
     Git's markers and is listed;
-  * README.md is rebuilt from the merged builder when that builder is clean.
+  * README.md is rebuilt from the merged builder when that builder is clean;
+  * a kit report that still commits its files and conflicts only in them is
+    rebuilt from the merged builder and sources.
   It prints what it resolved and exits 1 when conflicts remain.
 """
 import argparse
@@ -205,6 +207,39 @@ def resolve_builder(path, slug, tag):
     return True, f"{len(new_rows)} history row(s) added"
 
 
+def rebuild_committed(slug):
+    """Rebuild a kit report that still commits its files, when its inputs merged cleanly.
+
+    Its built files conflict only because both sides rebuilt them (digests,
+    pages); a build from the merged sources is the resolution. Refused when the
+    builder or a bound source is still unmerged, or the builder is not a kit one.
+    """
+    builder = f"scripts/reports/build_{slug}_module_report.py"
+    path = ROOT / builder
+    if not path.is_file() or "module_report_kit" not in path.read_text(encoding="utf-8"):
+        return False, "not a kit report"
+    left = set(unmerged())
+    sources = set()
+    for number in (2, 3):
+        text = stage(f"{MODULES}/{slug}/manifest.json", number)
+        if text:
+            try:
+                sources |= set(json.loads(text).get("sources", {}))
+            except json.JSONDecodeError:
+                return False, "manifest.json is not JSON on one side"
+    blocked = sorted(left & (sources | {builder, "scripts/reports/module_report_kit.py"}))
+    if blocked:
+        return False, f"inputs still conflict: {', '.join(blocked)}"
+    with tempfile.TemporaryDirectory() as scratch:
+        built = subprocess.run([sys.executable, str(path), "--scratch", scratch,
+                                "--output-dir", str(kit.report_dir(slug))], capture_output=True,
+                               env={**__import__("os").environ, "PYTHONPATH": str(ROOT / "src")})
+    if built.returncode:
+        return False, "rebuild failed: " + built.stderr.decode(errors="replace").strip()[-200:]
+    git("add", "--", f"{MODULES}/{slug}")
+    return True, "rebuilt from the merged builder and sources"
+
+
 def resolve():
     tag = pr_number()
     read_time = set()
@@ -233,6 +268,10 @@ def resolve():
                 rebuild_readme(parts[3])
                 git("add", path)
                 done.append(f"{path}: rebuilt from the merged builder")
+    for slug in sorted({p.split("/")[3] for p in unmerged()
+                        if p.startswith(MODULES + "/") and len(p.split("/")) == 5} - read_time):
+        ok, note = rebuild_committed(slug)
+        (done if ok else remaining).append(f"{MODULES}/{slug}: {note}")
     for line in done:
         print("resolved", line)
     left = [p for p in unmerged()]
