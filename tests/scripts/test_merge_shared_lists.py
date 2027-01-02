@@ -253,3 +253,36 @@ def test_record_text_matches_the_package_writer():
     assert merge.record_text(row).decode() == history.record_text(row)
     assert merge.record_text(row, "c.json").decode() == history.record_text(row, "c.json")
     assert merge.record_file(A) == history.record_path(A)
+
+
+def family_repo(repo, *paths):
+    root = Path(__file__).resolve().parents[2]
+    rules = repo / "config/ci/module-family-rules.json"
+    rules.parent.mkdir(parents=True)
+    rules.write_bytes((root / "config/ci/module-family-rules.json").read_bytes())
+    for path in paths:
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (repo / path).write_text("")
+    git(repo, "add", ".")
+
+
+def families(tests=None, version=1):
+    return json.dumps({"schema_version": version, "module_to_family": {},
+                       "test_file_to_family": tests or {}}).encode()
+
+
+def test_family_map_conflict_keeps_the_empty_derived_record(repo, monkeypatch):
+    from scripts.ci import generate_module_families as generator
+
+    paths = ["src/digitalmodel/fatigue/new.py", "src/digitalmodel/reporting/new.py", "tests/fatigue/test_new.py"]
+    family_repo(repo, *paths)
+    monkeypatch.setattr(generator, "tracked_paths", lambda root: paths)
+    rows = {"tests/fatigue/test_old.py": "structural"}
+    conflict(repo, merge.FAMILIES, families(rows), families({**rows, "tests/fatigue/test_new.py": "structural"}),
+             families(version=2))
+    data, proof = merge.families(repo, [git(repo, "show", f":{i}:{merge.FAMILIES}") for i in (1, 2, 3)])
+    assert json.loads(data) == generator.EMPTY_RECORD
+    # A wrong family a branch added is refused, not silently dropped.
+    wrong = families({**rows, "tests/fatigue/test_new.py": "subsea"})
+    with pytest.raises(ValueError, match="the rules give 'structural'"):
+        merge.families(repo, [families(rows), wrong, families(version=2)])

@@ -169,6 +169,38 @@ def apply_writes(root, writes):
         git(root, "add", "--", path)
 
 
+FAMILIES = "config/ci/module-families.json"
+
+
+def families(root, inputs):
+    """module-families.json rows are all derived from module-family-rules.json.
+
+    Every side must pass the generator's own checks against this checkout; the
+    result is the empty version-two record that --check requires on main.
+    """
+    from scripts.ci import generate_module_families as generator
+
+    rules = generator.load_rules(root / "config/ci/module-family-rules.json")
+    derived = generator.build_map(generator.tracked_paths(root), rules)
+    records = []
+    for label, data in zip(("base", "ours", "theirs"), inputs, strict=True):
+        record = json.loads(data, object_pairs_hook=generator.unique_object)
+        require(isinstance(record, dict) and record.get("schema_version") in (1, 2),
+                f"{label}: expected a family map of schema version 1 or 2")
+        records.append(record)
+    # A row a side added or changed is its assertion; it must agree with the rules.
+    # Rows for files the merge no longer tracks are dropped with the rest.
+    for label, record in zip(("ours", "theirs"), records[1:], strict=True):
+        for field in ("module_to_family", "test_file_to_family"):
+            before = records[0].get(field) or {}
+            for name, family in (record.get(field) or {}).items():
+                if before.get(name) != family and name in derived[field]:
+                    require(derived[field][name] == family,
+                            f"{label}: {name} is {family!r}, the rules give {derived[field][name]!r}")
+    data = generator.render(generator.EMPTY_RECORD).encode()
+    return data, "derived rows dropped; empty record"
+
+
 def union(parse, inputs):
     parts = [parse(data) for data in inputs]
     metadata, base = parts[0]
@@ -275,6 +307,7 @@ RULES = {
     "docs/README.md": ("union by report link", reports),
     # Union in the single-file layout; against the per-atlas layout, rows move to folders.
     "atlases/historical-provenance.json": ("union by manifest", atlases),
+    FAMILIES: ("keep the empty derived record", families),
     INVENTORY + ".json": ("regenerate capability_report_inventory.py", inventory),
     INVENTORY + ".html": ("regenerate capability_report_inventory.py", inventory_html),
     REGISTER + ".json": ("regenerate build_database_register.py", register),
@@ -380,6 +413,8 @@ def resolve(root, dry):
             if handler is atlases and any(split_layout(document(data)) for data in inputs[1:]):
                 data, proof, writes = split_atlases(root, inputs)
                 action = "move rows into atlas folders"
+            elif handler is families:
+                data, proof = families(root, inputs)
             elif handler in (reports, atlases):
                 data, proof = union(handler, inputs)
             elif handler is register:
