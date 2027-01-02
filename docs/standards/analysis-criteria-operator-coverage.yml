@@ -40,7 +40,7 @@
 # square_cylinder.py, wake_profiles.py, wall_skin_friction.py,
 # wave_excited_body_decay.py), solver step
 # guards (wave_tank.py:116), refinement-ratio input checks (kcs_step1.py:390) and the
-# resonance band choice (wave_excited_body_rao.py:237), which selects a limit.
+# resonance band choice (wave_excited_body_rao.py:257), which selects a limit.
 # orcaflex is enumerated by sub-package. mooring_tension_iteration also excludes the
 # line-length clamps (line_manager.py:126, :132, :278), which limit a step and set no verdict.
 # mooring_analysis also excludes the eigenvalue zero clamp (natural_periods.py:317),
@@ -146,8 +146,8 @@ rows:
       The value is a von Mises equivalent stress, which is non-negative, against a
       positive upper limit; the signed comparison is the magnitude comparison.
   - module: src/digitalmodel/solvers/calculix/elbow_response.py
-    line: 119
-    operator: "drop > tol (relative post-peak drop, (peak - last) / peak)"
+    line: 120
+    operator: "mom[-1] < limit (last moment below peak * (1 - tol); equal within rounding is no drop)"
     class: signed-by-design
     reason: >-
       One-sided criterion: only a fall below the peak shows a limit point; a rise
@@ -337,11 +337,13 @@ rows:
       floor, so a zero reference is NOT_EVALUATED (#8261)
     class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/validation/cylinder_stats.py
-    line: 99
+    line: 132
     operator: >-
-      abs(cd2 - cd1) < limit * abs(cd2) and abs(a2 - a1) < limit * abs(a2) (local relative change, settled cycles)
-    class: gap
-    follow_up: 8262
+      Criterion(operator=relative_error, comparator=<, limit settled_limit).evaluate(first half,
+      second half) for the mean Cd and the lift amplitude in _half_window_check; settled only
+      when both PASS; no denominator floor, so a zero second-half value is NOT_EVALUATED and
+      the window is not settled; records returned under criteria (#8262)
+    class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/validation/double_body_form_factor.py
     line: 375
     operator: >-
@@ -402,11 +404,13 @@ rows:
     class: gap
     follow_up: 8283
   - module: src/digitalmodel/solvers/openfoam/validation/wave_excited_body_rao.py
-    line: 278
+    line: 294
     operator: >-
-      rel_err <= band, rel_err = abs(rao_cfd - rao_ref) / rao_ref (local relative error, line 264)
-    class: gap
-    follow_up: 8286
+      Criterion(operator=relative_error, comparator=<=, limit RAO_SWEEP_BAND or
+      RAO_SWEEP_BAND_RESONANCE).evaluate(rao_cfd, rao_ref) in m/m in rao_band_check;
+      a non-finite CFD RAO is NOT_EVALUATED, a reference RAO not finite and > 0 is
+      refused; the record is returned under band_criterion (#8286)
+    class: shared-operator
   - module: src/digitalmodel/solvers/orcaflex/reporting/models/design_checks.py
     line: 20
     operator: within_limit(self.uc, 1.0) from digitalmodel.common.limits

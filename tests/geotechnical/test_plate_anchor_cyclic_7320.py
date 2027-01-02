@@ -1,13 +1,12 @@
 """Plate anchor cyclic loading factor and design resistance, DNV-RP-E302 (December 2002) (#7320).
 
-Hand values follow Sec. 3.2.5 Eqs. (3.11)-(3.13) and (3.16)-(3.19), pp. 9-10, Sec. 3.3
-Eqs. (3.20)-(3.24) with Table 3-1, pp. 10-11, and Eq. (2.2). The printed Eq. (3.13)
-reads "-05795" for the a2 slope and Eq. (3.16) "0543" in A; -0.5795 and 0.543 are the
-readings that reproduce Figures 3-4 and 3-5 (checked below).
+The equation readings, material factors and figure comparisons are assumptions
+pending direct verification. Hand values check the arithmetic of those assumptions.
 """
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.geotechnical.plate_anchor_cyclic import (
@@ -20,6 +19,7 @@ from digitalmodel.geotechnical.plate_anchor_cyclic import (
     minimum_plate_depth,
     ocr_adjustment_factor,
     ocr_from_strength_ratio,
+    partial_factors,
     plate_anchor_design_check,
     ucy_drammen,
 )
@@ -36,8 +36,8 @@ def test_drammen_coefficients_at_ten_cycles():
         (0.918908, 1.287907, -0.991748, -0.184105), abs=1e-6)
 
 
-def test_ucy_drammen_reproduces_figure_3_4():
-    # Neqv = 3: 1.088 at tau_a/su = 0 and a peak of about 1.49 near 0.55 (Figure 3-4).
+def test_ucy_drammen_at_assumed_cycle_counts():
+    # Neqv = 3: 1.088 at tau_a/su = 0 and a peak of about 1.49 near 0.55.
     assert ucy_drammen(3.0, 0.0) == pytest.approx(1.087584, abs=1e-6)
     assert ucy_drammen(3.0, 0.55) == pytest.approx(1.486875, abs=1e-6)
     # Neqv = 25: about 0.79 at tau_a/su = 0; every curve ends near 1.0 at tau_a/su = 1.
@@ -46,7 +46,7 @@ def test_ucy_drammen_reproduces_figure_3_4():
         assert ucy_drammen(neqv, 1.0) == pytest.approx(1.0, abs=0.08)
 
 
-def test_ocr_adjustment_factor_reproduces_figure_3_5():
+def test_ocr_adjustment_factor_at_assumed_coefficients():
     # OCR = 40: 0.625, 0.709, 0.775, 0.851, 0.945 for tau_a/su = 0, 0.3, 0.5, 0.7, 0.9.
     expected = {0.0: 0.625410, 0.3: 0.709043, 0.5: 0.774666, 0.7: 0.851492, 0.9: 0.944605}
     for ratio, value in expected.items():
@@ -163,8 +163,9 @@ def test_mean_dominated_case_is_solved_when_a_trial_overshoots():
 
 
 def test_no_root_in_range_is_refused():
-    # Td,mean = Td: x = Ucy(x) needs Ucy(1) <= 1; with Ucy0 = 2 and Neqv = 1 the fit
-    # gives Ucy(1) = 1.0381 > 1, so no tau_a / su,D in [0, 1] solves Eq. (3.18).
+    # Endpoint signs alone cannot exclude interior roots. Check the full interval.
+    assert cyclic_loading_factor_roots(
+        design_mean_tension_kn=1000, design_tension_kn=1000, neqv=1, ucy0=2) == []
     with pytest.raises(ValueError, match="not established"):
         characteristic_cyclic_loading_factor(
             design_mean_tension_kn=1000.0, design_tension_kn=1000.0, neqv=1.0, ucy0=2.0)
@@ -226,3 +227,45 @@ def test_single_root_is_accepted_after_the_uniqueness_check():
     result = characteristic_cyclic_loading_factor(ucy0=0.092775554, **kwargs)
     assert result.tau_ratio == pytest.approx(0.900421714, abs=1e-8)
     assert "unique" in result.uniqueness
+
+
+def test_partial_factors_require_an_integer_class_and_named_state():
+    assert partial_factors("ULS", np.int32(1)) == PARTIAL_FACTORS["ULS", 1]
+    for invalid in (1.0, np.float64(2), np.timedelta64(1, "s"), np.datetime64("NaT"),
+                    True, np.bool_(True), np.ma.masked, np.ma.array(1, mask=True),
+                    math.nan, None, 1 + 0j, "1", []):
+        with pytest.raises(ValueError, match="consequence"):
+            partial_factors("ULS", invalid)
+        with pytest.raises(ValueError, match="limit state"):
+            partial_factors(invalid, 1)
+
+
+@pytest.mark.parametrize("invalid", [np.bool_(True), np.timedelta64(1, "h")])
+def test_class_cannot_be_boolean_or_time(invalid):
+    kwargs = dict(mean_tension_kn=1000, dynamic_tension_kn=500, limit_state="ULS")
+    assert design_line_tension(**kwargs, consequence_class=np.int64(2)).design_tension_kn == 2450
+    with pytest.raises(ValueError, match="consequence"):
+        design_line_tension(**kwargs, consequence_class=invalid)
+
+
+def test_depth_bound_is_conditional_on_the_bearing_factor():
+    from digitalmodel.geotechnical.plate_anchors import plate_anchor_bearing_factor
+
+    def bound(z):
+        return minimum_plate_depth(
+            design_tension_kn=1000, gamma_m=1.4, bearing_capacity_factor=plate_anchor_bearing_factor(z, 2),
+            shape_factor=1.1, eta=0.75, plate_area_m2=8, ucy=1.25,
+            su_seabed_kpa=15, su_gradient_kpa_per_m=1.5)
+
+    assert bound(10) == pytest.approx(-0.572391, abs=1e-6)
+    assert bound(1e-9) > 0
+    assert bound(2.151784) == pytest.approx(2.151784, abs=2e-6)
+    assert "does not establish seabed capacity" in minimum_plate_depth.__doc__
+
+
+def test_cyclic_readings_are_explicit_assumptions():
+    from digitalmodel.geotechnical import plate_anchor_cyclic as cyclic
+
+    assert "pending direct verification" in cyclic.__doc__
+    assert "m = 0.82 is assumed" in cyclic.ocr_from_strength_ratio.__doc__
+    assert "Ucy = 1.0" in cyclic.__doc__ and "safety is not established" in cyclic.__doc__

@@ -1,16 +1,16 @@
 {
   "artifacts": {
-    "README.md": "6e68da7dd90477ed88cbd725d6c6e40649c61cc77762fb1f8775a6da07e30123",
-    "changes.json": "5627c3bcf1bf8de0207b2f9e281fe7282c8b9f98d8154ffc91458085adbc35c9",
-    "index.html": "f27d9e27c5a3e75b5a3b908334406e4c1a46cd20caed69e68839c6c629a0b8e4",
-    "results.json": "dff66ce7f2f51964315a013c550fd646bb05af570d672d006ef80439888809a1"
+    "README.md": "1a034aaa1ab404b3ed3a00079bb886431e8c2b59eee7d213c2d16bcd5f388944",
+    "changes.json": "ff8600954fa2892593f2f11a1d09dcea1492faadd9c7ed63f793610a345a51c9",
+    "index.html": "c51ed26f0c0615ee8e1ef4aaad78836d680b650e731695fd17d6457487cf087c",
+    "results.json": "f2445b96467043c013fa84b0300c7d91208c058c47fdc3eb278da85866e2401a"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_geotechnical_module_report.py": "6eda8c17367899b567099de136a85cf060746053e7dad2d3f9594e646def0d4c",
+    "scripts/reports/build_geotechnical_module_report.py": "91c77b29215ae41a51e922210ac6f473c9baf49f752bf8e71a6536c03e91e359",
     "src/digitalmodel/common/limits.py": "2d4b40151c80abda3ca0907d56643b335d1af502451a8be23ce714de09df009d",
     "src/digitalmodel/geotechnical/__init__.py": "a41546819be6cbb9c65724b219c41aa9fefc03fb02e404b9d3e43b8711dac97a",
     "src/digitalmodel/geotechnical/ags4_cpt.py": "2fbd2e4a81685d4f6ccb93e4642ce1b7180517e9fdbe9814ca0502142b39af43",
@@ -21,7 +21,7 @@
     "src/digitalmodel/geotechnical/gravity_base.py": "2bbd66b3611a6e17d8665aeb4f0fa51c747ce6b651091de4a37e3be619edcf97",
     "src/digitalmodel/geotechnical/lateral_soil_response.py": "ec967313726f9bfd6e9ec426f3ab79b8f31f2630afa36e5d49821d848791fb77",
     "src/digitalmodel/geotechnical/lateral_soil_springs.py": "914a6c3bf099d63d99556e277dbeb8ed2b9c0c91b0a443e7900b2be1bd532a18",
-    "src/digitalmodel/geotechnical/liquefaction.py": "e815c7aef8f2b07656818fc3e5950db770c41fb7f8b5dd8318e604f3863fb18b",
+    "src/digitalmodel/geotechnical/liquefaction.py": "c81f7fdc352c5271c7bf60c488e18f66d5cfc19f04342c173c72ff692e863c47",
     "src/digitalmodel/geotechnical/monopile_scour_lateral.py": "6cd6264955d06009e921b01127ed0647b8ee66438a9d42e56a8af3aad9782d21",
     "src/digitalmodel/geotechnical/mudmat.py": "0cdd5a5ee42ae05ec450f2f63e2c0c844e8a1c63dd86bb85b2b83b8f37814edf",
     "src/digitalmodel/geotechnical/mudmat_sizing.py": "cabd6348be6ba583d5e65c4c523c38819a9421ad769c365ebd52e861ead7fe3b",
@@ -45,7 +45,8 @@
     "tests/geotechnical/test_gravity_base.py": "0580e1cd284243ba4232aa252e4003d75c26e002bf85f2d082e4eaae8f4e238a",
     "tests/geotechnical/test_lateral_soil_response_inputs_7103.py": "250599130256fe8414272748980ec53b145ade3311f91c8cc8d6c379551fb2c0",
     "tests/geotechnical/test_lateral_soil_springs_inputs_7103.py": "e5a25ac413632666d291cb75cdc8478eacf34cd6200f9345d3eee48c82274b0f",
-    "tests/geotechnical/test_liquefaction_inputs_7103.py": "0c65c089b5351aa8e5b5599525c2966306304111ddf563c81fadb09826f29ff7",
+    "tests/geotechnical/test_liquefaction_inputs_7103.py": "396a2f9f167c81428d93029a847d56dbba9155bd4baf3049f64e1a68119d1a13",
+    "tests/geotechnical/test_liquefaction_msf_9689.py": "c107c0f925467e95b64f04a9a9356af2ec8071d01e88ae13a809fb3b447b97af",
     "tests/geotechnical/test_monopile_scour_lateral.py": "b385b621ac9e8604305af4091bf4ced58c9d90722e0cb69e77109c33b98610f1",
     "tests/geotechnical/test_monopile_scour_lateral_inputs_7103.py": "e999349063b6d2540b7bb42d4fcab576ca5311b1d5d14e92c5ed4eca3c5b6273",
     "tests/geotechnical/test_mudmat_sizing.py": "339144a1a65372cf51fd52dd0c668f6efd3e7c10ee7455b1fd6444709b05060f",
@@ -69,6 +70,6 @@
     "tests/geotechnical/test_spudcan_inputs_7103.py": "c26c78d04df7d5b8d8db47579150ccf3e9e4c0ba9b5b05c35048e159f275638d",
     "tests/geotechnical/test_tabulated_py_curves_inputs_7103.py": "05105472868949b572e97b23c5d5b829bc001ef7b7fce43d548f75646ffcc046",
     "tests/geotechnical/test_tabulated_py_inputs_7103.py": "2847ee51dd4e5d326ec80889c58218517c4dbe7e436224b1379bf1b1b4e1b0cb",
-    "tests/reporting/test_geotechnical_module_report.py": "c9e031a0a763a74fa5d76f4d7269a07be280147b138d05fa130e2d1f2e4fd9ba"
+    "tests/reporting/test_geotechnical_module_report.py": "856b7bb94062c79460f8a13a9433f16742a7c9ebb6624f790ac484827ea08727"
   }
 }

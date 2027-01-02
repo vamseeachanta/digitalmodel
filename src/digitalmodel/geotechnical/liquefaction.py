@@ -11,7 +11,7 @@ liquefaction triggering:
     FS     = (CRR7.5 / CSR) * MSF * K_sigma
 
 with the depth stress-reduction factor rd (Liao & Whitman 1986), the magnitude
-scaling factor MSF (Idriss) = 174 / Mw^2.56, and the overburden factor K_sigma
+scaling factor MSF = 10^2.24 / Mw^2.56 (Youd et al. 2001, Eq. 24), and the overburden factor K_sigma
 (taken 1.0 for screening). Clean sand with (N1)60cs >= 30 is treated as
 non-liquefiable. Its capped FS is informational. Only susceptible layers
 are compared with the required factor of safety: a layer fails when FS falls
@@ -28,6 +28,7 @@ workshops), J. Geotech. Geoenviron. Eng.; Seed & Idriss (1971).
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
@@ -38,6 +39,8 @@ from digitalmodel.common.limits import within_limit
 _N_NON_LIQUEFIABLE = 30.0
 # CRR assigned to non-liquefiable layers (high, dimensionless cap).
 _CRR_CAP = 2.0
+# Youd et al. (2001) Eq. 24 numerator, 10^2.24 = 173.780 (F36: was 174, #9689).
+_MSF_NUMERATOR = 10.0**2.24
 _LAYER_KEYS = ("depth_m", "sigma_v_kpa", "sigma_v_eff_kpa", "N1_60cs")
 
 
@@ -95,9 +98,23 @@ def stress_reduction_factor(depth_m: float) -> float:
 
 
 def magnitude_scaling_factor(magnitude: float) -> float:
-    """Return the Idriss MSF for a finite, positive real moment magnitude Mw."""
-    magnitude = _number("magnitude", magnitude, positive=True)
-    return 174.0 / magnitude**2.56
+    """MSF = 10^2.24 / Mw^2.56 (Youd et al. 2001, Eq. 24; 0.999639 at Mw 7.5).
+
+    Accepts a finite, positive real Mw (Python or NumPy real, Decimal, Fraction)
+    whose power Mw**2.56 and MSF fit in finite positive floats. Invalid
+    inputs raise ValueError (#9689).
+    """
+    try:
+        magnitude = validate.positive("magnitude", magnitude)
+    except TypeError as exc:  # booleans, text, timedelta64 and other non-reals
+        raise ValueError(str(exc)) from exc
+    try:
+        msf = _MSF_NUMERATOR / magnitude**2.56
+    except (OverflowError, ZeroDivisionError) as exc:
+        raise ValueError(f"magnitude {magnitude!r} gives an MSF outside the float range") from exc
+    if not math.isfinite(msf):
+        raise ValueError(f"magnitude {magnitude!r} gives an MSF outside the float range")
+    return msf
 
 
 def cyclic_stress_ratio(
@@ -138,7 +155,9 @@ def assess_liquefaction(
 
     All numbers must be finite real scalars. PGA in g, Mw, the required FS
     and k_sigma must be positive. Each layer requires nonnegative depth_m
-    and N1_60cs and positive sigma_v_kpa and sigma_v_eff_kpa.
+    and N1_60cs and positive sigma_v_kpa and sigma_v_eff_kpa. Effective
+    stress must not exceed total stress beyond rounding. Mw**2.56 and
+    the MSF must fit in finite positive floats.
     """
     k_sigma = _number("k_sigma", k_sigma, positive=True)
     pga_g = _number("pga_g", pga_g, positive=True)

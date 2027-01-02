@@ -58,10 +58,17 @@ reflection and zero layer values. Revision AF refuses Decimal and
 out-of-range pile layer values in `axial_capacity`, naming the layer, and caps alpha for a subnormal
 Su (#9586). Revision AG refuses an F3 layer given as a dict or set and
 names the F8 layer when `sand_parameters` is empty, incomplete or not a
-mapping (a missing set was already named in AF). Revision AH checks both
-sides of the scour boundaries and distinguishes classified dense sand from
-layers subject to the liquefaction triggering check. Computed pile
-capacities are unchanged. The other geotechnical modules are not worked yet.
+mapping (a missing set was already named in AF). Computed
+capacities are unchanged. Revision AH fixes F36: the MSF uses 10^2.24 from
+Youd et al. (2001) Eq. 24 in place of 174 (#9689). Revision AI works the `spudcan`
+Hu et al. (2015) peak, clay branch and punch-through screen by hand on the
+paper's Case history 1 inputs and records F54 as open: the engine peaks are
+about 7 % below the printed range. Revision AJ works the `spudcan` layered
+envelope by hand on a synthetic stiff clay crust over soft clay: the peak is
+at the mudline and the capacity recovers at 7.286 m. Revision AK checks both
+sides of the scour boundaries and excludes clean sand with a corrected
+blow count of at least 30 from the liquefaction triggering check.
+The other geotechnical modules are not worked yet.
 
 Rebuild from the repository root:
 
@@ -74,3 +81,8 @@ public package only. It writes
 `index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
 `tests/reporting/test_geotechnical_module_report.py` checks the hand
 calculation against `results.json`, a byte-identical rebuild and the manifest.
+
+## Continual improvement
+
+Check each equation boundary at every supported precision and test each
+report table with missing, duplicate and extra rows.

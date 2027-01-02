@@ -414,29 +414,31 @@ def touchdown_embedment(
 #   d_ca   = 0.3 (su1/su2) arctan(z_su0/B),  su1 = (su_mudline + su0)/2,  su2 = Qv0/(B Nc)
 #
 # Provenance: equations read from groundhog 0.15.0 ``embedment_undrained_method1``
-# (GPL-3.0; equations only, no code or digitised data copied), citing
+# (GPL-3.0; equations only, no code or tabulated data copied), citing
 # DNV-RP-F114 without an edition or clause.
-# F: assumed to be the curve DNV-RP-F114 gives as a figure (groundhog 0.15.0
-# labels its digitised copy so). Here F is the closed-form fit that groundhog
+# F: groundhog 0.15.0 cites DNV-RP-F114 for the method and interpolates F on
+# two unlabelled arrays; that they come from a DNV-RP-F114 figure is assumed
+# (groundhog states no origin). Here F is the closed-form fit that groundhog
 # 0.15.0 ``verticalcapacity_undrained_api`` attributes to API RP 2GEO (2011)
 # for the Davis and Booker (1973) strength-gradient correction (as in
 # mudmat_linear_su); both attributions are assumed, not read from the
 # standards. The fit is interpolated linearly on roughness r. Over
-# x = rho B / su0 in [0, 10] it differs from groundhog's digitised curve by at
+# x = rho B / su0 in [0, 10] it differs from groundhog's F arrays by at
 # most 1.6 %. Clause locators for DNV-RP-F114 and API RP 2GEO are not
 # established.
 
 METHOD1_REFERENCE = (
     "DNV-RP-F114 undrained method 1 (bearing capacity), equations as implemented "
-    "in groundhog 0.15.0 embedment_undrained_method1; F assumed to be the "
-    "DNV-RP-F114 figure (groundhog labels its digitised copy so), here the "
+    "in groundhog 0.15.0 embedment_undrained_method1, which cites DNV-RP-F114 "
+    "for the method; groundhog's F arrays assumed to come from a DNV-RP-F114 "
+    "figure (groundhog states no origin); F here is the "
     "closed-form fit of Davis and Booker (1973) that groundhog attributes to "
     "API RP 2GEO (2011), assumed, not read from the standards"
 )
 _F_X_MAX = 10.0
 # Limit of the rough fit as x -> infinity, 2.56 - 0.713; the smooth limit is
 # 1.372 + 0.128 = 1.5. Used only as an assumed upper bound of F where x > 10
-# (groundhog's digitised curves stay below it up to their last point, x 15.9).
+# (groundhog's F arrays stay below it up to their last point, x 15.9).
 _F_UPPER_BOUND = 2.56 - 0.713
 
 
@@ -445,6 +447,23 @@ def _f_fit(x: float, r: float) -> float:
     f_smooth = 1.372 + 0.07 * x - math.sqrt((-0.128 + 0.07 * x) ** 2 + 0.342 ** 2)
     f_rough = 2.56 + 0.457 * x - math.sqrt((0.713 + 0.457 * x) ** 2 + 1.38 ** 2)
     return f_smooth + r * (f_rough - f_smooth)
+
+
+def _fit_edge(x_of, inside: float, outside: float) -> float:
+    """Point next to x = 10 on the x <= 10 side, given x(inside) <= 10 < x(outside).
+
+    Bisects until the two ends are adjacent floats; ``inside`` and ``outside``
+    are finite floats, in either order.
+    """
+    for _ in range(2100):
+        mid = 0.5 * (inside + outside)
+        if mid == inside or mid == outside:
+            break
+        if x_of(mid) <= _F_X_MAX:
+            inside = mid
+        else:
+            outside = mid
+    return inside
 
 
 def _in_unit_interval(name: str, value: object) -> float:
@@ -548,13 +567,25 @@ def static_embedment_method1(
     F is established only for x = rho B / su0 <= 10. With a small su_mudline
     x exceeds 10 over a stretch of shallow z and falls below it deeper (x is
     at most 2/(sqrt(2) - 1) = 4.83 at z = D/2). The search therefore uses
-    F(min(x, 10)), a lower bound because F rises with x, and the result is
-    refused only if x > 10 at the root, or if Qv with the assumed upper bound
-    F = 1.847 (the rough fit's limit) could reach W in the x > 10 stretch
-    below the root, where the crossing would not be established.
+    F(min(x, 10)), a lower bound because F rises with x. A root where
+    x > 10 is refused.
 
-    Accepted domain: as :func:`undrained_method1_resistance_kn_per_m`, with
-    the submerged weight positive (``validate.positive``).
+    When the final bracket straddles x = 10, the solver compares W with Qv
+    at that boundary. At the shallow crossing, x rises through 10 as depth
+    increases. W <= Qv gives a root on the x <= 10 side and W > Qv is refused.
+    At the deep crossing, x falls through 10, so W < Qv puts the lower-bound
+    root on the x > 10 side.
+
+    For a root at or beyond the deep crossing, the solver checks the upper
+    resistance at the deep crossing using the assumed upper bound F = 1.847
+    (the rough fit's limit). If this resistance is at least W, the solver
+    refuses the load because a shallower crossing where x > 10 is possible.
+
+    Accepted domain: finite real Python or NumPy scalars. Diameter, submerged
+    weight, mudline strength and bearing capacity factor must be positive
+    (``validate.positive``). Strength gradient and submerged unit weight must
+    be non-negative (``validate.non_negative``). Roughness must lie in [0, 1]
+    (``validate.in_range``).
     """
     d, su_m, rho, g, nc, r = _method1_inputs(
         diameter_m, su_mudline_kpa, su_gradient_kpa_per_m, gamma_submerged_kn_per_m3,
@@ -585,6 +616,24 @@ def static_embedment_method1(
             hi = mid
         if hi - lo <= 1e-12 * d:
             break
+    # The bracket [lo, hi] may straddle a fit boundary x = 10. Its midpoint
+    # alone would then decide the result, so locate the boundary and compare
+    # W with Qv there (Qv is established up to the boundary, not past it).
+    x_lo, x_hi = x_of(lo), x_of(hi)
+    if x_lo <= _F_X_MAX < x_hi:
+        edge = _fit_edge(x_of, lo, hi)
+        if qv(edge) < w:
+            raise PipeEmbedmentError(
+                f"F {NOT_ESTABLISHED}: weight {w} kN/m exceeds Qv = {qv(edge):.10g} kN/m "
+                f"at the fit boundary rho B / su0 = {_F_X_MAX:g} (z = {edge:.6g} m); "
+                f"the root lies where rho B / su0 > {_F_X_MAX:g}")
+        hi = edge
+    elif x_hi <= _F_X_MAX < x_lo:
+        edge = _fit_edge(x_of, hi, lo)
+        if qv(edge) < w:
+            lo = edge
+        else:
+            lo = hi = edge  # root at the edge; the stretch check below decides
     z = 0.5 * (lo + hi)
     x_root = x_of(z)
     if x_root > _F_X_MAX:

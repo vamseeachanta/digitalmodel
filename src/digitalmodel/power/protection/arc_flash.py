@@ -94,10 +94,11 @@ def arc_flash_incident_energy_lee(
     The voltage flag checks only voltage. Full model applicability depends
     on other inputs including fault current, gap and electrode configuration.
 
-    Accepted domain: every input is a real, finite scalar greater than zero
-    (Python or NumPy number, Decimal or a 0-d numeric array). Booleans, None,
-    NaN, infinities, complex, text, dates, timedeltas, masked values and
-    arrays are refused, and so is a result that overflows or underflows a float.
+    Each input must convert to a finite, positive float from a real Python
+    or NumPy scalar, Decimal or zero-dimensional real numeric array. Booleans,
+    None, text, complex numbers, dates, timedeltas, masked entries and
+    higher-dimensional arrays are refused. A result that overflows or rounds
+    to zero in any reported unit, including cal/cm², raises ValueError.
     """
     volts = validate.positive("system_voltage_kv", system_voltage_kv)
     amps = validate.positive("bolted_fault_current_ka", bolted_fault_current_ka)
@@ -111,6 +112,9 @@ def arc_flash_incident_energy_lee(
         "2.142e6 V I_bf t", LEE_CONSTANT_J * volts * amps * time
     )
     energy_j = validate.positive("incident energy", numerator / distance / distance)
+    energy_cal = validate.positive(
+        "incident_energy_cal_per_cm2", energy_j / CAL_PER_CM2_IN_J
+    )
     boundary_j = boundary_cal * CAL_PER_CM2_IN_J
     boundary_mm = validate.positive(
         "arc-flash boundary", math.sqrt(numerator / boundary_j)
@@ -147,7 +151,7 @@ def arc_flash_incident_energy_lee(
     )
     return ArcFlashResult(
         incident_energy_j_per_cm2=energy_j,
-        incident_energy_cal_per_cm2=energy_j / CAL_PER_CM2_IN_J,
+        incident_energy_cal_per_cm2=energy_cal,
         arc_flash_boundary_mm=boundary_mm,
         boundary_energy_j_per_cm2=boundary_j,
         within_ieee_1584_voltage_range=within,
