@@ -289,10 +289,12 @@ def test_report_links_and_required_sections():
         assert all(html_value in page for html_value in (change["revision"], change["date"]))
         assert change["change"].replace("'", "&#x27;") in page
     changes = json.loads((REPORT / "changes.json").read_text())
-    assert changes[-4]["revision"] == "D" and "#6112" in changes[-4]["change"]
-    assert changes[-3]["revision"] == "E" and "#8557" in changes[-3]["change"]
-    assert changes[-2]["revision"] == "F" and "#8970" in changes[-2]["change"]
-    assert changes[-1]["revision"] == "G" and "#8730" in changes[-1]["change"]
+    assert changes[-5]["revision"] == "D" and "#6112" in changes[-5]["change"]
+    assert changes[-4]["revision"] == "E" and "#8557" in changes[-4]["change"]
+    assert changes[-3]["revision"] == "F" and "#8970" in changes[-3]["change"]
+    assert changes[-2]["revision"] == "G" and "#8730" in changes[-2]["change"]
+    # #9696: the new inventoried module line_pipe_table.py is revision H.
+    assert changes[-1]["revision"] == "H" and "line_pipe_table.py" in changes[-1]["change"]
     # #8730: the reviewed revision no longer claims the bytes hashed today.
     assert "a commit of main that holds the package files hashed" not in page
     assert "Calculation baseline: <code>" + REVISION in page
