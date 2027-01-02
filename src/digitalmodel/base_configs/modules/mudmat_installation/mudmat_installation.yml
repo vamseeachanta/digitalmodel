@@ -1,0 +1,7 @@
+basename: mudmat_installation
+default:
+  log_level: INFO
+  config:
+    overwrite:
+      output: true
+mudmat_installation: {}

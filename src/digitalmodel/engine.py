@@ -158,6 +158,13 @@ def engine(
     - ``embed`` (default False): when True, dispatch the caller's in-memory
       ``cfg`` directly under ``root_folder`` (re-entrant, sandboxed) -- the
       embeddable run path #3285's digitalmodel-bound ``run_workflow`` consumes.
+
+    Mudmat installation accepts only the baseline sweep, descriptive metadata
+    and supported engine settings. The optional meta.label accepts 1 to 64 ASCII
+    letters, digits, underscores or hyphens. Logging defaults to INFO.
+    With config_flag=False and embed=False,
+    supply Analysis.result_folder as a nonblank string or Path to an existing
+    directory. This direct route writes only the screening summary.
     """
     cfg_argv_dict = {}
     if cfg is None:
@@ -195,6 +202,20 @@ def engine(
         from digitalmodel.common.input_keys import check_input_keys
 
         check_input_keys(cfg, basename)
+        if basename == "mudmat_installation":
+            from digitalmodel.installation.mudmat_installation import MudmatInput
+
+            # Configuration replaces caller fields such as Analysis.result_folder.
+            validated = MudmatInput.model_validate(cfg)
+            if cfg_argv_dict:
+                MudmatInput.model_validate({**cfg, **cfg_argv_dict})
+            if inputfile is None and not embed:
+                # configure() reloads the module defaults and drops in-memory inputs.
+                root_folder = os.getcwd() if root_folder is None else root_folder
+                embed = True
+            if embed:
+                # configure_embed reads the log level even without file logging.
+                cfg = {**cfg, "default": validated.default.model_dump()}
 
     if embed:
         # ---- EMBEDDABLE RUN PATH (workspace-hub#3307; mirrors #3297) ----
@@ -242,7 +263,10 @@ def engine(
                 "upgrade assetutilities for embed/root-folder routing.",
                 root_folder,
             )
-        if inputfile is not None and _running_under_pytest():
+        # Outside pytest the file loader reads argv[1] instead of inputfile.
+        if inputfile is not None and (
+            basename == "mudmat_installation" or _running_under_pytest()
+        ):
             original_argv = sys.argv[:]
             sys.argv = [original_argv[0], inputfile]
             try:
@@ -346,6 +370,16 @@ def engine(
         orc_install = OrcInstallation()
         if cfg_base["structure"]["flag"]:
             cfg_base = orc_install.create_model_for_water_depth(cfg_base)
+    elif basename == "mudmat_installation":
+        from digitalmodel.installation.mudmat_installation import run_mudmat_installation
+
+        if not (embed or config_flag):
+            # No generated Analysis or configuration file to save on this route.
+            return run_mudmat_installation(cfg_base)
+        folder = cfg_base["Analysis"]["result_folder"]
+        result = run_mudmat_installation({**cfg_base, "Analysis": {"result_folder": folder}})
+        cfg_base["screening_status"] = result["screening_status"]
+        cfg_base["outputs"] = result["outputs"]
     elif basename == "jumper_installation":
         from digitalmodel.installation.jumper_installation.workflow import (
             router as jumper_installation,

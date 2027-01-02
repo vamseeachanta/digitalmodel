@@ -4,9 +4,14 @@
 import json
 import logging
 import math
+import os
 import shutil
+import subprocess
+import sys
+from datetime import datetime, timedelta
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 import yaml
@@ -208,6 +213,290 @@ def test_hydrodynamics_csv_outside_case(tmp_path, monkeypatch):
 # pinning, is documented inline in each branch.
 
 
+@pytest.mark.usefixtures("unchanged_examples")
+def test_mudmat_installation_registered_offline():
+    from digitalmodel.workflow_api.runner import run_workflow
+
+    rows = [row for row in _load_registry() if row["id"] == "mudmat-installation"]
+    assert len(rows) == 1
+    assert rows[0]["runtime"] == "offline"
+    assert rows[0]["test"].endswith("::test_workflow_registry[mudmat-installation]")
+    run = run_workflow(rows[0]["id"], verify_reproducible=True)
+    assert run.status == "ok"
+    assert run.determinism["reproducible"]
+    assert [f["basename"] for f in run.result["outputs"]] == ["mudmat_installation_summary.json"]
+
+
+@pytest.mark.usefixtures("unchanged_examples")
+def test_mudmat_installation_inline_api_without_defaults():
+    from digitalmodel.workflow_api.runner import run_workflow
+
+    cfg = {"basename": "mudmat_installation", "mudmat_installation": {"sweep": "baseline"}}
+    run = run_workflow(cfg=cfg, verify_reproducible=True)
+    assert run.status == "ok", run.warnings
+    assert run.determinism["result_hash"]
+    assert run.determinism["reproducible"]
+    assert [f["basename"] for f in run.result["outputs"]] == ["mudmat_installation_summary.json"]
+
+
+def test_mudmat_installation_embedded_without_defaults(tmp_path):
+    label = "A-b_" * 16
+    cfg = {"basename": "mudmat_installation", "mudmat_installation": {"sweep": "baseline"},
+           "meta": {"label": label, "title": "Port / starboard"}}
+    result = engine(cfg=cfg, embed=True, root_folder=str(tmp_path), log_to_file=False)
+    assert "default" not in cfg
+    assert result["default"]["log_level"] == "INFO"
+    assert result["screening_status"] == "warning"
+    assert result["Analysis"]["file_name_for_overwrite"] == f"mudmat_installation_{label}"
+    assert (tmp_path / "results" / "mudmat_installation_summary.json").is_file()
+    assert not (tmp_path / "logs").exists()
+
+
+@pytest.mark.parametrize("embed, label", [(False, "A/B"), (True, "Port / starboard")])
+def test_mudmat_installation_refuses_filename_before_writing(embed, label, tmp_path):
+    cfg = {"basename": "mudmat_installation", "mudmat_installation": {"sweep": "baseline"},
+           "default": {"log_level": "INFO"}, "meta": {"label": label}}
+    with pytest.raises(ValueError, match=r"meta\.label"):
+        engine(cfg=cfg, embed=embed, root_folder=str(tmp_path), log_to_file=not embed)
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("key, value", [
+    ("hs_m", 4.0), ("hs_m", None), ("hs_m", float("nan")),
+    ("depth_m", 500), ("vessel", "Medium CSV"),
+])
+def test_mudmat_installation_refuses_api_overrides(key, value):
+    from digitalmodel.workflow_api.runner import run_workflow
+
+    run = run_workflow("mudmat-installation", params={key: value})
+    assert run.status == "error"
+    assert key in run.warnings[0]
+    assert run.result == {}
+    assert run.determinism["result_hash"] is None
+
+
+@pytest.mark.parametrize("height", [4.0, None, float("nan")])
+def test_mudmat_installation_refuses_yaml_overrides(height, tmp_path, monkeypatch):
+    monkeypatch.setattr("sys.argv", ["digitalmodel"])
+    path = _copy_workflow_input("examples/workflows/mudmat-installation/input.yml", tmp_path)
+    cfg = yaml.safe_load(path.read_text(encoding="utf-8"))
+    cfg["hs_m"] = height
+    path.write_text(yaml.safe_dump(cfg), encoding="utf-8")
+    with pytest.raises(ValueError, match="hs_m"):
+        engine(inputfile=str(path))
+    assert not (path.parent / "results" / "mudmat_installation_summary.json").exists()
+
+
+@pytest.mark.parametrize("route", ["api", "yaml"])
+@pytest.mark.parametrize("key, value", [
+    ("default.Constants", {"daf_splash": 1.50}),
+    ("default.settings", {"factor_of_safety": 3}),
+    ("default.config.overwrite.hs_m", 4.0),
+    ("default.config.overwrite.output", {"hs_m": 4.0}),
+    ("default.log_level", "INVALID"),
+    ("Analysis.hs_m", float("nan")),
+    ("Analysis.result_folder", {"hs_m": 4.0}),
+    ("meta.daf_splash", 1.50),
+    ("meta.label", "A/B"),
+    ("meta.label", r"Port\starboard"),
+    ("meta.label", "A\x00B"),
+    pytest.param("meta.label", "x" * 65, id="meta.label-too-long"),
+    ("notes", [{"hs_m": 4.0}]),
+    ("file_management", {"flag": False, "hs_m": 4.0}),
+])
+def test_mudmat_installation_refuses_nested_overrides(route, key, value, tmp_path, monkeypatch):
+    from digitalmodel.workflow_api.runner import run_workflow
+
+    monkeypatch.setattr("sys.argv", ["digitalmodel"])
+    params = {"default": {"log_level": "INFO"}}
+    block = params
+    *parents, leaf = key.split(".")
+    for parent in parents:
+        block = block.setdefault(parent, {})
+    block[leaf] = value
+
+    if route == "api":
+        monkeypatch.setattr("tempfile.tempdir", str(tmp_path))
+        run = run_workflow("mudmat-installation", params=params)
+        assert run.status == "error"
+        assert key in run.warnings[0]
+        assert run.result == {}
+        assert run.determinism["result_hash"] is None
+    else:
+        path = _copy_workflow_input("examples/workflows/mudmat-installation/input.yml", tmp_path)
+        cfg = yaml.safe_load(path.read_text(encoding="utf-8"))
+        path.write_text(yaml.safe_dump({**cfg, **params}), encoding="utf-8")
+        with pytest.raises(ValueError) as exc:
+            engine(inputfile=str(path))
+        assert key in str(exc.value)
+    assert not list(tmp_path.rglob("mudmat_installation_summary.json"))
+
+
+def test_mudmat_installation_without_configuration(tmp_path):
+    cfg = {"basename": "mudmat_installation", "mudmat_installation": {"sweep": "baseline"},
+           "Analysis": {"result_folder": str(tmp_path)}}
+    result = engine(cfg=cfg, config_flag=False)
+    summary = tmp_path / "mudmat_installation_summary.json"
+    assert list(tmp_path.iterdir()) == [summary]
+    assert result["outputs"]["summary_json"] == str(summary)
+    saved = json.loads(summary.read_text(encoding="utf-8"))
+    assert saved["screening_status"] == result["screening_status"] == "warning"
+
+
+@pytest.mark.parametrize("route", ["file", "dict", "adapter"])
+def test_mudmat_installation_python_without_argv(route, tmp_path):
+    """Run a standalone script with only the checkout's src on PYTHONPATH."""
+    path = _copy_workflow_input("examples/workflows/mudmat-installation/input.yml", tmp_path)
+    env = os.environ.copy()
+    env.pop("PYTEST_CURRENT_TEST", None)
+    env["PYTHONPATH"] = str(REPO_ROOT / "src")
+    env["MUDMAT_ROUTE"] = route
+    script = tmp_path / "check_mudmat.py"
+    script.write_text("""
+import os
+import sys
+from pathlib import Path
+
+# An editable environment can add the checkout root through a .pth file.
+root = Path(os.environ["PYTHONPATH"]).resolve().parent
+sys.path[:] = [p for p in sys.path if Path(p).resolve() != root]
+assert not Path.cwd().is_relative_to(root)
+
+import yaml
+from digitalmodel.engine import engine
+
+assert len(sys.argv) == 1 and "pytest" not in sys.modules
+before = sys.path.copy()
+assert root not in map(Path, before)
+bytecode = sys.dont_write_bytecode
+path = Path("examples/workflows/mudmat-installation/input.yml")
+if os.environ["MUDMAT_ROUTE"] == "file":
+    result = engine(inputfile=str(path))
+elif os.environ["MUDMAT_ROUTE"] == "dict":
+    result = engine(cfg=yaml.safe_load(path.read_text()))
+else:
+    from digitalmodel.installation.mudmat_installation import run_mudmat_installation
+
+    folder = Path("results")
+    folder.mkdir()
+    cfg = yaml.safe_load(path.read_text())
+    cfg["Analysis"] = {"result_folder": folder}
+    result = run_mudmat_installation(cfg)
+assert result["mudmat_installation"] == {"sweep": "baseline"}
+assert result["screening_status"] == "warning"
+assert sys.path == before
+assert sys.dont_write_bytecode == bytecode
+""", encoding="utf-8")
+    subprocess.run([sys.executable, script], env=env, cwd=tmp_path, check=True)
+    results = (path.parent if route == "file" else tmp_path) / "results"
+    summary = results / "mudmat_installation_summary.json"
+    assert json.loads(summary.read_text(encoding="utf-8"))["screening_status"] == "warning"
+    if route == "file":
+        echo = yaml.safe_load((results / "input.yml").read_text(encoding="utf-8"))
+        assert echo["mudmat_installation"] == {"sweep": "baseline"}
+
+
+@pytest.mark.parametrize("key", ["Analysis", "default"])
+def test_mudmat_installation_refuses_nested_overrides_without_configuration(key, tmp_path):
+    cfg = {"basename": "mudmat_installation", "mudmat_installation": {"sweep": "baseline"},
+           "Analysis": {"result_folder": tmp_path}}
+    cfg.setdefault(key, {})["Constants"] = {"daf_splash": 1.50}
+    with pytest.raises(ValueError, match=rf"{key}\.Constants"):
+        engine(cfg=cfg, config_flag=False)
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.usefixtures("unchanged_examples")
+def test_mudmat_installation_preserves_baseline_with_metadata():
+    from digitalmodel.workflow_api.runner import run_workflow
+
+    params = {
+        "default": {"log_level": "WARNING", "config": {"overwrite": {"output": True}}},
+        "meta": {"label": "screening", "tags": ["offline", "demo"]},
+        "description": "Catalogue comparison",
+    }
+    baseline = run_workflow("mudmat-installation")
+    labelled = run_workflow("mudmat-installation", params=params)
+    assert baseline.status == labelled.status == "ok"
+    assert baseline.determinism["result_hash"] == labelled.determinism["result_hash"]
+
+
+@pytest.mark.parametrize("value", [
+    True, np.bool_(False), np.int32(4), np.ma.masked, np.ma.masked_all(3),
+    float("nan"), None, timedelta(days=1), np.timedelta64(4, "s"),
+    datetime(2026, 1, 1), np.datetime64("2026-01-01"), 4j, " ", {"hs_m": 4.0},
+])
+def test_mudmat_installation_requires_descriptive_metadata(value, tmp_path):
+    from digitalmodel.installation.mudmat_installation import run_mudmat_installation
+
+    cfg = {"mudmat_installation": {"sweep": "baseline"},
+           "Analysis": {"result_folder": tmp_path}, "meta": {"title": value}}
+    with pytest.raises(ValueError, match="meta.title"):
+        run_mudmat_installation(cfg)
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("height", [
+    True, np.bool_(False), np.int32(4), np.ma.masked, np.ma.masked_all(3),
+    timedelta(days=1), np.timedelta64(4, "s"), datetime(2026, 1, 1),
+    np.datetime64("2026-01-01"), 4j, "four",
+])
+def test_mudmat_installation_refuses_direct_overrides(height, tmp_path):
+    from digitalmodel.installation.mudmat_installation import run_mudmat_installation
+
+    cfg = {"basename": "mudmat_installation", "mudmat_installation": {"sweep": "baseline"},
+           "Analysis": {"result_folder": tmp_path}, "hs_m": height}
+    with pytest.raises(ValueError, match="hs_m"):
+        run_mudmat_installation(cfg)
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("options", [
+    {}, {"sweep": "custom"}, {"sweep": "baseline", "hs": [2.0]},
+    {"sweep": None}, {"sweep": True}, {"sweep": float("nan")},
+])
+def test_mudmat_installation_refuses_invalid_sweep(options, tmp_path):
+    cfg = {"basename": "mudmat_installation", "mudmat_installation": options,
+           "Analysis": {"result_folder": str(tmp_path)}}
+    with pytest.raises(ValueError, match="sweep"):
+        engine(cfg=cfg, config_flag=False)
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.usefixtures("unchanged_examples")
+@pytest.mark.parametrize("damage", [
+    "missing", "error", "absent status", "absent height", "boolean height",
+])
+def test_mudmat_installation_refuses_incomplete_results(damage, tmp_path, monkeypatch):
+    from digitalmodel.installation.mudmat_installation import _load_demo
+
+    demo, _ = _load_demo()
+    sweep = demo.run_parametric_sweep
+
+    def incomplete(*args, **kwargs):
+        cases, table = sweep(*args, **kwargs)
+        if damage == "missing":
+            cases.pop()
+        elif damage == "absent status":
+            for case in cases:
+                case.pop("overall_status")
+        elif damage == "absent height":
+            for case in cases:
+                case.pop("hs_m")
+        elif damage == "boolean height":
+            cases[0]["hs_m"] = True  # compares equal to the first 1 m wave height
+        else:
+            cases[-1]["overall_status"] = "ERROR"
+        return cases, table
+
+    monkeypatch.setattr(demo, "run_parametric_sweep", incomplete)
+    cfg = {"basename": "mudmat_installation", "mudmat_installation": {"sweep": "baseline"},
+           "Analysis": {"result_folder": str(tmp_path)}}
+    with pytest.raises(ValueError, match="incomplete"):
+        engine(cfg=cfg, config_flag=False)
+    assert not list(tmp_path.iterdir())
+
+
 def _workflow_params():
     return [
         pytest.param(workflow, id=workflow["id"])
@@ -264,7 +553,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
     elif workflow["id"] == "fpso-spread-mooring":
         # The ABS strength-factor citation resolves from the committed test pages.
         monkeypatch.setenv("LLM_WIKI_PATH", str(REPO_ROOT / "tests/citations/fixtures"))
-    elif workflow["id"] == "hull-wastage-screen":
+    elif workflow["id"] in {"hull-wastage-screen", "mudmat-installation"}:
         # The registry supplies its own input, independent of the caller's CLI flags.
         monkeypatch.setattr("sys.argv", ["digitalmodel"])
 
@@ -2233,6 +2522,14 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
             200 * 2.5 * 6.72605**3 / 1.51949753540689e12, rel=1e-9)
         assert rows.loc[1488.0, "status"].startswith("NOT_EVALUATED")
         assert pd.isna(rows.loc[1488.0, "lcf_damage"])
+    elif workflow["id"] == "mudmat-installation":
+        golden = REPO_ROOT / "examples/demos/gtm/tests/fixtures/golden/demo_03_baseline_results.json"
+        expected = json.loads(golden.read_text(encoding="utf-8"))
+        summary = output_root / workflow["outputs"][-1]
+        saved = json.loads(summary.read_text(encoding="utf-8"))
+        assert saved["cases"] == expected["cases"]
+        assert saved["counts"] == {"GO": 174, "MARGINAL": 6}
+        assert saved["screening_status"] == cfg["screening_status"] == "warning"
     elif workflow["id"] == "rao-read-across":
         # #711: the plots go inside results/, one amplitude and one phase per vessel.
         results = Path(cfg["Analysis"]["result_folder"])

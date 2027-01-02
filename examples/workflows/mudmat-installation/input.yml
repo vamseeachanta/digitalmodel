@@ -1,0 +1,5 @@
+basename: mudmat_installation
+mudmat_installation:
+  sweep: baseline
+default:
+  log_level: INFO
