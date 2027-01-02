@@ -366,6 +366,7 @@ paths = [
     "tests/seismic/test_inelastic.py",
     "tests/seismic/test_kinematic_result_integrity.py",
     "tests/seismic/test_mdof.py",
+    "tests/seismic/test_nonlinear_site_response.py",
     "tests/seismic/test_peak_motion.py",
     "tests/seismic/test_readers.py",
     "tests/seismic/test_record_integrity.py",
