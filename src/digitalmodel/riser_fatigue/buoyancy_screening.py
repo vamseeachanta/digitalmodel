@@ -44,8 +44,11 @@ _REQUIRED_EXCURSIONS = {"near", "far", "cross"}
 
 
 def _finite(values, name: str) -> None:
-    if any(isinstance(v, bool) or not math.isfinite(v) for v in values):
-        raise ValueError(f"{name} must contain finite numbers")
+    try:
+        for value in values:
+            validate.finite(name, value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must contain finite numbers") from exc
 
 
 def _source(value: str) -> None:
@@ -247,6 +250,7 @@ class ExcursionResponse:
         if not self.name:
             raise ValueError("excursion name must not be empty")
         _finite(self.stress_MPa, "stress")
+        object.__setattr__(self, "stress_MPa", tuple(map(float, self.stress_MPa)))
         metrics = (
             self.top_tension_N,
             self.sag_bend_radius_m,

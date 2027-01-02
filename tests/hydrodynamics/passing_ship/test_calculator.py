@@ -37,13 +37,13 @@ class TestMathCADValidation:
                 'length': 320.0,  # m
                 'beam': 58.0,     # m
                 'draft': 20.5,    # m
-                'block_coefficient': 0.85
+                'block_coefficient': 0.60
             },
             'passing_vessel': {
                 'length': 333.0,  # m
                 'beam': 60.0,     # m
                 'draft': 22.0,    # m
-                'block_coefficient': 0.82,
+                'block_coefficient': 0.60,
                 'velocity': 3.0   # m/s
             },
             'environment': {
@@ -69,7 +69,7 @@ class TestMathCADValidation:
                 'length': 90.0,   # m
                 'beam': 18.0,     # m
                 'draft': 6.5,     # m
-                'block_coefficient': 0.7
+                'block_coefficient': 0.60
             },
             'passing_vessel': {
                 'length': 280.0,  # m
@@ -160,11 +160,11 @@ class TestCalculatorCore:
         """Create a basic calculator instance."""
         moored = VesselConfig(
             length=200.0, beam=30.0, draft=12.0, 
-            block_coefficient=0.75, name="Moored Vessel"
+            block_coefficient=0.60, name="Moored Vessel"
         )
         passing = VesselConfig(
             length=250.0, beam=40.0, draft=15.0,
-            block_coefficient=0.8, name="Passing Vessel"
+            block_coefficient=0.60, name="Passing Vessel"
         )
         env = EnvironmentalConfig(water_depth=50.0, water_density=1025.0)
         
@@ -215,8 +215,8 @@ class TestResultCaching:
     
     def test_cache_hit_performance(self):
         """Test that cached results are returned faster."""
-        moored = VesselConfig(length=200.0, beam=30.0, draft=12.0, block_coefficient=0.75)
-        passing = VesselConfig(length=250.0, beam=40.0, draft=15.0, block_coefficient=0.8)
+        moored = VesselConfig(length=200.0, beam=30.0, draft=12.0, block_coefficient=0.60)
+        passing = VesselConfig(length=250.0, beam=40.0, draft=15.0, block_coefficient=0.60)
         env = EnvironmentalConfig(water_depth=None)
         
         calc = calculator.PassingShipCalculator(moored, passing, env)
@@ -237,8 +237,8 @@ class TestResultCaching:
     
     def test_cache_invalidation(self):
         """Test cache invalidates when configuration changes."""
-        moored = VesselConfig(length=200.0, beam=30.0, draft=12.0, block_coefficient=0.75)
-        passing = VesselConfig(length=250.0, beam=40.0, draft=15.0, block_coefficient=0.8)
+        moored = VesselConfig(length=200.0, beam=30.0, draft=12.0, block_coefficient=0.60)
+        passing = VesselConfig(length=250.0, beam=40.0, draft=15.0, block_coefficient=0.60)
         env = EnvironmentalConfig()
         
         calc = calculator.PassingShipCalculator(
@@ -262,8 +262,8 @@ class TestBatchProcessing:
     
     @pytest.fixture
     def batch_calculator(self):
-        moored = VesselConfig(length=200.0, beam=30.0, draft=12.0, block_coefficient=0.75)
-        passing = VesselConfig(length=250.0, beam=40.0, draft=15.0, block_coefficient=0.8)
+        moored = VesselConfig(length=200.0, beam=30.0, draft=12.0, block_coefficient=0.60)
+        passing = VesselConfig(length=250.0, beam=40.0, draft=15.0, block_coefficient=0.60)
         env = EnvironmentalConfig()
         
         return calculator.PassingShipCalculator(moored, passing, env)
@@ -312,8 +312,8 @@ class TestProgressReporting:
     
     def test_progress_callback(self):
         """Test progress callback is called during batch processing."""
-        moored = VesselConfig(length=200.0, beam=30.0, draft=12.0, block_coefficient=0.75)
-        passing = VesselConfig(length=250.0, beam=40.0, draft=15.0, block_coefficient=0.8)
+        moored = VesselConfig(length=200.0, beam=30.0, draft=12.0, block_coefficient=0.60)
+        passing = VesselConfig(length=250.0, beam=40.0, draft=15.0, block_coefficient=0.60)
         env = EnvironmentalConfig()
         
         calc = calculator.PassingShipCalculator(moored, passing, env)
@@ -339,8 +339,8 @@ class TestPerformanceBenchmarks:
     
     def test_single_calculation_performance(self):
         """Test single calculation meets performance target (<100ms)."""
-        moored = VesselConfig(length=200.0, beam=30.0, draft=12.0, block_coefficient=0.75)
-        passing = VesselConfig(length=250.0, beam=40.0, draft=15.0, block_coefficient=0.8)
+        moored = VesselConfig(length=200.0, beam=30.0, draft=12.0, block_coefficient=0.60)
+        passing = VesselConfig(length=250.0, beam=40.0, draft=15.0, block_coefficient=0.60)
         env = EnvironmentalConfig()
         
         calc = calculator.PassingShipCalculator(moored, passing, env)
@@ -360,8 +360,8 @@ class TestPerformanceBenchmarks:
     
     def test_batch_throughput(self):
         """Test batch processing meets throughput target (>30 calc/sec)."""
-        moored = VesselConfig(length=200.0, beam=30.0, draft=12.0, block_coefficient=0.75)
-        passing = VesselConfig(length=250.0, beam=40.0, draft=15.0, block_coefficient=0.8)
+        moored = VesselConfig(length=200.0, beam=30.0, draft=12.0, block_coefficient=0.60)
+        passing = VesselConfig(length=250.0, beam=40.0, draft=15.0, block_coefficient=0.60)
         env = EnvironmentalConfig()
         
         calc = calculator.PassingShipCalculator(moored, passing, env)
@@ -389,13 +389,13 @@ class TestConfigurationIntegration:
                 'length': 200.0,
                 'beam': 30.0,
                 'draft': 12.0,
-                'block_coefficient': 0.75
+                'block_coefficient': 0.60
             },
             'passing_vessel': {
                 'length': 250.0,
                 'beam': 40.0,
                 'draft': 15.0,
-                'block_coefficient': 0.8,
+                'block_coefficient': 0.60,
                 'velocity': 5.0
             },
             'environment': {

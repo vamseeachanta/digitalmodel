@@ -2,21 +2,22 @@
 
 GeoTechBench (github.com/Sompote/geotechbenchr) grades geotechnical design
 answers: a number passes when |given - ref| <= |ref| * tolerance_pct / 100, and
-an item counts only if every quantity passes. Its items may be used for
-evaluation but not redistributed, so none are stored here: pass the path of a
-local ``items.jsonl``. ``CASES`` holds scripted calls to our functions for the
+an item counts only if every quantity passes. The harness licence excludes
+the items. Follow https://github.com/Sompote/geotechbenchr/blob/main/DATA_NOTICE.md
+and keep the data and results local. Run ``evaluate(load_items(path))`` on
+the public tier's ``items.jsonl``. ``CASES`` holds scripted calls to our functions for the
 FHWA NHI-06-089 worked examples (US government, public domain), with inputs
 taken from those examples. Every other item is reported with its cause.
 """
 from __future__ import annotations
 
 import json
-import math
 import numbers
 import re
 from fractions import Fraction
 from pathlib import Path
 
+from digitalmodel.common import validate
 from digitalmodel.geotechnical.mudmat import mudmat_bearing_capacity
 from digitalmodel.geotechnical.piles import skin_friction_clay
 
@@ -52,32 +53,37 @@ def _strip_footing(gamma_pcf: float) -> dict:
     return {"q_ult_psf": r.q_ult_kpa / PSF_KPA}
 
 
-def _clay_shaft_kn(top_ft, thickness_ft, su_psf, sigma_top_psf, gamma_pcf, slices=200):
+def _clay_shaft_kn(top_ft, thickness_ft, su_psf, sigma_top_psf, gamma_pcf, slices=200, *, alpha=None):
     perimeter_m = 4 * FT_M
     dz = thickness_ft / slices
     total = 0.0
     for i in range(slices):
         sigma = sigma_top_psf + gamma_pcf * (i + 0.5) * dz
-        f = skin_friction_clay(su_psf * PSF_KPA, sigma * PSF_KPA).unit_friction_kpa
+        # alpha=None is the API RP 2GEO alpha; Ex. 9-3 sets alpha = 1.
+        f = skin_friction_clay(su_psf * PSF_KPA, sigma * PSF_KPA, alpha=alpha).unit_friction_kpa
         total += f * perimeter_m * dz * FT_M
     return total
 
 
-def _required_d2_ft(target_kn: float = 80 * TON_KN) -> float:
-    """Minimum extra shaft length in feet for the specified resistance in kN."""
+def _required_d2_ft(target_kn: float = 80 * TON_KN, *, alpha: float | None = None) -> float:
+    """Minimum extra shaft length in feet for the specified resistance in kN.
+
+    ``alpha=None`` uses the API RP 2GEO alpha; the Ex. 9-3 cases pass alpha = 1
+    (adhesion = cohesion), as the FHWA example does.
+    """
     # FHWA NHI-06-089 Ex. 9-3: 40 tons x SF 2 by shaft friction only, 1 ft square pile.
     target = _number(target_kn)
     if target is None or target <= 0:
         raise ValueError("target_kn must be a positive finite number")
-    upper = _clay_shaft_kn(0, 10, 500, 0, 120)
+    upper = _clay_shaft_kn(0, 10, 500, 0, 120, alpha=alpha)
     if target <= upper:
         return 0.0
     lo, hi = 0.0, 500.0
-    if upper + _clay_shaft_kn(10, hi, 1100, 1200, 130) < target:
+    if upper + _clay_shaft_kn(10, hi, 1100, 1200, 130, alpha=alpha) < target:
         raise ValueError(f"target {target:.1f} kN not reached within {hi:.0f} ft")
     for _ in range(60):
         mid = 0.5 * (lo + hi)
-        if upper + _clay_shaft_kn(10, mid, 1100, 1200, 130) < target:
+        if upper + _clay_shaft_kn(10, mid, 1100, 1200, 130, alpha=alpha) < target:
             lo = mid
         else:
             hi = mid
@@ -91,8 +97,8 @@ FAMILY_METHODS = {"gt_cited.fhwa_ex_8_1": "shallow_bearing", "gt_cited.fhwa_ex_9
 CASES = {
     "GT-001": lambda: _strip_footing(125.0),
     "GT-002": lambda: _strip_footing(125.0 - 62.4),
-    "GT-016": lambda: {"d_2_ft": _required_d2_ft()},
-    "GT-017": lambda: {"total_length_ft": 10.0 + _required_d2_ft()},
+    "GT-016": lambda: {"d_2_ft": _required_d2_ft(alpha=1.0)},
+    "GT-017": lambda: {"total_length_ft": 10.0 + _required_d2_ft(alpha=1.0)},
 }
 # Cause of a known miss, from the scripted run; reviewed by hand.
 CAUSES = {
@@ -100,8 +106,6 @@ CAUSES = {
                " given Nc, Nq, Ngamma cannot be passed"),
     "GT-002": ("different method as GT-001, and missing input:"
                " one unit weight for overburden and base"),
-    "GT-016": "wrong default: API alpha fixed; adhesion = cohesion (alpha = 1) cannot be set",
-    "GT-017": "wrong default: API alpha fixed; adhesion = cohesion (alpha = 1) cannot be set",
 }
 
 
@@ -122,11 +126,12 @@ def load_items(path: str | Path) -> list[dict]:
 
 
 def _number(value):
-    if isinstance(value, bool) or not isinstance(value, numbers.Real):
+    """Return a finite real scalar or None for invalid input, preserving integers."""
+    if not isinstance(value, numbers.Real):
         return None
     try:
-        value = int(value) if isinstance(value, numbers.Integral) else float(value)
-        return value if math.isfinite(value) else None
+        number = validate.finite("value", value)
+        return int(value) if isinstance(value, numbers.Integral) else number
     except (OverflowError, TypeError, ValueError):
         return None
 
@@ -168,7 +173,15 @@ def grade(item: dict, answers: dict | None) -> tuple[bool, list[dict]]:
 
 
 def evaluate(items: list[dict]) -> dict:
-    """Accuracy per method over scripted items, and every miss with its cause."""
+    """Grade a list of benchmark records, recording malformed rows as misses.
+
+    For each known method, coverage is the percentage of identified items
+    with scripts. Accuracy is the percentage of scripted items that pass.
+    A rate is None when its denominator is zero. Unknown methods and rows
+    without a valid method or problem ID do not contribute to these rates.
+    """
+    if not isinstance(items, list):
+        raise ValueError("items must be a list of benchmark records")
     by_method = {}
     misses = []
     for item in items:
@@ -216,4 +229,13 @@ def evaluate(items: list[dict]) -> dict:
         else:
             misses.append({"problem_id": pid, "method": method,
                            "cause": cause, "detail": detail})
-    return {"by_method": by_method, "misses": misses}
+    rates = {}
+    for method in METHODS:
+        counts = by_method.get(method, {})
+        total = counts.get("items", 0)
+        scripted = counts.get("scripted", 0)
+        rates[method] = {
+            "coverage_pct": 100 * scripted / total if total else None,
+            "accuracy_pct": 100 * counts["passed"] / scripted if scripted else None,
+        }
+    return {"by_method": by_method, "rates_by_method": rates, "misses": misses}

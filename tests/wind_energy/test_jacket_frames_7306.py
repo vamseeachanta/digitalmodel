@@ -193,3 +193,87 @@ def test_changelog_does_not_call_frame_mass_steel(oc4):
     assert [s["id"] for s in grout] == [5]
     assert "steel mass" not in fragment.replace("not a steel mass", "")
     assert "grouted connection" in fragment
+
+
+def test_subdyn_released_rotations_cannot_be_exported_as_clamped():
+    # OpenFAST v4.0.5 SubDyn reaction table, translations fixed, rotations free.
+    released = MINI_SUBDYN.replace('1           1           1        ""', '0 0 0 ""')
+    with pytest.raises(ValueError, match="clamped"):
+        parse_subdyn_frame(released)
+
+
+@pytest.mark.parametrize("ends", [(1, 2), (2, 1)])
+def test_frame_mass_refuses_tapered_members(ends):
+    frame = parse_subdyn_frame(MINI_SUBDYN)
+    section = frame["cross_sections"][0]
+    section["wall_thickness_m"] = 0.03
+    frame["cross_sections"].append(dict(section, id=2, outer_diameter_m=2.0))
+    frame["members"][0].update(section_1=ends[0], section_2=ends[1])
+    with pytest.raises(ValueError, match="taper"):
+        frame_summary(frame)
+
+
+# --- Tower and ElastoDyn platform mass (OpenFAST r-test commit dd5feaaa,
+# 5MW_OC4Jckt_DLL_WTurb_WavesIrr_MGrowth/NRELOffshrBsline5MW_OC4Jacket_ElastoDyn.dat:
+# TowerHt 88.15 m, TowerBsHt 20.15 m, PtfmMass 666000 kg, PtfmCMzt 18.15 m,
+# PtfmRIner = PtfmPIner 6002880 kg m2, PtfmYIner 10229800 kg m2;
+# ..._ElastoDyn_Tower.dat: 22 stations, HtFract 0 to 1, TMassDen 4900.472786 to
+# 3260.985159 kg/m, TwFAStif = TwSSStif 4.5556e11 to 1.5481e11 N m2.)
+OC4_FRACTIONS = [0.0, 0.025, 0.075, 0.125, 0.175, 0.225, 0.275, 0.325, 0.375, 0.425, 0.475,
+                 0.525, 0.575, 0.625, 0.675, 0.725, 0.775, 0.825, 0.875, 0.925, 0.975, 1.0]
+OC4_MASS_DEN = [4900.472786, 4900.472786, 4200.272421, 4057.180384, 3915.575049,
+                3770.476234, 3626.859482, 3477.860118, 3291.027294, 3102.11339, 3123.48485,
+                2969.643543, 2639.437112, 2517.768961, 2398.659195, 2282.133754, 2173.8144,
+                2344.181633, 2687.066514, 2971.054769, 3260.985159, 3260.985159]
+
+
+def test_oc4_tower_stations_from_the_elastodyn_file(oc4):
+    tower = oc4["tower"]
+    assert tower["form"] == "distributed_stations"
+    assert tower["base_z_m"] == 20.15 and tower["top_z_m"] == 88.15
+    assert [s["height_fraction"] for s in tower["stations"]] == OC4_FRACTIONS
+    assert [s["mass_per_length_kg_m"] for s in tower["stations"]] == OC4_MASS_DEN
+    assert tower["stations"][0]["fore_aft_stiffness_nm2"] == 4.5556e11
+    assert tower["stations"][-1]["side_side_stiffness_nm2"] == 1.5481e11
+    assert tower["citation"]["source_class"] == "public_dataset"
+
+
+def test_oc4_tower_mass_by_hand(oc4):
+    # Piecewise-linear TMassDen over 68 m: sum of 68 (f1 - f0) (m0 + m1) / 2 = 216614.228 kg.
+    from digitalmodel.wind_energy.fixed_support_cases import tower_properties
+    mass = sum(68.0 * (f1 - f0) * (m0 + m1) / 2 for f0, f1, m0, m1 in
+               zip(OC4_FRACTIONS, OC4_FRACTIONS[1:], OC4_MASS_DEN, OC4_MASS_DEN[1:]))
+    assert mass == pytest.approx(216614.228, rel=1e-8)
+    result = tower_properties(oc4)
+    assert result["mass_kg"] == pytest.approx(mass, rel=1e-12)
+    assert 20.15 < result["centre_of_mass_z_m"] < 88.15
+
+
+def test_oc4_platform_mass_from_the_elastodyn_file(oc4):
+    platform = oc4["platform_mass"]
+    assert platform["mass_kg"] == 666000.0
+    assert platform["centre_z_m"] == 18.15
+    assert platform["roll_inertia_kg_m2"] == 6002880.0
+    assert platform["pitch_inertia_kg_m2"] == 6002880.0
+    assert platform["yaw_inertia_kg_m2"] == 10229800.0
+
+
+def test_oc4_tower_base_meets_the_interface_joints(tmp_path, oc4):
+    import json
+    import shutil
+    top = max(j["z_m"] for j in oc4["joints"] if j["id"] in set(oc4["interface_joints"]))
+    assert oc4["tower"]["base_z_m"] == top
+    for name in ("schema.json", "sources.yml", "data.json"):
+        shutil.copy(DEFAULT_DIRECTORY / name, tmp_path / name)
+    data = json.loads((tmp_path / "data.json").read_text())
+    data["records"][0]["tower"]["base_z_m"] = 21.0
+    (tmp_path / "data.json").write_text(json.dumps(data))
+    with pytest.raises(CatalogueValidationError, match="tower base"):
+        load_frames(tmp_path)
+
+
+def test_oc4_cases_carry_tower_and_platform_mass(oc4):
+    cases = expand_frame_cases([oc4], sea_states=SEA_STATES[:1], headings_deg=[0.0])
+    geometry = cases[0]["geometry"]
+    assert geometry["tower"]["mass_kg"] == pytest.approx(216614.228, rel=1e-8)
+    assert geometry["platform_mass"]["mass_kg"] == 666000.0

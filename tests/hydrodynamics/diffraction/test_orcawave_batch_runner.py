@@ -438,3 +438,171 @@ class TestExtractionPath:
         report = runner._build_report([result], datetime.now())
         assert report.failed == 0
         assert report.successful == 1
+
+
+def test_batch_refuses_shared_destinations(tmp_path, ship_raos_spec_path):
+    job = BatchJobConfig(spec_path=ship_raos_spec_path, dry_run=True)
+    config = OrcaWaveBatchConfig(jobs=[job, job], base_output_dir=tmp_path)
+    with pytest.raises(ValueError, match="Duplicate"):
+        OrcaWaveBatchRunner(config).run()
+    assert not list(tmp_path.iterdir())
+
+
+def test_mesh_error_isolated(tmp_path, ship_raos_spec_path):
+    bad = tmp_path / "bad.yml"
+    data = yaml.safe_load(ship_raos_spec_path.read_text())
+    data["vessel"]["geometry"]["mesh_file"] = "empty.gdf"
+    (tmp_path / "empty.gdf").touch()
+    bad.write_text(yaml.safe_dump(data))
+    jobs = [BatchJobConfig(spec_path=p, dry_run=True) for p in (bad, ship_raos_spec_path)]
+    config = OrcaWaveBatchConfig(jobs=jobs, base_output_dir=tmp_path / "batch")
+    assert [j.status for j in OrcaWaveBatchRunner(config).run().job_results] == ["error", "dry_run"]
+
+
+@pytest.mark.parametrize("mode", list(ExecutionMode))
+@pytest.mark.parametrize("collision", ["deck", "modular", "hardlink"])
+def test_batch_reserves_all_inputs(tmp_path, ship_raos_spec_path, mode, collision):
+    out = tmp_path / "out"
+    out.mkdir()
+    first = tmp_path / "source.yml"
+    second = tmp_path / "other.yml"
+    data = yaml.safe_load(ship_raos_spec_path.read_text())
+    geometry = data["vessel"]["geometry"]
+    mesh = (ship_raos_spec_path.parent / geometry["mesh_file"]).resolve()
+    geometry["mesh_file"] = str(mesh)
+    data["vessel"]["name"] = "TestVessel"
+    data["environment"]["water_depth"] = 100
+    first.write_text(yaml.safe_dump(data))
+    data["environment"]["water_depth"] = 50
+    deck = out / "TestVessel.yml"
+    if collision == "deck":
+        second = deck
+    elif collision == "modular":
+        second = out / "modular" / "master.yml"
+        second.parent.mkdir()
+    second.write_text(yaml.safe_dump(data))
+    if collision == "hardlink":
+        deck.hardlink_to(second)
+    jobs = [
+        BatchJobConfig(spec_path=first, output_dir=out, dry_run=True),
+        BatchJobConfig(spec_path=second, output_dir=tmp_path / "other", dry_run=True),
+    ]
+    before = {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+    config = OrcaWaveBatchConfig(jobs=jobs, execution_mode=mode)
+    with pytest.raises(ValueError, match="batch input"):
+        OrcaWaveBatchRunner(config).run()
+    assert {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()} == before
+    assert not (tmp_path / "other").exists()
+
+
+@pytest.mark.parametrize("mode", list(ExecutionMode))
+@pytest.mark.parametrize("case", ["invalid_spec"])
+def test_batch_refuses_unsafe_mesh_copy(tmp_path, ship_raos_spec_path, mode, case):
+    data = yaml.safe_load(ship_raos_spec_path.read_text())
+    geometry = data["vessel"]["geometry"]
+    mesh = ship_raos_spec_path.parent / geometry["mesh_file"]
+    out = tmp_path / "out"
+    target = out / mesh.name
+    data["environment"]["water_depth"] = None
+    target.parent.mkdir(parents=True)
+    # Double the draft of the second box, leaving the waterline unchanged.
+    original = mesh.read_bytes().replace(b"-1.000000", b"-2.000000")
+    assert original != mesh.read_bytes()
+    target.write_bytes(original)
+    geometry["mesh_file"] = str(target.relative_to(tmp_path))
+    second = tmp_path / "second.yml"
+    second.write_text(yaml.safe_dump(data))
+    jobs = [
+        BatchJobConfig(spec_path=ship_raos_spec_path, output_dir=out, dry_run=True),
+        BatchJobConfig(spec_path=second, output_dir=tmp_path / "other", dry_run=True),
+    ]
+    config = OrcaWaveBatchConfig(jobs=jobs, execution_mode=mode)
+    with pytest.raises(ValueError, match="batch input"):
+        OrcaWaveBatchRunner(config).run()
+    assert target.read_bytes() == original
+    assert list(out.iterdir()) == [out / mesh.name]
+    assert not (tmp_path / "other").exists()
+
+
+@pytest.mark.parametrize("mode", list(ExecutionMode))
+@pytest.mark.parametrize("case", ["file", "directory", "hardlink"])
+def test_batch_mesh_copy_keeps_other_inputs(tmp_path, ship_raos_spec_path, mode, case):
+    """Packaging creates only new files, so another job's mesh keeps its bytes."""
+    data = yaml.safe_load(ship_raos_spec_path.read_text())
+    geometry = data["vessel"]["geometry"]
+    mesh = (ship_raos_spec_path.parent / geometry["mesh_file"]).resolve()
+    out = tmp_path / "out"
+    out.mkdir()
+    local = tmp_path / mesh.name
+    local.write_bytes(mesh.read_bytes())
+    first = tmp_path / "first.yml"
+    geometry["mesh_file"] = str(local)
+    first.write_text(yaml.safe_dump(data))
+    # Double the draft of the second box, leaving the waterline unchanged.
+    deeper = mesh.read_bytes().replace(b"-1.000000", b"-2.000000")
+    assert deeper != mesh.read_bytes()
+    if case == "directory":
+        other = out / mesh.name / mesh.name
+        other.parent.mkdir()
+    elif case == "hardlink":
+        (out / mesh.name).hardlink_to(local)
+        other = out / f"{mesh.stem}_2{mesh.suffix}"
+    else:
+        other = out / mesh.name
+    other.write_bytes(deeper)
+    geometry["mesh_file"] = str(other)
+    second = tmp_path / "second.yml"
+    second.write_text(yaml.safe_dump(data))
+    jobs = [
+        BatchJobConfig(spec_path=first, output_dir=out, dry_run=True),
+        BatchJobConfig(spec_path=second, output_dir=tmp_path / "other", dry_run=True),
+    ]
+    report = OrcaWaveBatchRunner(OrcaWaveBatchConfig(jobs=jobs, execution_mode=mode)).run()
+    assert sorted(r.status for r in report.job_results) == ["dry_run", "dry_run"]
+    assert other.read_bytes() == deeper
+    assert local.read_bytes() == mesh.read_bytes()
+    packaged = {
+        r.run_result.output_dir: r.run_result.mesh_files for r in report.job_results
+    }
+    # A hard link already holds this mesh and is reused; otherwise take _2.
+    expected = mesh.name if case == "hardlink" else f"{mesh.stem}_2{mesh.suffix}"
+    assert [p.name for p in packaged[out]] == [expected]
+    assert packaged[out][0].read_bytes() == mesh.read_bytes()
+
+
+def test_batch_allows_nonconflicting_inputs_beside_deck(tmp_path, ship_raos_spec_path):
+    data = yaml.safe_load(ship_raos_spec_path.read_text())
+    geometry = data["vessel"]["geometry"]
+    mesh = (ship_raos_spec_path.parent / geometry["mesh_file"]).resolve()
+    (tmp_path / mesh.name).write_bytes(mesh.read_bytes())
+    geometry["mesh_file"] = mesh.name
+    source = tmp_path / "in.yaml"
+    source.write_text(yaml.safe_dump(data))
+    before = source.read_bytes()
+    job = BatchJobConfig(spec_path=source, output_dir=tmp_path, dry_run=True)
+    report = OrcaWaveBatchRunner(OrcaWaveBatchConfig(jobs=[job])).run()
+    assert report.job_results[0].status == "dry_run"
+    assert source.read_bytes() == before
+    assert (tmp_path / mesh.name).read_bytes() == mesh.read_bytes()
+
+
+def test_batch_reserves_config_file(tmp_path, ship_raos_spec_path):
+    path = tmp_path / "Ship_001.yml"
+    path.write_text(yaml.safe_dump({"jobs": [{
+        "spec_path": str(ship_raos_spec_path), "output_dir": str(tmp_path), "dry_run": True,
+    }]}))
+    original = path.read_bytes()
+    with pytest.raises(ValueError, match="batch input"):
+        run_orcawave_batch(path)
+    assert path.read_bytes() == original
+
+
+def test_missing_input_cannot_become_a_modular_deck(tmp_path, ship_raos_spec_path):
+    missing = tmp_path / "modular" / "04_bodies.yml"
+    jobs = [
+        BatchJobConfig(spec_path=ship_raos_spec_path, output_dir=tmp_path, dry_run=True),
+        BatchJobConfig(spec_path=missing, output_dir=tmp_path / "other", dry_run=True),
+    ]
+    with pytest.raises(ValueError, match="batch input"):
+        OrcaWaveBatchRunner(OrcaWaveBatchConfig(jobs=jobs)).run()
+    assert not missing.exists()

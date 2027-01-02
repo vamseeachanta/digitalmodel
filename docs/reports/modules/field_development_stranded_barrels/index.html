@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>field_development module report: stranded and deferred barrels</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>field_development module report: stranded and deferred barrels</h1>
+<p>Stranded oil across a set of fields as a low and high range, its gross value at a price range and its share of a basin resource, through the public API; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For two synthetic fields, <code>aggregate_stranded_barrels</code> returns 25.000 to 85.000 MMbbl stranded, 3.000 MMbbl deferred (reported apart) and 1.250 to 6.800 billion USD gross at 50 to 80 USD/bbl. Against a 400 to 900 MMboe resource, <code>reconcile_with_resource</code> gives a share of 0.027778 to 0.212500. Each equals the hand value in Table 4 [H, S, T].</p>
+<p>One defect is fixed. Finite inputs whose stranded volume, value or share overflows a float returned inf without an error (F1); they now raise ValueError. The value is gross (no royalty, cost or discounting), and the share treats 1 bbl as 1 boe, so it is a screening check [S].</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-28</td><td>Initial module report for field_development/stranded_barrels.py: public API review of FieldRecovery, StrandedBarrels, aggregate_stranded_barrels, load_field_recoveries, ResourceCheck and reconcile_with_resource, worked by hand on two synthetic fields (stranded 25 to 85 MMbbl, 1.25 to 6.8 billion USD at 50 to 80 USD/bbl, 0.027778 to 0.2125 of a 400 to 900 MMboe resource). One fix: finite inputs whose stranded volume, value or share overflows a float returned inf (F1) and now raise ValueError.</td></tr><tr><td>B</td><td>2027-01-01</td><td>Added the fleet intervention deferral range to the API inventory. Its volumes can overlap the field recovery gap and are reported separately.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>This report covers <code>stranded_barrels.py</code> in <code>src/digitalmodel/field_development</code>, one of the modules issue #7104 lists as not yet in a report. The module sums, over a set of fields, the oil a current plan leaves behind against an analog recovery range (issue #894). It holds no field data; every input is the caller's [S]. Reserves classification, decline forecasts, costs and discounting are outside the module.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>The two fields in Table 2 are synthetic, chosen for arithmetic only [H]. Field B's observed recovery lies inside its analog range, so its low gap is zero and does not offset field A. Prices are 50 and 80 USD/bbl and the resource is 400 to 900 MMboe, also synthetic.</p>
+<table><thead><tr><th>Field</th><th>OOIP [MMbbl]</th><th>Observed recovery [-]</th><th>Analog recovery [-]</th><th>Deferred [MMbbl]</th></tr></thead><tbody><tr><td>A</td><td>500</td><td>0.25</td><td>0.3 to 0.4</td><td>0</td></tr><tr><td>B</td><td>200</td><td>0.45</td><td>0.4 to 0.5</td><td>3</td></tr></tbody></table>
+<p class="caption">Table 2. Synthetic field inputs.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>For each field, stranded = max(R<sub>analog</sub> &minus; R<sub>observed</sub>, 0) &times; OOIP, once with the low and once with the high analog recovery, so the result is a range. The observed recovery is the expected ultimate recovery under the current plan, not the volume recovered to date. Deferred volume is summed apart and not added to the gap. Value is volume &times; price / 10<sup>3</sup> billion USD, low volume at the low price and high volume at the high price. The resource share is stranded low / resource high to stranded high / resource low [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>FieldRecovery</code></td><td>name [text]; ooip_mmbbl [MMbbl, &gt; 0]; observed_recovery, analog_recovery_low, analog_recovery_high [fraction 0 to 1, low &lt;= high]; deferred_mmbbl [MMbbl, &gt;= 0].</td><td>One field; stranded_range_mmbbl() gives (max(low - observed, 0) OOIP, max(high - observed, 0) OOIP). [S]</td></tr><tr><td><code>StrandedBarrels</code></td><td>-</td><td>Frozen result: stranded low and high [MMbbl], deferred [MMbbl], value low and high [billion USD] and the per-field ranges. [S]</td></tr><tr><td><code>aggregate_stranded_barrels</code></td><td>fields (FieldRecovery, unique names); price_low_usd_per_bbl, price_high_usd_per_bbl [USD/bbl, &gt;= 0, low &lt;= high].</td><td>Sums of the per-field ranges; value = volume x price / 1e3; deferred volume summed apart. [S]</td></tr><tr><td><code>load_field_recoveries</code></td><td>YAML path with a top-level fields list.</td><td>FieldRecovery list; YAML 1.2 decimal numbers only. [S]</td></tr><tr><td><code>InterventionDeferral</code></td><td>-</td><td>Deferred oil [MMbbl] and gross value [billion USD], low and high. [S]</td></tr><tr><td><code>intervention_deferral</code></td><td>Deferred wells by nested pressure class and year, annual low and high bbl/well still deferred at the horizon, and low and high prices [USD/bbl].</td><td>Multiplies each year&#x27;s largest class shortfall in wells by that year&#x27;s bbl/well bounds and values the totals at the corresponding prices. Count each missed job once. [S]</td></tr><tr><td><code>ResourceCheck</code></td><td>-</td><td>Frozen result: share_low, share_high [fraction] and exceeds_resource. [S]</td></tr><tr><td><code>reconcile_with_resource</code></td><td>StrandedBarrels; resource_low_mmboe, resource_high_mmboe [MMboe, &gt; 0, low &lt;= high].</td><td>share_low = stranded low / resource high; share_high = stranded high / resource low; 1 bbl taken as 1 boe. [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Top-level public names of stranded_barrels.py.</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Field A: (0.30 &minus; 0.25) &times; 500 = 25 MMbbl and (0.40 &minus; 0.25) &times; 500 = 75 MMbbl. Field B: 0.40 &minus; 0.45 is negative, so the low gap is 0; (0.50 &minus; 0.45) &times; 200 = 10 MMbbl. The totals are 25 and 85 MMbbl, with 3 MMbbl deferred. Value: 25 &times; 50 / 1000 = 1.25 and 85 &times; 80 / 1000 = 6.8 billion USD. Share: 25 / 900 = 0.027778 and 85 / 400 = 0.2125; 85 MMbbl is below the 400 MMboe low bound, so the stranded range does not exceed the resource [H]. The API values are in Table 4.</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/reporting/test_field_development_stranded_barrels_module_report.py</code> writes the hand values out independently and checks them against the API replay and the committed <a href="results.json">results.json</a>. A field B low gap allowed to go negative must fail the oracle, the report must rebuild byte for byte and the manifest digests must match [T]. <code>tests/field_development/test_stranded_barrels_7104.py</code> holds the hand case and the F1 tests; the F1 tests failed on the unfixed code (3 failed, 1 passed). The comparator is a hand calculation of the same relations; no field data are compared.</p>
+<p><code>tests/field_development/test_intervention_deferral.py</code> checks the separate fleet calculation against a synthetic case where the binding pressure class changes between years [T].</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Quantity</th><th>API</th><th>Hand calculation</th></tr></thead><tbody><tr><td>Field A stranded, low and high [MMbbl]</td><td>25.000 to 75.000</td><td>0.05 x 500 = 25; 0.15 x 500 = 75</td></tr><tr><td>Field B stranded, low and high [MMbbl]</td><td>0.000 to 10.000</td><td>0.40 &lt; 0.45 gives 0; 0.05 x 200 = 10</td></tr><tr><td>Stranded total [MMbbl]</td><td>25.000 to 85.000</td><td>25 + 0 = 25; 75 + 10 = 85</td></tr><tr><td>Deferred, reported apart [MMbbl]</td><td>3.000</td><td>0 + 3 = 3</td></tr><tr><td>Gross value [billion USD]</td><td>1.250 to 6.800</td><td>25 x 50 / 1e3 = 1.25; 85 x 80 / 1e3 = 6.8</td></tr><tr><td>Share of the resource [-]</td><td>0.027778 to 0.212500</td><td>25 / 900 = 0.027778; 85 / 400 = 0.2125</td></tr><tr><td>Exceeds the resource</td><td>False</td><td>85 &gt; 400 is False</td></tr></tbody></table>
+<p class="caption">Table 4. Synthetic fields through the public API against the hand calculation.</p>
+<table><thead><tr><th>Invalid input</th><th>Refusal</th></tr></thead><tbody><tr><td>OOIP 1e300 MMbbl at 1e300 USD/bbl (F1)</td><td>ValueError: value_high_busd is not finite (inf); the inputs overflow a float</td></tr><tr><td>Two fields of 1e308 MMbbl stranded (F1)</td><td>ValueError: stranded_low_mmbbl is not finite (inf); the inputs overflow a float</td></tr><tr><td>Resource low bound 1e-320 MMboe (F1)</td><td>ValueError: share_high is not finite (inf); the inputs overflow a float</td></tr><tr><td>Analog low 0.5 above high 0.4</td><td>ValueError: A: analog_recovery_low 0.5 exceeds analog_recovery_high 0.4</td></tr><tr><td>Observed recovery 1.2</td><td>ValueError: observed_recovery must be in [0.0, 1.0], got 1.2</td></tr><tr><td>Field A listed twice</td><td>ValueError: duplicate field name &#x27;A&#x27;</td></tr><tr><td>Price low 80 above high 50</td><td>ValueError: price_low_usd_per_bbl 80.0 exceeds price_high_usd_per_bbl 50.0</td></tr><tr><td>No fields</td><td>ValueError: fields must hold at least one FieldRecovery</td></tr><tr><td>Resource low 900 above high 400</td><td>ValueError: resource_low_mmboe 900.0 exceeds resource_high_mmboe 400.0</td></tr></tbody></table>
+<p class="caption">Table 5. Refusals from the public API.</p>
+<p><a href="results.json">results.json</a> keeps the unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> The inputs were checked for finiteness but the results were not: an OOIP of 1e300 MMbbl at 1e300 USD/bbl returned an inf value, two fields of 1e308 MMbbl returned an inf total, and a 1e-320 MMboe resource bound returned an inf share. <code>aggregate_stranded_barrels</code> and <code>reconcile_with_resource</code> now raise ValueError for a non-finite result [S, T].</li>
+<li>The share treats 1 bbl of oil as 1 boe of resource, so a resource quoted in oil equivalent including gas gives a lower share than an oil-only resource would [S].</li>
+<li>NOT_EVALUATED: any analog recovery basis or field data (the caller's); royalty, cost and discounting of the value; overlap between the recovery gap and the deferred volume, which the module reports apart and does not reconcile.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>A worked case on cited field inputs should follow once a public analog recovery set is held. The remaining #7104 groups include the layout and schematic modules, <code>benchmarks.py</code> and the subsea modules.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Added the fleet intervention deferral range to the API inventory. Its volumes can overlap the field recovery gap and are reported separately.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in section 5.</li>
+<li>[S] Module source; digests below.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/field_development/stranded_barrels.py</code>; SHA-256: <code>3c9462643249eb38dfd06ce4433533d57f5baddc47b3935d3031594ca6135dfe</code></li><li><code>src/digitalmodel/common/validate.py</code>; SHA-256: <code>400b14efc4da912ebb465ff4c60b07bf57c6f3ea6a46240b0a5f122fb837a835</code></li><li><code>tests/field_development/test_stranded_barrels.py</code>; SHA-256: <code>9830ce7dac6cb6fa23e33ff497fecaf3aeca92657fedc86c16f76e9be32adc61</code></li><li><code>tests/field_development/test_stranded_barrels_7104.py</code>; SHA-256: <code>479cca261946d9ff7fc344295ee6ccda33dda37db357aa0c8b14dd6e968ecdc9</code></li><li><code>tests/field_development/test_intervention_deferral.py</code>; SHA-256: <code>ff18fb6c139df8ac279af4b2aab54025acd60343dcea199005b1d1e81c1a65cb</code></li><li><code>scripts/reports/build_field_development_stranded_barrels_module_report.py</code>; SHA-256: <code>72ef4e7d4da68d0e20a92df98176f5d36c79c8a31dd479ceabce744efe0b84e5</code></li><li><code>tests/reporting/test_field_development_stranded_barrels_module_report.py</code>; SHA-256: <code>ea8d18682b1b0f17e647f3578ea3c812f7dbf21f7b40813098cbddc633593c50</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+<h2>Continual improvement</h2>
+<p>Check the relation between missed interventions and oil deferred through the forecast horizon against public field histories as they become available.</p>
+</main><script id="calculation" type="application/json">{"inputs": {"fields": [{"analog_recovery_high": 0.4, "analog_recovery_low": 0.3, "deferred_mmbbl": 0.0, "name": "A", "observed_recovery": 0.25, "ooip_mmbbl": 500.0}, {"analog_recovery_high": 0.5, "analog_recovery_low": 0.4, "deferred_mmbbl": 3.0, "name": "B", "observed_recovery": 0.45, "ooip_mmbbl": 200.0}], "prices_usd_per_bbl": [50.0, 80.0], "resource_mmboe": [400.0, 900.0]}, "refusals": {"analog_low_above_high": "ValueError: A: analog_recovery_low 0.5 exceeds analog_recovery_high 0.4", "duplicate_name": "ValueError: duplicate field name 'A'", "f1_share_overflow": "ValueError: share_high is not finite (inf); the inputs overflow a float", "f1_value_overflow": "ValueError: value_high_busd is not finite (inf); the inputs overflow a float", "f1_volume_sum_overflow": "ValueError: stranded_low_mmbbl is not finite (inf); the inputs overflow a float", "no_fields": "ValueError: fields must hold at least one FieldRecovery", "price_low_above_high": "ValueError: price_low_usd_per_bbl 80.0 exceeds price_high_usd_per_bbl 50.0", "recovery_above_one": "ValueError: observed_recovery must be in [0.0, 1.0], got 1.2", "resource_low_above_high": "ValueError: resource_low_mmboe 900.0 exceeds resource_high_mmboe 400.0"}, "resource_check": {"exceeds_resource": false, "share_high": 0.21250000000000002, "share_low": 0.02777777777777777}, "stranded": {"deferred_mmbbl": 3.0, "per_field": {"A": [24.999999999999993, 75.00000000000001], "B": [0.0, 9.999999999999998]}, "stranded_high_mmbbl": 85.00000000000001, "stranded_low_mmbbl": 24.999999999999993, "value_high_busd": 6.800000000000001, "value_low_busd": 1.2499999999999996}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report for field_development/stranded_barrels.py: public API review of FieldRecovery, StrandedBarrels, aggregate_stranded_barrels, load_field_recoveries, ResourceCheck and reconcile_with_resource, worked by hand on two synthetic fields (stranded 25 to 85 MMbbl, 1.25 to 6.8 billion USD at 50 to 80 USD/bbl, 0.027778 to 0.2125 of a 400 to 900 MMboe resource). One fix: finite inputs whose stranded volume, value or share overflows a float returned inf (F1) and now raise ValueError.", "date": "2026-12-28", "revision": "A"}, {"change": "Added the fleet intervention deferral range to the API inventory. Its volumes can overlap the field recovery gap and are reported separately.", "date": "2027-01-01", "revision": "B"}]</script></body></html>

@@ -15,10 +15,12 @@ from __future__ import annotations
 
 import json
 import shutil
+import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterator, NamedTuple
 
 from digitalmodel.hydrodynamics.diffraction.input_schemas import DiffractionSpec
+from digitalmodel.solvers.launch_packet import sha256_file
 
 if TYPE_CHECKING:
     from digitalmodel.hydrodynamics.diffraction.geometry_quality import GeometryQualityChecker
@@ -150,6 +152,28 @@ def _check_supported_formats(spec: DiffractionSpec, solver: str) -> None:
         )
 
 
+class ReservedInputs:
+    """Protect input paths, including missing files, symlinks and hard links."""
+
+    def __init__(self, paths: set[Path]) -> None:
+        self._paths = {path.resolve() for path in paths}
+        self._identities = set()
+        for path in self._paths:
+            if path.is_file():
+                stat = path.stat()
+                self._identities.add((stat.st_dev, stat.st_ino))
+
+    def __contains__(self, path: Path) -> bool:
+        """Compare a proposed output path by name and existing file identity."""
+        if path.resolve() in self._paths:
+            return True
+        try:
+            stat = path.stat()
+        except FileNotFoundError:
+            return False
+        return (stat.st_dev, stat.st_ino) in self._identities
+
+
 class _DestinationNames:
     """Unique packaged filenames per distinct source (#606).
 
@@ -158,22 +182,62 @@ class _DestinationNames:
     directories would silently overwrite each other and every spec slot would
     end up pointing at the last-copied file. Distinct sources claiming the
     same name get a deterministic ``_2``, ``_3``, ... suffix instead; repeat
-    references to the same source reuse their name.
+    references to the same source reuse their name. When packaging into a
+    directory, reserve existing entries (including broken links) up front.
+    Fold case so the package also works on case-insensitive solver volumes.
     """
 
-    def __init__(self) -> None:
-        self._claimed: dict[str, Path] = {}
+    def __init__(self, output_dir: Path) -> None:
+        """Reserve all entries in an existing output directory."""
+        self._occupied = {path.name.casefold(): path for path in output_dir.iterdir()}
+        self._claimed: dict[str, tuple[Path, str]] = {}
 
-    def claim(self, base_name: str, source_resolved: Path) -> str:
+    def claim(
+        self, base_name: str, source_resolved: Path, *, converted: Path | None = None
+    ) -> str:
+        """Claim a basename for a resolved file, comparing staged bytes if converted."""
+        if (
+            not isinstance(base_name, str) or not base_name or base_name == ".."
+            or Path(base_name).name != base_name or "\x00" in base_name
+        ):
+            raise ValueError("base_name must be a filename")
+        if not isinstance(source_resolved, Path) or not source_resolved.name:
+            raise ValueError("source_resolved must be a file path")
+        if converted is not None and not isinstance(converted, Path):
+            raise ValueError("converted must be a staged file path")
+        content = source_resolved if converted is None else converted
+        stem = Path(base_name).stem
+        suffix = Path(base_name).suffix
         candidate = base_name
         counter = 2
         while True:
-            previous = self._claimed.get(candidate)
-            if previous is None or previous == source_resolved:
-                self._claimed[candidate] = source_resolved
-                return candidate
-            stem = Path(base_name).stem
-            suffix = Path(base_name).suffix
+            key = candidate.casefold()
+            previous = self._claimed.get(key)
+            if previous is not None:
+                if previous[0] == source_resolved:
+                    return previous[1]
+            else:
+                existing = self._occupied.get(key)
+                if existing is None:
+                    self._claimed[key] = (source_resolved, candidate)
+                    return candidate
+                # Preparing an approved launch again must preserve its filenames.
+                # Compare converted bytes, but distinguish inputs even when
+                # the converter reuses the same staging path for both.
+                if (
+                    existing.is_file()
+                    and content.is_file()
+                    and (
+                        (converted is None and existing.samefile(content))
+                        or (
+                            not existing.is_symlink()
+                            and existing.stat().st_size == content.stat().st_size
+                            and sha256_file(existing) == sha256_file(content)
+                        )
+                    )
+                ):
+                    self._claimed[key] = (source_resolved, existing.name)
+                    return existing.name
             candidate = f"{stem}_{counter}{suffix}"
             counter += 1
 
@@ -225,10 +289,15 @@ def package_spec_meshes(
     solver target via ``MeshPipeline.prepare_for_solver``. Unsupported
     formats raise ``ValueError`` with the supported-format list before
     anything is written, and a missing file raises ``FileNotFoundError`` that
-    names every missing mesh (D2-24). Distinct sources that would package
-    to the same filename get deterministic ``_2``/``_3`` suffixes (and their
-    spec references rewritten accordingly) instead of silently overwriting
-    each other.
+    names every missing mesh (D2-24). Existing entries are reserved, including
+    links. Reuse a link to the same mesh or a byte-identical copy, including
+    an unchanged conversion. Keep the filename case and lowercase the format.
+    Resolve conflicts ignoring case with deterministic ``_2``/``_3`` suffixes
+    and rewrite the corresponding spec references. Packaging creates only
+    new mesh files, so an existing entry, including a link to an input or to
+    another job's mesh, is never written. The quality and provenance reports
+    are refused before any mesh is written if they would overwrite the source
+    YAML or a mesh input.
 
     With *quality_gates* enabled (#608), every packaged panel mesh runs the
     geometry quality checks and every ``.fdf`` zone a structural check: a FAIL verdict raises ``MeshQualityError`` and
@@ -241,7 +310,7 @@ def package_spec_meshes(
     carries them).
 
     If packaging raises, the conversion staging folder
-    ``_mesh_convert_tmp`` is kept with any partial output, a
+    ``_mesh_convert_tmp_*`` is kept with any partial output, a
     ``mesh_packaging_failed.json`` marker (exception type, message, meshes
     packaged before the failure) is written into it, and the original
     exception is re-raised. On success the staging folder is removed.
@@ -283,8 +352,22 @@ def package_spec_meshes(
     packaged: list[Path] = []
     provenance: list[dict[str, Any]] = []
     gate_results: list[Any] = []
-    dest_names = _DestinationNames()
-    convert_dir = output_dir / "_mesh_convert_tmp"
+    sources = [resolve_mesh_path(slot.mesh_file, spec_dir) for slot in _iter_mesh_slots(spec)]
+    inputs = set(sources)
+    if spec._source_path is not None:
+        inputs.add(spec._source_path)
+    reserved = ReservedInputs(inputs)
+    if quality_gates:
+        from digitalmodel.hydrodynamics.diffraction.quality_gates import QUALITY_REPORT_FILENAME
+
+        if output_dir / QUALITY_REPORT_FILENAME in reserved:
+            raise ValueError("Quality report would overwrite a mesh input")
+    conversions = _CONVERTIBLE_EXTENSIONS - ready
+    if any(p.suffix.lower() in conversions for p in sources):
+        if output_dir / PROVENANCE_FILENAME in reserved:
+            raise ValueError("Provenance report would overwrite a mesh input")
+    dest_names = _DestinationNames(output_dir)
+    convert_dir = None
 
     try:
         for slot in _iter_mesh_slots(packaged_spec):
@@ -295,7 +378,7 @@ def package_spec_meshes(
                 slot
             ):
                 dest = output_dir / dest_names.claim(source.name, source_resolved)
-                if not dest.exists() or not dest.samefile(source):
+                if not dest.exists():
                     shutil.copy2(source, dest)
             else:
                 if pipeline is None:
@@ -307,20 +390,22 @@ def package_spec_meshes(
                 # Convert into a staging dir, then move to the (collision-free)
                 # final name: converting straight into output_dir could clobber
                 # an already-packaged mesh with the same stem (#606).
-                convert_dir.mkdir(parents=True, exist_ok=True)
+                if convert_dir is None:
+                    convert_dir = Path(tempfile.mkdtemp(prefix="_mesh_convert_tmp_", dir=output_dir))
                 converted = pipeline.prepare_for_solver(
                     source, solver, convert_dir
                 )
                 dest = output_dir / dest_names.claim(
-                    converted.name, source_resolved
+                    converted.name, source_resolved, converted=converted
                 )
-                shutil.move(str(converted), str(dest))
+                if not dest.exists():
+                    shutil.move(str(converted), str(dest))
                 record: dict[str, Any] = {
                     "reference": slot.label,
                     "source": str(source),
                     "source_format": extension.lstrip("."),
                     "packaged": dest.name,
-                    "target_format": dest.suffix.lstrip("."),
+                    "target_format": dest.suffix.lstrip(".").lower(),
                 }
                 units = getattr(slot.owner, "length_units", None)
                 if units is not None:
@@ -331,7 +416,7 @@ def package_spec_meshes(
                         getattr(symmetry, "value", symmetry)
                     )
                 provenance.append(record)
-            _set_mesh_reference(slot.owner, dest.name, dest.suffix.lstrip("."))
+            _set_mesh_reference(slot.owner, dest.name, dest.suffix.lstrip(".").lower())
             packaged.append(dest)
 
             if quality_gates:
@@ -345,10 +430,11 @@ def package_spec_meshes(
     except BaseException as exc:
         # Keep the staging folder as evidence of the failed conversion
         # (#2124): mark it failed and re-raise the original exception.
-        if convert_dir.is_dir():
+        if convert_dir is not None and convert_dir.is_dir():
             _mark_failed(convert_dir, exc, packaged)
         raise
-    shutil.rmtree(convert_dir, ignore_errors=True)
+    if convert_dir is not None:
+        shutil.rmtree(convert_dir, ignore_errors=True)
 
     if provenance:
         (output_dir / PROVENANCE_FILENAME).write_text(

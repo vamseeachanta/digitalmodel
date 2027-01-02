@@ -112,12 +112,17 @@ class ConceptPrediction:
         The water-depth band used for the prediction.
     rationale : str
         Human-readable explanation of the prediction drivers.
+    band_project_count : int
+        Benchmark projects (with a concept type) in ``depth_band``. When it
+        is 0 the base probabilities are a uniform prior over TLP, Spar, Semi,
+        FPSO and Subsea Tieback, not benchmark data, and the rationale says so.
     """
 
     predicted_concept: str
     probabilities: dict[str, float]
     depth_band: str
     rationale: str
+    band_project_count: int = 0
 
 
 # ---------------------------------------------------------------------------
@@ -182,6 +187,12 @@ def concept_benchmark_bands(
     """Aggregate concept type counts by water-depth band.
 
     Projects missing ``water_depth_m`` or ``concept_type`` are excluded.
+    A ``concept_type`` that is not text, or that is empty once case and the
+    separators ``_`` and ``-`` are ignored (``""``, ``"-"``, NaN), counts as
+    missing. Spellings that differ only in case and separator count as one
+    concept: ``"subsea-tieback"`` and ``"Subsea_Tieback"`` count as
+    ``"Subsea Tieback"``, and ``"tlp"`` as ``"TLP"``. Other labels keep the
+    first spelling seen.
 
     Parameters
     ----------
@@ -194,15 +205,17 @@ def concept_benchmark_bands(
         Inner dict maps concept type → count.
     """
     result: dict[str, dict[str, int]] = {band: {} for band in DEPTH_BANDS}
+    spellings = dict(_CANONICAL_CONCEPTS)
 
     for p in projects:
-        if p.water_depth_m is None or p.concept_type is None:
+        concept = _concept_label(p.concept_type, spellings)
+        if p.water_depth_m is None or concept is None:
             continue
         band_label = _classify_depth(p.water_depth_m)
         if band_label is None:
             continue
         bucket = result[band_label]
-        bucket[p.concept_type] = bucket.get(p.concept_type, 0) + 1
+        bucket[concept] = bucket.get(concept, 0) + 1
 
     return result
 
@@ -227,7 +240,8 @@ def subsea_architecture_stats(
     -------
     dict[str, dict[str, float]]
         Each key is a metric name.  The value dict contains:
-        ``count``, ``min``, ``max``, ``mean``.
+        ``count``, ``min``, ``max``, ``mean``; a metric with no data has
+        count 0 and min, max and mean None.
     """
     tieback_vals = [
         p.tieback_distance_km
@@ -371,10 +385,14 @@ def predict_concept_type(
         depth_band = DEPTH_BANDS[-1]  # treat as ultra-deep
 
     # --- Step 2: Base probabilities from benchmark matrix ---
+    band_project_count = sum(
+        concept_benchmark_bands(projects).get(depth_band, {}).values()
+    )
     matrix = concept_probability_matrix(projects)
     base_probs = dict(matrix.get(depth_band, {}))
 
-    # If the band is empty, seed with uniform priors over common types
+    # If the band is empty, seed with uniform priors over common types; the
+    # rationale reports this, because no benchmark data stand behind it.
     if not base_probs:
         _common = ["TLP", "Spar", "Semi", "FPSO", "Subsea Tieback"]
         base_probs = {c: 1.0 / len(_common) for c in _common}
@@ -437,9 +455,21 @@ def predict_concept_type(
     dist_str = f"{distance_to_infra_km:.0f} km" if distance_to_infra_km is not None else "unknown"
     top_3 = sorted(normalised.items(), key=lambda x: x[1], reverse=True)[:3]
     top_3_str = ", ".join(f"{c} {p:.0%}" for c, p in top_3)
+    if band_project_count:
+        basis = (
+            f"Depth band {depth_band} ({band_project_count} benchmark "
+            f"project{'s' if band_project_count != 1 else ''}): "
+            f"empirical prediction is {predicted}. "
+        )
+    else:
+        basis = (
+            f"Depth band {depth_band} has no benchmark project: base "
+            "probabilities are a uniform prior over TLP, Spar, Semi, FPSO and "
+            f"Subsea Tieback, not benchmark data; prediction is {predicted}. "
+        )
     rationale = (
-        f"Depth band {depth_band}: empirical prediction is {predicted}. "
-        f"Top options: {top_3_str}. "
+        basis
+        + f"Top options: {top_3_str}. "
         f"Inputs: depth={water_depth:.0f}m, reservoir={reservoir_size_mmbbl:.0f} MMbbl, "
         f"distance={dist_str}."
     )
@@ -449,6 +479,7 @@ def predict_concept_type(
         probabilities=normalised,
         depth_band=depth_band,
         rationale=rationale,
+        band_project_count=band_project_count,
     )
 
 
@@ -477,14 +508,22 @@ def validate_against_cases(
         - ``reservoir_size_mmbbl`` (float): Reserves in MMbbl.
         - ``distance_to_infra_km`` (float or None): Distance to infra.
         - ``expected_concept`` (str or list[str]): Correct concept type(s).
-          Pass a list to accept multiple valid answers (e.g.
-          ``["Spar", "Semi"]``).
+          Pass a list or tuple to accept multiple valid answers (e.g.
+          ``["Spar", "Semi"]``). Labels match ignoring case and the
+          separator (``"Subsea_Tieback"`` matches ``"Subsea Tieback"``).
+          Each label must be text that is nonempty ignoring case and
+          separators (``"-"`` is refused).
+
+        ``water_depth`` and ``reservoir_size_mmbbl`` must be finite real
+        numbers > 0 and ``distance_to_infra_km`` None or a finite real
+        number >= 0, checked by :func:`predict_concept_type`.
 
     Returns
     -------
     dict
         Keys:
-        - ``accuracy`` (float): Fraction of correct predictions (0.0–1.0).
+        - ``accuracy`` (float or None): Fraction of correct predictions
+          (0.0–1.0); None (not established) when no case study is given.
         - ``total`` (int): Number of case studies evaluated.
         - ``correct`` (int): Number of correct predictions.
         - ``incorrect`` (int): Number of incorrect predictions.
@@ -499,8 +538,9 @@ def validate_against_cases(
     0.75
     """
     if not case_studies:
+        # No case, no accuracy: 0.0 would read as every prediction wrong.
         return {
-            "accuracy": 0.0,
+            "accuracy": None,
             "total": 0,
             "correct": 0,
             "incorrect": 0,
@@ -518,12 +558,11 @@ def validate_against_cases(
             distance_to_infra_km=case.get("distance_to_infra_km"),
         )
 
-        expected = case["expected_concept"]
-        if isinstance(expected, str):
-            match = prediction.predicted_concept == expected
-        else:
-            # Accept any of the listed concepts as correct
-            match = prediction.predicted_concept in expected
+        expected = case.get("expected_concept")
+        # Compare ignoring case and separators: "Subsea_Tieback" and
+        # "Subsea Tieback" name one concept.
+        accepted = {_label_key(c) for c in _expected_labels(expected)}
+        match = _label_key(prediction.predicted_concept) in accepted
 
         if match:
             correct += 1
@@ -558,6 +597,47 @@ def validate_against_cases(
 # Internal helpers
 # ---------------------------------------------------------------------------
 
+def _label_key(label: str) -> str:
+    """Case- and separator-insensitive form of a concept label."""
+    return " ".join(label.replace("_", " ").replace("-", " ").split()).casefold()
+
+
+# One spelling per concept the predictor and the ranker know by name.
+_CANONICAL_CONCEPTS = {
+    _label_key(c): c for c in ("TLP", "Spar", "Semi", "FPSO", "Subsea Tieback")
+}
+
+
+def _concept_label(value: object, spellings: dict[str, str]) -> Optional[str]:
+    """Return one spelling of a benchmark concept label, or None when missing.
+
+    Text that is empty ignoring case and separators, and anything that is not
+    text (None, NaN, numbers), is missing. ``spellings`` maps each label key
+    to its spelling and gains the first spelling of any new key.
+    """
+    if not isinstance(value, str):
+        return None
+    key = _label_key(value)
+    if not key:
+        return None
+    return spellings.setdefault(key, " ".join(value.split()))
+
+
+def _expected_labels(expected: object) -> tuple[str, ...]:
+    """Return the accepted labels of a case: nonempty text, or a list or tuple of it.
+
+    A label that is empty ignoring case and separators (``"-"``) is refused.
+    """
+    labels = (expected,) if isinstance(expected, str) else expected
+    if not isinstance(labels, (list, tuple)) or not labels or not all(
+        isinstance(label, str) and _label_key(label) for label in labels
+    ):
+        raise ValueError(
+            f"expected_concept must be nonempty text or a list of it, got {expected!r}"
+        )
+    return tuple(labels)
+
+
 def _classify_depth(depth_m: float) -> Optional[str]:
     """Return the DEPTH_BANDS label for a given water depth."""
     for label, (lo, hi) in zip(DEPTH_BANDS, _DEPTH_THRESHOLDS):
@@ -566,10 +646,14 @@ def _classify_depth(depth_m: float) -> Optional[str]:
     return None
 
 
-def _describe(values: list) -> dict[str, float]:
-    """Return min/max/mean/count for a numeric list."""
+def _describe(values: list) -> dict[str, Optional[float]]:
+    """Return min/max/mean/count for a numeric list.
+
+    An empty list gives count 0 and min, max and mean None: no value is
+    established, which is not the same as a value of zero (F2, #7104).
+    """
     if not values:
-        return {"count": 0, "min": 0.0, "max": 0.0, "mean": 0.0}
+        return {"count": 0, "min": None, "max": None, "mean": None}
     return {
         "count": len(values),
         "min": min(values),

@@ -172,6 +172,51 @@ def test_array_layout_cannot_silently_become_a_mapping(builder, inputs, path, ke
         builder.build_register(inputs)
 
 
+@pytest.mark.parametrize("remaining", [6, 0])
+def test_blank_csv_line_cannot_replace_a_record(builder, inputs, remaining):
+    relative = "data/vessels/processed/metocean_criteria.csv"
+    path = inputs / relative
+    assert builder.main([], inputs) == 0
+    lines = path.read_text().splitlines()
+    path.write_text("\n".join(lines[:remaining + 1]) + "\n\n")
+    assert builder.main(["--check"], inputs) == 1
+    count, _, status = builder.count_input(inputs, relative, "")
+    assert count == remaining
+    assert status == ("populated" if remaining else "empty")
+
+
+def test_empty_fields_cannot_replace_the_seventh_csv_record(builder, inputs):
+    relative = "data/vessels/processed/metocean_criteria.csv"
+    path = inputs / relative
+    # The middle column is entirely empty. The quoted newline belongs to one record.
+    six = 'name,unit,note\na,,\nb,,\nc,,\nd,,\n,,0\n,,"two\nlines"\n'
+    path.write_text(six + "g,,\n", encoding="utf-8")
+    assert builder.main([], inputs) == 0
+    path.write_text(six + ",,\n", encoding="utf-8")
+    assert builder.main(["--check"], inputs) == 1
+    assert builder.count_input(inputs, relative, "") == (6, "none", "populated")
+
+
+@pytest.mark.parametrize("blank", [",,", '"","",""', "  ,\t, ", " \t", '" \n ",,'])
+def test_blank_fields_leave_csv_catalogue_empty(builder, tmp_path, blank):
+    path = tmp_path / "catalogue.csv"
+    path.write_text(f"name,unit,note\n{blank}\n", encoding="utf-8")
+    assert builder.count_input(tmp_path, path.name, "") == (0, "none", "empty")
+
+
+@pytest.mark.parametrize("link", ["symlink_to", "hardlink_to"])
+def test_register_output_cannot_overwrite_input(builder, inputs, link):
+    source = inputs / "data/riser_database/config_catalog.csv"
+    before = source.read_bytes()
+    output = inputs / OUTPUTS[1]
+    output.parent.mkdir(parents=True, exist_ok=True)
+    getattr(output, link)(source)
+    with pytest.raises(ValueError, match="link"):
+        builder.main([], inputs)
+    assert source.read_bytes() == before
+    assert not (inputs / OUTPUTS[0]).exists()
+
+
 def test_output_path_cannot_escape_repository(builder, inputs):
     folder = inputs / Path(OUTPUTS[0]).parent
     folder.parent.mkdir(parents=True, exist_ok=True)
@@ -650,6 +695,42 @@ def test_environmental_load_case_rules_are_registered_with_resolved_citations(bu
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
 
 
+def test_rules_selector_resolves_one_citation_per_table(builder, tmp_path):
+    relative = "data/environmental_load_cases/data.json"
+    path = tmp_path / relative
+    path.parent.mkdir(parents=True)
+    for name in ("schema.json", "sources.yml"):
+        shutil.copyfile((ROOT / relative).with_name(name), path.with_name(name))
+    data = json.loads((ROOT / relative).read_text(encoding="utf-8"))
+    tables = [key for key in data if key.endswith("_rules")]
+    for key in tables:
+        data[key] = data[key][:1]
+    path.write_text(json.dumps(data), encoding="utf-8")
+    assert builder.count_input(tmp_path, relative, "rules") == (
+        6, "citation_id per row resolved in sources.yml", "populated")
+
+    for key in tables:
+        del data[key][0]["citation_id"]
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="citation_id"):
+        builder.count_input(tmp_path, relative, "rules")
+
+
+@pytest.mark.parametrize("invalid", [None, {}, {"clause": "6.4.2.2.1"}, "scalar"])
+def test_environmental_load_case_invalid_citation(builder, inputs, invalid):
+    folder = inputs / "data/environmental_load_cases"
+    path = folder / "sources.yml"
+    sources = yaml.safe_load(path.read_text(encoding="utf-8"))
+    key = "iso19901-7-dis-2004-6.4.2.2.1"
+    if invalid == "scalar":
+        sources["citations"] = " ".join(sources["citations"])
+    else:
+        sources["citations"][key] = invalid
+    path.write_text(yaml.safe_dump(sources), encoding="utf-8")
+    with pytest.raises(ValueError, match="citation"):
+        builder.count_input(inputs, "data/environmental_load_cases/data.json", "rules")
+
+
 def test_environmental_load_case_unresolved_citation_stops_generation(builder, inputs):
     path = inputs / "data/environmental_load_cases/data.json"
     data = json.loads(path.read_text(encoding="utf-8"))
@@ -852,8 +933,8 @@ def test_wave_scatter_is_registered_with_resolved_citations(builder):
     row = rows[0]
     assert row["category"] == "Metocean"
     assert row["selector"] == "records"
-    # NDBC 44008 (2023, 1982-1995, 1996-1998, 1999-2007, 2008-2013, 2015-2018 and 2019-2023), NDBC 42002, 42001 and 42040 (2019-2023), NDBC 44017 and 44025 (2015-2022), DoT WA Rottnest Island 02 (2005-2010), Exmouth (2006-2009), Cape Naturaliste 02 (2011-2020).
-    assert row["count"] == len(records) == 15
+    # NDBC 44008 (2023, 1982-1995, 1996-1998, 1999-2007, 2008-2013, 2015-2018 and 2019-2023), NDBC 42002, 42001 and 42040 (2019-2023), NDBC 44017 and 44025 (2015-2022), DoT WA Rottnest Island 02 (2005-2010), Exmouth (2006-2009), Cape Naturaliste 02 (2011-2020), Albany 04 (2011-2020).
+    assert row["count"] == len(records) == 16
     assert row["unit"] == "buoy scatter diagrams"
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
@@ -1131,8 +1212,8 @@ def test_flexible_jumper_catalogue_is_registered_and_recounted(builder):
     assert {citations[r["citation_id"]]["source_class"] for r in records} == {"public_example_model"}
     row = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}[path]
     assert row["category"] == "Flexible jumpers"
-    # A03 production, gas-injection and water-injection jumpers.
-    assert row["count"] == len(records) == 3
+    # Three production lines and one each for gas and water injection.
+    assert row["count"] == len(records) == 5
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
 
@@ -1412,3 +1493,76 @@ def test_anchor_invalid_methods_stop_generation(builder, tmp_path, defect):
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="methods|drag_embedment"):
         builder.count_input(tmp_path, "data/anchors/data.json", "methods")
+
+
+@pytest.mark.parametrize("row, source", [
+    ({"citation_ids": ["s1"]}, None),
+    ({"citation_ids": {"s1": None}}, {}),
+    ({"citation_ids": ["s1", "s1"]}, {}),
+    ({"citation_ids": [["s1"]]}, {}),
+    (None, {}),
+])
+def test_plural_citations_require_objects_and_unique_string_ids(builder, tmp_path, row, source):
+    # Synthetic records using the floating host schema's citation_ids constraints.
+    schema = {"properties": {"records": {"items": {"properties": {"citation_ids": {}}}}}}
+    (tmp_path / "schema.json").write_text(json.dumps(schema), encoding="utf-8")
+    (tmp_path / "data.json").write_text(json.dumps({"records": [row]}), encoding="utf-8")
+    (tmp_path / "sources.yml").write_text(yaml.safe_dump({"citations": {"s1": source}}), encoding="utf-8")
+    with pytest.raises(ValueError, match="citation_ids"):
+        builder.count_input(tmp_path, "data.json", "records")
+
+
+_PLAIN_SOURCES = "citations:\n  s1: {}\n  s2: {}\n"
+
+
+# Follow-up to #8037 (after-merge read): each bad citation_ids input is refused, never passed or crashed.
+@pytest.mark.parametrize("records, sources, match", [
+    ([{"id": "a", "citation_ids": "s1"}], "citations:\n  s: {}\n  '1': {}\n", "list of unique non-blank"),
+    ([{"id": "a", "citation_ids": "s1"}], _PLAIN_SOURCES, "list of unique non-blank"),
+    ([{"id": "a", "citation_ids": [None]}], "citations:\n  - {title: t}\n", "list of unique non-blank"),
+    ([{"id": "a", "citation_ids": [None]}], _PLAIN_SOURCES, "list of unique non-blank"),
+    ([{"id": "a", "citation_ids": float("nan")}], _PLAIN_SOURCES, "list of unique non-blank"),
+    ([{"id": "a", "citation_ids": [float("nan")]}], _PLAIN_SOURCES, "list of unique non-blank"),
+    ([{"id": "a", "citation_ids": True}], _PLAIN_SOURCES, "list of unique non-blank"),
+    ([{"id": "a", "citation_ids": [True]}], _PLAIN_SOURCES, "list of unique non-blank"),
+    ([{"id": "a", "citation_ids": [1, "x"]}], _PLAIN_SOURCES, "list of unique non-blank"),
+    ([{"id": "a", "citation_ids": [""]}], "citations:\n  '': {}\n", "list of unique non-blank"),
+    ([{"id": "a", "citation_ids": ["  "]}], "citations:\n  '  ': {}\n", "list of unique non-blank"),
+    ([{"id": "a", "citation_ids": [""]}], "citations:\n  - {id: ''}\n", "list of unique non-blank"),
+    ([{"id": "a", "citation_ids": ["s1", ""]}], "citations:\n  s1: {}\n  '': {}\n", "list of unique non-blank"),
+    (["s1"], _PLAIN_SOURCES, "record 0 must be a mapping"),
+    ([{"id": "a", "citation_ids": ["s1"]}], "citations: s1\n", "citations mapping or list"),
+    ([{"id": "a", "citation_ids": ["s1"]}], "other: 1\n", "citations mapping or list"),
+])
+def test_citation_ids_refuses_every_bad_input(builder, tmp_path, records, sources, match):
+    schema = {"properties": {"records": {"items": {"properties": {"id": {}, "citation_ids": {}}}}}}
+    (tmp_path / "schema.json").write_text(json.dumps(schema), encoding="utf-8")
+    (tmp_path / "data.json").write_text(json.dumps({"records": records}), encoding="utf-8")
+    (tmp_path / "sources.yml").write_text(sources, encoding="utf-8")
+    with pytest.raises(ValueError, match=match):
+        builder.count_input(tmp_path, "data.json", "records")
+
+
+# The accepted domain still passes: dict-form and list-form sources, first and last rows.
+@pytest.mark.parametrize("sources", [_PLAIN_SOURCES, "citations:\n  - {id: s1}\n  - {id: s2}\n  - {title: t}\n"])
+def test_citation_ids_accepts_resolved_string_lists(builder, tmp_path, sources):
+    schema = {"properties": {"records": {"items": {"properties": {"id": {}, "citation_ids": {}}}}}}
+    (tmp_path / "schema.json").write_text(json.dumps(schema), encoding="utf-8")
+    rows = [{"id": "a", "citation_ids": ["s1", "s2"]}, {"id": "b", "citation_ids": ["s2"]}]
+    (tmp_path / "data.json").write_text(json.dumps({"records": rows}), encoding="utf-8")
+    (tmp_path / "sources.yml").write_text(sources, encoding="utf-8")
+    assert builder.count_input(tmp_path, "data.json", "records") == (
+        2, "citation_ids per row resolved in sources.yml", "populated")
+
+
+@pytest.mark.parametrize("text", ["", "null\n", "[]\n", "- s1\n", "scalar\n"])
+@pytest.mark.parametrize("field", ["citation_ids", "citation_id"])
+def test_records_sources_yml_root_must_be_a_mapping(builder, tmp_path, text, field):
+    # Second-reader round 2, point 2: an empty sources.yml loads as None.
+    schema = {"properties": {"records": {"items": {"properties": {field: {}}}}}}
+    (tmp_path / "schema.json").write_text(json.dumps(schema), encoding="utf-8")
+    row = {"citation_ids": ["s1"]} if field == "citation_ids" else {"citation_id": "s1"}
+    (tmp_path / "data.json").write_text(json.dumps({"records": [row]}), encoding="utf-8")
+    (tmp_path / "sources.yml").write_text(text, encoding="utf-8")
+    with pytest.raises(ValueError, match="sources.yml must be a mapping"):
+        builder.count_input(tmp_path, "data.json", "records")

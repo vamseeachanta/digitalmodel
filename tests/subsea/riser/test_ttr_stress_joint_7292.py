@@ -10,11 +10,16 @@ importing the code under test. All inputs are synthetic screening values
 """
 from __future__ import annotations
 
+import datetime
 import math
 
 import numpy as np
 import pytest
 
+from digitalmodel.drilling_riser.riser_response_base_spring import (
+    _fd_solve_base_spring,
+    solve_static_response_base_spring,
+)
 from digitalmodel.subsea.riser.ttr_screening import screen_ttr
 
 G = 9.80665
@@ -114,3 +119,118 @@ def test_gap_statement_follows_the_base_model():
 def test_bad_stiffness_is_refused(bad):
     with pytest.raises(ValueError):
         screen_ttr(**CASE, base_rotational_stiffness_nm_per_rad=bad)
+
+
+# Synthetic case with the upper angle above the default warning threshold.
+SPRING = dict(
+    length_m=1000, top_offset_m=300, tension_n=1_200_000, bottom_tension_n=800_000,
+    ei_nm2=100_000_000, line_load_n_per_m=100, base_rotational_stiffness_nm_per_rad=100_000_000,
+)
+BAD_SCALARS = (
+    True, np.bool_(False), np.ma.masked, np.ma.array(3, mask=True), math.nan,
+    None, datetime.timedelta(days=3), np.timedelta64(3, "D"), datetime.datetime(2026, 1, 1),
+    np.datetime64("2026-01-01"), 1 + 0j, np.complex128(3), "3", "bad",
+)
+
+
+@pytest.mark.parametrize("name", ["small_angle_limit_deg", "top_offset_m", "line_load_n_per_m"])
+def test_nan_cannot_hide_angle_warning(name):
+    response, _ = solve_static_response_base_spring(**SPRING)
+    assert response.angle_upper_deg > 10
+    assert response.small_angle_exceeded and response.notes
+    with pytest.raises(ValueError, match=name):
+        solve_static_response_base_spring(**dict(SPRING, **{name: math.nan}))
+
+
+def test_spring_input_domains():
+    for name in (*SPRING, "small_angle_limit_deg", "n_nodes"):
+        for bad in BAD_SCALARS:
+            with pytest.raises((TypeError, ValueError), match=name):
+                solve_static_response_base_spring(**dict(SPRING, **{name: bad}))
+    for name, values in {
+        "small_angle_limit_deg": (0, 90, -1, math.inf),
+        "length_m": (0, math.inf), "ei_nm2": (-1, math.inf),
+        "tension_n": (0, math.inf), "bottom_tension_n": (0, 1_200_001),
+        "line_load_n_per_m": (-math.inf,), "top_offset_m": (math.inf,),
+        "base_rotational_stiffness_nm_per_rad": (-1, -math.inf),
+        "n_nodes": (2, 3.5, math.inf),
+    }.items():
+        for bad in values:
+            with pytest.raises(ValueError, match=name):
+                solve_static_response_base_spring(**dict(SPRING, **{name: bad}))
+
+
+def test_grid_inputs_refuse_invalid_scalars():
+    grid = dict(L=1000, X=300, tb=800_000, q=400, EI=1e8, w=100, n=400, k_theta=1e8)
+    for name in grid:
+        for bad in BAD_SCALARS:
+            with pytest.raises((ValueError, TypeError), match=name):
+                _fd_solve_base_spring(**dict(grid, **{name: bad}))
+
+
+@pytest.mark.parametrize("k", [1e25, 1e308])
+def test_large_finite_stiffness_obeys_moment_law(k):
+    result = screen_ttr(**CASE, base_rotational_stiffness_nm_per_rad=k)
+    _, clamped_moment = _bvp(math.inf, result.top_tension_n, result.base_tension_n)
+    assert result.base_moment_nm == pytest.approx(clamped_moment, rel=1e-4)
+    assert k * result.response.angle_lower_rad == pytest.approx(result.base_moment_nm, rel=1e-12)
+    # Reverse the signed loads in a direct call. Multiplication avoids an
+    # absolute tolerance that would also accept a zero angle at large k.
+    response, moment = solve_static_response_base_spring(
+        length_m=CASE["length_m"], top_offset_m=-CASE["top_offset_m"],
+        tension_n=result.top_tension_n, bottom_tension_n=result.base_tension_n,
+        ei_nm2=_ei(), line_load_n_per_m=-CASE["current_load_n_per_m"],
+        base_rotational_stiffness_nm_per_rad=k,
+    )
+    assert moment == pytest.approx(-clamped_moment, rel=1e-4)
+    assert k * response.angle_lower_rad == pytest.approx(moment, rel=1e-12)
+
+
+def test_zero_stiffness_near_uniform_tension_matches_pinned_screen():
+    case = dict(CASE, wall_thickness_m=0.00922492, inner_strings=(), contents_density_kg_m3=0,
+                tension_factor=None, top_tension_n=np.int64(1_000_000), n_nodes=np.int32(3))
+    pinned = screen_ttr(**case)
+    zero = screen_ttr(**case, base_rotational_stiffness_nm_per_rad=np.uint64(0))
+    assert zero.not_established == pinned.not_established
+    assert zero.base_moment_nm == 0
+    assert zero.response.angle_lower_rad == pinned.response.angle_lower_rad
+    np.testing.assert_array_equal(zero.response.deflection_m, pinned.response.deflection_m)
+    with pytest.raises(ValueError, match="varies"):
+        screen_ttr(**case, base_rotational_stiffness_nm_per_rad=1e8)
+
+
+@pytest.mark.parametrize("bottom", [1_000_000, 999_999.5])
+def test_direct_pin_before_tension_cutoff(bottom):
+    case = dict(SPRING, tension_n=np.int64(1_000_000), bottom_tension_n=bottom,
+                n_nodes=np.uint32(3), small_angle_limit_deg=np.int32(5))
+    response, moment = solve_static_response_base_spring(
+        **dict(case, base_rotational_stiffness_nm_per_rad=np.int64(0)))
+    # Closed-form pinned slope at the mean tension used below the cutoff.
+    tension = (case["tension_n"] + bottom) / 2
+    length = case["length_m"]
+    scale = math.sqrt(case["ei_nm2"] / tension)
+    expected = case["top_offset_m"] / length + case["line_load_n_per_m"] / tension * (
+        length / 2 - scale * math.tanh(length / (2 * scale)))
+    assert response.angle_lower_rad == pytest.approx(expected, rel=1e-12)
+    assert moment == 0 and response.small_angle_limit_deg == 5
+    np.testing.assert_array_equal(response.z_m, [0, 500, 1000])
+    with pytest.raises(ValueError, match="varies"):
+        solve_static_response_base_spring(**case)
+    solve_static_response_base_spring(**dict(case, bottom_tension_n=999_999))
+
+
+def test_zero_stiffness_checks_inputs_before_returning_pinned_result():
+    case = dict(CASE, base_rotational_stiffness_nm_per_rad=0)
+    for column in (0, 1):
+        pairs = np.ma.array([[0.11, 0.006], [0.08, 0.005]])
+        pairs[:, column] = np.ma.masked
+        for missing in (pairs, pairs.filled(np.nan)):
+            with pytest.raises(ValueError, match="inner_strings"):
+                screen_ttr(**dict(case, inner_strings=missing))
+    for name in ("top_offset_m", "current_load_n_per_m", "n_nodes", "base_rotational_stiffness_nm_per_rad"):
+        for bad in BAD_SCALARS:
+            if bad is None and name == "base_rotational_stiffness_nm_per_rad":
+                continue  # The screen treats None as an omitted spring.
+            with pytest.raises((TypeError, ValueError), match=name):
+                screen_ttr(**dict(case, **{name: bad}))
+    assert screen_ttr(**case).not_established == screen_ttr(**CASE).not_established

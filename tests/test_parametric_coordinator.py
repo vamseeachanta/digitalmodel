@@ -306,6 +306,15 @@ class TestCoordinatorFatigue:
         total = result.summary["n_combinations"]
         assert result.summary["n_pass"] + result.summary["n_fail"] == total
 
+    def test_report_uses_the_sweep_reference_thickness(self):
+        # The report recalculates each saved row; it must use the same reference.
+        params = _fatigue_params()
+        params.curves = [("API", "X")]
+        params.reference_thickness_mm = 16.0
+        spec = StudySpec(study_type=StudyType.FATIGUE, fatigue_params=params)
+        result = ParametricCoordinator().run(spec)
+        assert "<html" in result.html_report
+
 
 # ===========================================================================
 # ParametricCoordinator — combined WT+fatigue dispatch
@@ -472,3 +481,61 @@ def test_wall_report_requires_valid_utilisation_and_verdict(ratio, flag, expecte
     data = pd.DataFrame({"max_utilisation": [ratio], "is_safe": [flag]})
     assert f"<td>{expected}</td>" in build_wt_html(data, "Wall")
     assert "PASS" not in build_wt_html(data.drop(columns="max_utilisation"), "Wall")
+
+
+@pytest.mark.parametrize("fields", [
+    {"wall_thickness_mm": 0}, {"wall_thickness_mm": None},
+    {"outer_diameter_mm": 20},  # ID = 20 - 2 * 10 = 0 mm
+    {"internal_pressure_MPa": -1}, {"external_pressure_MPa": float("nan")},
+    {"util_collapse": float("nan")},
+])
+def test_wall_report_withholds_pass_for_invalid_sweep_data(fields):
+    from digitalmodel.structural.parametric_report import build_wt_html
+
+    row = dict(wall_thickness_mm=10, outer_diameter_mm=100, max_utilisation=0.8, is_safe=True)
+    html = build_wt_html(pd.DataFrame([row | fields]), "Wall")
+    assert "PASS" not in html and "not evaluated" in html
+
+
+def test_wall_report_shows_governing_check_above_summary():
+    from digitalmodel.structural.parametric_report import build_wt_html
+
+    # max(0.8, 1.3) = 1.3, 30% over the limit.
+    row = dict(util_burst=0.8, util_collapse=1.3, max_utilisation=0.8,
+               governing_check="burst", is_safe=True)
+    html = build_wt_html(pd.DataFrame([row]), "Wall")
+    assert "1.3000" in html and "collapse" in html and "FAIL" in html
+
+
+@pytest.mark.parametrize("column,first,last", [
+    ("util_collapse", 1.3, 0.9),
+    ("util_collapse", 0.9, 1.3),
+    ("is_safe", False, True),
+    ("max_utilisation", 1.3, 0.8),
+    ("wall_thickness_mm", 0, 10),
+    ("external_pressure_MPa", float("nan"), 0),
+])
+def test_wall_report_rejects_duplicate_columns(column, first, last):
+    from digitalmodel.structural.parametric_report import build_wt_html
+
+    # A later cell must never hide an overload, failed verdict or invalid input.
+    row = {"max_utilisation": 0.8, "is_safe": True}
+    row.pop(column, None)
+    data = pd.DataFrame([[*row.values(), first, last]], columns=[*row, column, column])
+    with pytest.raises(ValueError, match=f"Duplicate wall column.*{column}"):
+        build_wt_html(data, "Wall")
+
+
+@pytest.mark.parametrize("title", [None, True, "  "])
+def test_wall_report_requires_a_title(title):
+    from digitalmodel.structural.parametric_report import build_wt_html
+
+    with pytest.raises(ValueError, match="title"):
+        build_wt_html(pd.DataFrame(), title)
+
+
+def test_wall_report_requires_a_dataframe():
+    from digitalmodel.structural.parametric_report import build_wt_html
+
+    with pytest.raises(TypeError, match="DataFrame"):
+        build_wt_html(None, "Wall")

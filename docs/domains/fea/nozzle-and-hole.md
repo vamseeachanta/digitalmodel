@@ -60,6 +60,15 @@ domain's Kt. Withhold the reference error until both changes qualify.
 Compare the largest domain within 5% and retain the original 200 mm
 regression. Independent mesh convergence for this plate is **not established**.
 
+`run_hole_study` takes `rim_size_mm` and `element_order`. On C3D10
+(CalculiX 2.21, Gmsh 5.0.0) Kt at the 2.5 mm rim is 3.056 / 2.994 / 2.980
+at W/d = 10 / 20 / 40, and at the 1.25 mm rim 3.100 / 3.035 at W/d = 10 / 20
+([receipt](../../validation/calculix-plate-width-ladder-1675.json)).
+Widening 200 to 400 mm removes 0.065 of the 0.100 excess over Kirsch at the
+converged rim mesh, so most of that excess comes from the finite square
+domain, not from the rim read-out. Width and length change together, and a
+published finite-width Kt is **not established** here.
+
 ## Reproduce
 
 Run from the repository root. Native checks need Gmsh and ccx, including

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.hydrodynamics.diffraction.input_schemas import (
@@ -458,3 +459,71 @@ class TestExplicitInertia:
         with pytest.raises(ValueError, match="estimate_inertia=True"):
             list(generate(space, catalog, tmp_path))
         assert list(tmp_path.iterdir()) == []
+
+
+def test_estimated_radii_about_cg(tmp_path):
+    spec = generate_diffraction_spec(_make_barge_profile(draft=4, cb=1), tmp_path, _estimating_config())
+    inertia = spec.vessel.inertia
+    assert inertia.inertia_tensor_origin == "centre_of_mass"
+    assert inertia.mass / 1000 * inertia.radii_of_gyration[1] ** 2 == pytest.approx(5125000)
+
+
+def test_failed_regeneration_preserves_pair(tmp_path):
+    path = generate_spec_yaml(_make_barge_profile(), tmp_path, _estimating_config())
+    mesh = tmp_path / "test_barge.gdf"
+    before = mesh.read_bytes(), path.read_bytes()
+    with pytest.raises(ValueError):
+        generate_spec_yaml(_make_barge_profile(length=120), tmp_path, _estimating_config(water_depth=-5))
+    assert (mesh.read_bytes(), path.read_bytes()) == before
+
+
+@pytest.mark.parametrize("mass", [True, float("inf")])
+def test_strict_mass_override(mass):
+    with pytest.raises(ValueError):
+        SpecGeneratorConfig(mass_override=mass)
+
+
+def test_staged_mesh_cannot_escape_output(tmp_path):
+    with pytest.raises(ValueError, match="filename"):
+        generate_spec_yaml(_make_barge_profile(name="../outside"), tmp_path / "out", _estimating_config())
+    assert not (tmp_path / "outside.gdf").exists()
+
+
+@pytest.mark.parametrize("estimate_mass", [False, True])
+def test_explicit_radii_keep_body_origin(tmp_path, estimate_mass):
+    import yaml
+    from digitalmodel.hydrodynamics.diffraction.orcawave_backend import OrcaWaveBackend
+
+    config = SpecGeneratorConfig(
+        estimate_inertia=estimate_mass,
+        **({} if estimate_mass else {"mass_override": np.int32(100_000)}),
+        cog_override=np.array([0, 0, -3], dtype=np.int32),
+        radii_override=np.array([5, 10, 10], dtype=np.int32),
+    )
+    spec = generate_diffraction_spec(_make_barge_profile(displacement=100), tmp_path, config)
+    path = OrcaWaveBackend().generate_single(spec, tmp_path)
+    body = yaml.safe_load(path.read_text())["Bodies"][0]
+    tensor = body["BodyInertiaTensorRx, BodyInertiaTensorRy, BodyInertiaTensorRz"]
+    assert body["BodyMass"] == 100
+    assert tensor[0][0] == 2_500  # 100 t * (5 m)^2 about the body origin
+    assert body["BodyInertiaTensorOriginType"] == "Body origin"
+
+
+@pytest.mark.parametrize("field", ["mass_override", "cog_override", "radii_override"])
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(True), np.nan, None, np.ma.masked, np.timedelta64(1, "s"),
+    np.datetime64("2020-01-01"), 1 + 0j, "bad", "1",
+])
+def test_inertia_override_before_coercion(field, bad):
+    value = bad if field == "mass_override" else [1, bad, 1]
+    with pytest.raises(ValueError, match=field):
+        SpecGeneratorConfig(**{field: value}, estimate_inertia=True)
+
+
+@pytest.mark.parametrize("field", [
+    "water_depth", "water_density", "gravity", "freq_start", "freq_end", "freq_count",
+    "heading_start", "heading_end", "heading_increment",
+])
+def test_generator_numeric_fields_before_coercion(field):
+    with pytest.raises(ValueError, match=field):
+        SpecGeneratorConfig(**{field: np.bool_(True)})

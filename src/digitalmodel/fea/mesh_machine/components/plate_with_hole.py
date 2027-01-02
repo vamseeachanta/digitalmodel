@@ -5,6 +5,7 @@ from math import isclose, isfinite, ulp
 from pathlib import Path
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import positive
 from digitalmodel.verification import GridConvergenceError, observed_order
 from digitalmodel.solvers.calculix import FEMChain
 
@@ -26,9 +27,9 @@ class HoleStudy:
     kt: tuple[float, ...]
 
     def __post_init__(self):
+        object.__setattr__(self, "kt", tuple(positive("Kt", k) for k in self.kt))
         if (
             len(self.kt) != len(self.sides_mm)
-            or any(not isfinite(k) or k <= 0 for k in self.kt)
             or any(not isfinite(w) or w <= 20 for w in self.sides_mm)
             or any(a >= b for a, b in zip(self.sides_mm, self.sides_mm[1:]))
         ):
@@ -53,13 +54,23 @@ class HoleStudy:
         return EvidenceStatus.NOT_ESTABLISHED
 
 
-def run_hole_study(directory: Path) -> HoleStudy:
-    """Double both boundary distances twice at fixed gross tension of 100 MPa."""
+def run_hole_study(
+    directory: Path, *, rim_size_mm: float | None = None, element_order: int = 1,
+) -> HoleStudy:
+    """Double both boundary distances twice at fixed gross tension of 100 MPa.
+
+    The hole-relative sizing field is the same on every side, so the mesh at
+    the rim does not change. ``rim_size_mm`` and ``element_order`` pass to
+    ``FEMChain.run_plate_validation`` (defaults: r/8 and C3D4).
+    """
     sides = (200.0, 400.0, 800.0)
     factors = []
     for side in sides:
         chain = FEMChain(directory / f"side-{side:g}")
-        result = chain.run_plate_validation(sigma_applied=100.0, side_mm=side)
+        result = chain.run_plate_validation(
+            sigma_applied=100.0, side_mm=side, rim_size_mm=rim_size_mm,
+            element_order=element_order,
+        )
         status = result["status"]
         last = status and status.get("last_converged")
         if not last or last["step_time"] != 1:
@@ -88,11 +99,11 @@ class MeshStudy:
     kt: tuple[float, ...]
 
     def __post_init__(self):
+        object.__setattr__(self, "kt", tuple(positive("Kt", k) for k in self.kt))
         sizes, kt = self.rim_sizes_mm, self.kt
         if (
             len(sizes) < 2
             or len(kt) != len(sizes)
-            or any(not isfinite(k) or k <= 0 for k in kt)
             or any(not isfinite(h) or h <= 0 for h in sizes)
             or any(a <= b for a, b in zip(sizes, sizes[1:]))
         ):

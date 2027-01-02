@@ -8,15 +8,15 @@ Design of Fender Systems: 2002*:
 * section 4.2.5  Cm from keel clearance: 1.8 at UKC <= 0.1 D, 1.5 at UKC >= 0.5 D,
                  linear between; the Ueda and Vasco Costa formulae for comparison
 * section 4.2.6  Cs (1.0 for soft fenders)
-* section 4.2.7  Cc. Cc and the added-mass method go together: with Cm from
-                 the keel-clearance rule (``added_mass_factor_ukc``) use
-                 Cc = 1.0. A lower Cc for a solid quay applies only with an
-                 added-mass method that does not already account for the
-                 confined water, and only under near-parallel approach. The
-                 caller chooses both; this module cannot infer how Cm was found.
+* section 4.2.7  Cc, the berth configuration factor.
 * section 4.2.8  a factor for abnormal impact multiplies the normal energy. The
                  caller supplies it (PIANC 2002 Table 4.2.5 and section 4.2.8
                  are the source to consult); no table values are embedded here.
+
+With Cm from keel clearance (``added_mass_factor_ukc``), Cc = 1.0 is assumed
+following the Trelleborg Fender Application Design Manual, p. 27. A lower Cc
+for a solid quay applies only under near-parallel approach with a method
+that does not already account for confined water. The caller chooses both.
 
 Scope of WG211 (PIANC MarCom WG211, 2024). WG211 supersedes WG33 with a
 semi-probabilistic format: characteristic energy times a partial energy
@@ -119,8 +119,8 @@ def berthing_energy(
         displacement_t: ship displacement M, tonnes.
         velocity_m_s: approach velocity perpendicular to the berth, m/s.
         ce, cm, cs, cc: eccentricity, added mass, softness and berth
-            configuration factors. ``cc`` must match the method used for
-            ``cm``: with the keel-clearance rule, Cc = 1.0 (see module notes).
+            configuration factors. With the keel-clearance rule for ``cm``,
+            Cc = 1.0 is assumed (see module notes).
 
     The design energy is this value times a caller-supplied abnormal impact
     factor (WG33) or partial energy factor (WG211).
@@ -232,7 +232,7 @@ def added_mass_factor_ukc(draft_m: float, water_depth_m: float) -> float:
     """Cm from under-keel clearance, PIANC 2002 section 4.2.5 recommendation.
 
     1.8 for UKC <= 0.1 D, 1.5 for UKC >= 0.5 D, linear in between
-    (transverse approach). Use Cc = 1.0 with a Cm from this rule.
+    (transverse approach). The pairing with Cc = 1.0 is assumed (see module notes).
     """
     draft_m = _finite("draft_m", draft_m, positive=True)
     water_depth_m = _finite("water_depth_m", water_depth_m, positive=True)
@@ -343,13 +343,16 @@ def load_fender_catalogue(path: str | Path) -> list[FenderRating]:
     path = Path(path)
     with path.open(newline="", encoding="utf-8") as fh:
         reader = csv.DictReader(fh)
-        missing = [
-            c for c in FENDER_CATALOGUE_COLUMNS if c not in (reader.fieldnames or [])
-        ]
+        header = reader.fieldnames or []
+        if len(header) != len(set(header)):
+            raise ValueError(f"{path.name}: duplicate catalogue column")
+        missing = [c for c in FENDER_CATALOGUE_COLUMNS if c not in header]
         if missing:
             raise ValueError(f"{path.name}: missing columns {', '.join(missing)}")
         rows = []
         for row in reader:
+            if None in row or None in row.values():
+                raise ValueError(f"{path.name}: wrong field count at line {reader.line_num}")
             fid = row["fender_id"].strip()
             try:
                 rating = FenderRating(
@@ -606,6 +609,8 @@ def fender_size_sensitivity(
     """
     design_energy_knm = _finite("design_energy_knm", design_energy_knm, positive=True)
     by_id = {f.fender_id: f for f in catalogue}
+    if len(by_id) != len(catalogue):
+        raise ValueError("duplicate fender_id in catalogue")
     base = by_id[base_id]
     ids = fender_ids if fender_ids is not None else [f.fender_id for f in catalogue]
     ids = [base_id] + [i for i in ids if i != base_id]

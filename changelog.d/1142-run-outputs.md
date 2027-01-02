@@ -1,0 +1,1 @@
+- Git now ignores generated results directories and `*_T.csv` files in examples and tests while keeping published CAD and GTM results visible (#1142).

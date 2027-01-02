@@ -5,7 +5,7 @@ Public.Resource.Org as incorporated by reference in 30 CFR 250.901
 (https://law.resource.org/pub/us/cfr/ibr/002/api.2int-met.2007.pdf,
 SHA-256 9efe9500...c420): Table 4.5.1-1A on printed p. 11 (PDF p. 21) and
 Table 4.5.2-1A on printed p. 17 (PDF p. 27), checked on the page images.
-Sec. 3 (printed p. 3) gives the regions north of 26 deg N.
+The applicability limits from the scan await independent verification.
 """
 
 import pytest
@@ -64,25 +64,25 @@ def test_source_records_the_reread(catalogue):
     for rid, page in PAGES.items():
         assert page in reread["pages"][rid]
     assert "56 of 56" in reread["result"]
+    assert "assumed" in reread["pages"]["regions"]
+    assert "assumed" in reread["result"] and "figure" in reread["result"]
     # The cited url stays the official Federal Register record (#7455 point 2).
     assert source["url"].startswith("https://www.govinfo.gov/")
 
 
 @pytest.mark.parametrize("rid", sorted(REREAD))
-def test_depth_and_latitude_limits_are_reread_not_assumed(catalogue, rid):
+def test_depth_latitude_and_figure_coverage_remain_assumed(catalogue, rid):
     region = catalogue.regions[rid]
     status = region["applicability_status"]
-    assert status.startswith("re-read 2026-12-26")
-    assert "1000 m" in status and "150 m" in status and "26N" in status
-    # Only the API RP 2SK cross-check stays assumed.
-    assumed = status.split("assumed", 1)[1]
-    assert "API RP 2SK" in assumed and "1000 m" not in assumed and "26N" not in assumed
-    assert "assumed" not in region["label"]
-    assert "not re-read" not in region["not_established"]
+    assert status.startswith("assumed")
+    assert "re-read 2026-12-26" in status and PAGES[rid] in status
+    assert all(term in status for term in ("1000 m", "150 m", "26N", "figures only"))
+    assert "assumed" in region["label"] and "26N" in region["label"]
+    assert "assumed" in region["not_established"]
 
 
 def test_depth_refusal_reason_names_the_reread(catalogue):
     (case,) = expand_metocean_cases(["gom_west"], return_periods_years=[100],
                                     water_depths_m=[500.0], catalogue=catalogue)
     reason = case["environment"]["wave"]["hs_m"]["reason"]
-    assert "1000 m" in reason and "re-read 2026-12-26" in reason
+    assert "1000 m" in reason and "assumed" in reason and "re-read 2026-12-26" in reason

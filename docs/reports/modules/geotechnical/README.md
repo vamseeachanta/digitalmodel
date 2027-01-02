@@ -35,7 +35,7 @@ fixes F34. Revision R works `liquefaction` on a synthetic three-layer profile
 by hand, fixes F35 and records F36 (the MSF constant). Revision S works
 `gravity_anchor_sliding` on a synthetic deadweight anchor by hand and fixes F37
 (booleans, huge integers and unchecked inputs). Revision T works `anchors` (the
-NAVFAC drag power law and a synthetic suction caisson) by hand and fixes F38.
+assumed NAVFAC drag power law and a synthetic suction caisson) by hand and fixes F38.
 Revision U works the `tabulated_py` adapter by hand and fixes F39 and F40.
 Revision V works `tabulated_py_curves` (force and depth interpolation, unit
 conversions and the odd spring table) by hand and fixes F41 and F42.
@@ -50,8 +50,23 @@ errors now name the layer); no computed value changes. Revision AA fixes F5
 Revision AB works the `spudcan` clay and sand reference pressures by hand and
 fixes F52 (huge integers raised OverflowError). Revision AC works
 `mudmat_bearing_capacity` (undrained with inclination and eccentricity, drained
-at 1 m embedment) and the `size_mudmat` grid by hand; no defect is found. The
-other geotechnical modules are not worked yet.
+at 1 m embedment) and the `size_mudmat` grid by hand; no defect is found.
+Revision AD works `gravity_base` by hand (rectangle, circle, outside load and the
+width grid) and records F53 as open. Revision AE qualifies the hard
+group in Table 4ah and corrects complex anchor inputs, unsigned spring
+reflection and zero layer values. Revision AF refuses Decimal and
+out-of-range pile layer values in `axial_capacity`, naming the layer, and caps alpha for a subnormal
+Su (#9586). Revision AG refuses an F3 layer given as a dict or set and
+names the F8 layer when `sand_parameters` is empty, incomplete or not a
+mapping (a missing set was already named in AF). Computed
+capacities are unchanged. Revision AH fixes F36: the MSF uses 10^2.24 from
+Youd et al. (2001) Eq. 24 in place of 174 (#9689). Revision AI works the `spudcan`
+Hu et al. (2015) peak, clay branch and punch-through screen by hand on the
+paper's Case history 1 inputs and records F54 as open: the engine peaks are
+about 7 % below the printed range. Revision AJ works the `spudcan` layered
+envelope by hand on a synthetic stiff clay crust over soft clay: the peak is
+at the mudline and the capacity recovers at 7.286 m. The other geotechnical
+modules are not worked yet.
 
 Rebuild from the repository root:
 

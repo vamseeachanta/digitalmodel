@@ -7,6 +7,7 @@ and the worked example in Note 2 of B705; interpolated values are by hand.
 """
 
 import datetime
+from decimal import Decimal
 
 import numpy as np
 import pytest
@@ -46,6 +47,15 @@ def test_interpolation_and_row_steps_by_hand(period, hs, expected):
     assert _alpha(period, hs) == pytest.approx(expected, rel=0, abs=1e-12)
 
 
+def test_rounding_to_48_hours_does_not_shorten_the_selection_period():
+    """Table 4-1 at 2 m uses the 72 h row for any period above 48 h."""
+    from digitalmodel.marine_ops.alpha_factor import wave_alpha_factor
+
+    record = wave_alpha_factor(Decimal("48.000000000000001"), 2)
+    assert record["value"] == pytest.approx(0.63, rel=0, abs=1e-12)
+    assert 48 < record["dependencies"]["planned_operation_period_h"] <= 72
+
+
 def test_tables_order_by_forecast_level_period_and_hs():
     """A >= B >= C; alpha falls with T_POP and rises with Hs in every table."""
     periods, heights = (6, 18, 30, 42, 60, 72), (1.0, 1.7, 3.0, 5.5, 8.0)
@@ -75,13 +85,13 @@ BAD_NUMBERS = [0, -1.0, float("nan"), float("inf"), None, True, np.bool_(True), 
                datetime.datetime(2026, 1, 1), np.ma.masked, np.array([12.0])]
 
 
-@pytest.mark.parametrize("bad", BAD_NUMBERS + [72.01])
+@pytest.mark.parametrize("bad", BAD_NUMBERS + [72.01, Decimal("72.000000000000001")])
 def test_bad_period_is_refused(bad):
     with pytest.raises((TypeError, ValueError), match="planned_operation_period_h"):
         _alpha(bad, 2.0)
 
 
-@pytest.mark.parametrize("bad", BAD_NUMBERS + [0.99])
+@pytest.mark.parametrize("bad", BAD_NUMBERS + [0.99, Decimal("0.99999999999999999")])
 def test_bad_design_hs_is_refused(bad):
     with pytest.raises((TypeError, ValueError), match="design_hs_m"):
         _alpha(12, bad)

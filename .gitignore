@@ -459,9 +459,19 @@ specs/
 
 # Client/NDA scratch data — never commit
 .scratch/
-examples/workflows/*/results/
-examples/ansys/*/results/
-examples/workflows/*/logs/
+
+# Generated run output, including tests kept alongside package code.
+/examples/**/results/
+/tests/**/results/
+/src/**/tests/**/results/
+/examples/**/*_T.csv
+/tests/**/*_T.csv
+/src/**/tests/**/*_T.csv
+
+# Published examples keep their results. GTM has its own run exclusions.
+!/examples/cad/bracket_sweep/results/
+!/examples/demos/gtm/results/
+
 src/digitalmodel/base_configs/modules/*/logs/
 
 # epic #3084: keep repo-scoped agent memory tracked despite blanket memory/ rule
@@ -670,3 +680,7 @@ docs/reports/abstracted-hulls/*
 # Optional pytest-testmon cross-check (make testmon-check, issue #5806)
 .testmondata*
 .venv-testmon/
+
+# Local lock and retained recovery files from scripts/reusable/mcp_bindings.py
+tests/contracts/.mcp_bindings.lock
+tests/contracts/.mcp_bindings-*/

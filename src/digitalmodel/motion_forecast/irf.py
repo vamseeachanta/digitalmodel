@@ -8,10 +8,11 @@ Fourier transform of its RAO. Under the cosine / ``e^{+i w t}`` convention of
     x(t)   = integral h(tau) * eta_asset(t - tau) dtau
 
 ``eta_asset`` is the incident elevation propagated to the asset. A
-wave-excitation IRF is in general non-causal, so ``h`` is kept on
-``[-tau_max, tau_max]`` and a motion value is issued only where that whole
-window lies inside the predictable zone (fail-closed). A regular wave gives
-back ``a*|H|*cos(w*t + phi + arg H)``, the frequency-domain result.
+wave-excitation IRF is in general non-causal, so ``h`` is kept on ``[-T, T]``
+with sampled half-width ``T = round(tau_max / dt) * dt``. A motion value is
+issued only where that whole window lies inside the predictable zone.
+A regular wave gives ``a*|H|*cos(w*t + phi + arg H)``, the frequency-domain
+result.
 
 A short-crested (directionally spread) sea is handled by linear
 superposition: the components are grouped by heading, each group's asset
@@ -25,12 +26,12 @@ transfer that the discrete convolution applies. For a component at ``w`` that
 transfer is exactly ``D(w) = dt * sum_j h_j * exp(-1j*w*tau_j)``.
 :func:`reconstruct_motion_irf` computes ``D`` at every forecast component and
 raises ``ValueError`` when ``|D - H| > transfer_tol * max|H|`` (max over that
-heading's components), so a lightly damped resonance whose ``h`` has not
-decayed within ``tau_max`` is refused, not returned too low. The band is also
-checked up front: ``dt <= pi/omega_max`` (no aliasing), every component
-``omega < omega_max - pi/tau_max`` (inside the band by one window
-resolution) and ``omega_max/(n_omega - 1) < pi/tau_max`` (the frequency sum
-does not repeat ``h`` inside the window).
+heading's components). This catches a lightly damped resonance whose
+``h`` has not decayed within ``T``. To prevent aliasing, ``dt <= pi/omega_max``.
+Every component must satisfy ``omega < omega_max - pi/T`` to stay one
+window resolution inside the band. The frequency step must satisfy
+``omega_max/(n_omega - 1) < pi/T`` so the sum cannot repeat ``h`` inside
+the window.
 """
 
 from __future__ import annotations
@@ -41,66 +42,79 @@ import numpy as np
 
 from digitalmodel.common import validate
 
-from .models import DOF_NAMES, MotionForecast, WaveForecast
+from .models import MotionForecast, WaveForecast
+from .rao_adapter import _dof_name
 from .reconstruct import wavenumber
 
 
 def _count(name: str, value: object) -> int:
-    """An integer >= 2 (Python or NumPy integer; booleans refused)."""
-    number = validate.positive(name, value)
-    if isinstance(value, (float, np.floating)) or number != int(number) or number < 2:
+    """Accept a Python or NumPy integer >= 2, excluding booleans and time values."""
+    validate.positive(name, value)
+    if not isinstance(value, (int, np.integer)) or value < 2:
         raise ValueError(f"{name} must be an integer >= 2, got {value!r}")
-    return int(number)
+    return int(value)
 
 
-def _dof_name(dof: object) -> str:
-    if not isinstance(dof, str) or dof not in DOF_NAMES:
-        raise ValueError(f"unknown dof {dof!r}; expected one of {DOF_NAMES}")
-    return dof
+def _check_omega_step(omega_max: float, n_omega: int, half_window: float) -> int:
+    """Return the integer count >= 2 if the repeat period exceeds 2*T.
 
-
-def _check_omega_step(omega_max: float, n_omega: int, half_window: float) -> None:
-    """Refuse a frequency step whose period 2*pi/domega is <= the window 2*T."""
+    The upper frequency (rad/s) and sampled half-window T (s) must be
+    positive finite real scalars.
+    """
+    omega_max = validate.positive("omega_max", omega_max)
+    half_window = validate.positive("half_window", half_window)
+    n_omega = _count("n_omega", n_omega)
     domega = omega_max / (n_omega - 1)
     if domega >= np.pi / half_window:
         raise ValueError(
-            f"omega_max/(n_omega - 1) = {domega:.6g} rad/s must be below "
-            f"pi/tau_max = {np.pi / half_window:.6g} rad/s; raise n_omega above "
+            f"omega_max/(n_omega - 1) = {domega} rad/s must be below "
+            f"pi/T = {np.pi / half_window} rad/s for T = {half_window} s. Raise n_omega above "
             f"{int(np.floor(omega_max * half_window / np.pi)) + 1}")
+    return n_omega
 
 
 def motion_irf(
     rao, dof: str, *, tau_max: float, dtau: float, heading: float = 0.0,
     omega_max: float = 6.0, n_omega: int = 6001,
 ) -> Tuple[np.ndarray, np.ndarray]:
-    """Wave-to-motion IRF ``h(tau)`` of one DOF on ``[-tau_max, tau_max]``.
+    """Wave-to-motion IRF ``h(tau)`` of one DOF on ``[-T, T]``.
 
-    Accepted input: ``tau_max``, ``dtau`` and ``omega_max`` finite and > 0;
-    ``heading`` finite (deg, going-to); ``n_omega`` an integer >= 2 with
-    ``omega_max/(n_omega - 1) < pi/T``, where ``T = round(tau_max/dtau)*dtau``
-    is the window half-width actually used (otherwise the frequency sum
-    repeats ``h`` with a period shorter than the window, ``ValueError``);
-    ``dof`` one of ``DOF_NAMES``. ``rao.H`` must return finite values on
-    ``[0, omega_max]``; the RAO is treated as zero above ``omega_max``.
+    ``tau_max`` and ``dtau`` (s) and ``omega_max`` (rad/s) must be positive
+    finite real scalars. ``heading`` is a finite real angle (deg, going-to)
+    and ``dof`` is one of ``DOF_NAMES``. The sampled half-width
+    ``T = round(tau_max / dtau) * dtau`` must span at least one step.
+    ``n_omega`` is a Python or NumPy integer >= 2 with
+    ``omega_max/(n_omega - 1) < pi/T``.
+    ``rao.H`` must return unmasked finite real or complex scalars on
+    ``[0, omega_max]``. The RAO is treated as zero above ``omega_max``.
     Returns ``(tau, h)`` with ``h`` in motion units per metre per second;
     ``tau`` runs over ``[-T, T]``, which can differ from ``tau_max`` by up to
     ``dtau/2``.
     """
     _dof_name(dof)
+    if not callable(getattr(rao, "H", None)):
+        raise TypeError("rao.H must be callable")
     tau_max = validate.positive("tau_max", tau_max)
     dtau = validate.positive("dtau", dtau)
     omega_max = validate.positive("omega_max", omega_max)
     heading = validate.finite("heading", heading)
-    n_omega = _count("n_omega", n_omega)
     m = int(round(tau_max / dtau))
     if m < 1:
-        raise ValueError("tau_max must be at least one dtau")
-    _check_omega_step(omega_max, n_omega, m * dtau)
+        raise ValueError("tau_max must round to at least one dtau")
+    n_omega = _check_omega_step(omega_max, n_omega, m * dtau)
     tau = dtau * np.arange(-m, m + 1)
     w = np.linspace(0.0, omega_max, n_omega)
-    H = np.array([complex(rao.H(dof, float(wi), heading)) for wi in w])
-    if not np.all(np.isfinite(H)):
-        raise ValueError(f"RAO for {dof} must be finite on [0, omega_max]")
+    H = np.empty(n_omega, dtype=complex)
+    name = f"RAO for {dof}"
+    for j, wi in enumerate(w):
+        response = rao.H(dof, float(wi), heading)
+        # A complex cast or array assignment can read a masked backing value.
+        if np.ma.is_masked(response):
+            raise ValueError(f"{name} is masked at {wi} rad/s")
+        if np.iscomplexobj(response) and np.ndim(response) == 0:
+            H[j] = complex(validate.finite(name, response.real), validate.finite(name, response.imag))
+        else:
+            H[j] = validate.finite(name, response)
     weights = np.full(n_omega, w[1] - w[0])  # trapezoid rule
     weights[[0, -1]] *= 0.5
     kernel = np.real(np.exp(1j * np.outer(tau, w)) * (H * weights)[None, :])
@@ -115,28 +129,31 @@ def reconstruct_motion_irf(
 ) -> MotionForecast:
     """Reconstruct motion by convolving the asset elevation with the IRF.
 
-    Accepted input (every check runs before any work, also for ``dofs=()``):
+    The input domains below also apply for ``dofs=()``.
 
     - ``forecast``: at least one component; ``origin_time`` finite (s);
       ``horizon`` finite and > 0 (s); ``phase_reference_location`` two finite
       numbers (m); component ``omega`` finite, >= 0 and below
       ``omega_max - pi/T`` (rad/s), ``amplitude``, ``phase`` and ``heading``
-      finite; ``water_depth`` as in :func:`.reconstruct.wavenumber`.
+      finite. ``water_depth`` is positive (m), with ``None`` or positive infinity
+      denoting deep water.
+    - ``rao.H`` must return unmasked finite real or complex scalars at
+      both the quadrature nodes and the forecast frequencies.
     - ``asset_location``: two finite numbers (m).
     - ``dt``: finite, > 0 and <= ``pi/omega_max`` (s, Nyquist).
     - ``tau_max``, ``omega_max``, ``n_omega``: as in :func:`motion_irf`, with
       ``T = round(tau_max/dt)*dt`` the window half-width used.
-    - ``dofs``: a list or tuple of ``DOF_NAMES`` entries.
+    - ``dofs``: a list or tuple of distinct ``DOF_NAMES`` entries.
     - ``transfer_tol``: in (0, 1]. For every DOF and heading the discrete
       transfer ``D(w_i) = dt * sum_j h_j exp(-1j*w_i*tau_j)`` of the sampled,
       windowed IRF must satisfy ``|D(w_i) - H(w_i)| <= transfer_tol *
       max_i |H(w_i)|`` at every component ``w_i`` of that heading, or
       ``ValueError`` is raised (fail-closed: an IRF that has not decayed
-      within ``tau_max``, as at a lightly damped resonance, would return a
+      within ``T``, as at a lightly damped resonance, would return a
       motion that is too low).
 
-    Booleans, NumPy booleans, masked entries, NaN, None, timedelta, datetime,
-    complex values and text are refused. Output times run from
+    Real numeric inputs exclude booleans, masked entries, NaN, time values,
+    complex values and text. Output times run from
     ``origin_time + T`` to ``origin_time + (n-1)*dt - T`` with
     ``n = floor(horizon/dt) + 1``; a horizon too short for that raises
     ``ValueError``. ``metadata["transfer_error"]`` is the largest
@@ -145,19 +162,28 @@ def reconstruct_motion_irf(
     dt = validate.positive("dt", dt)
     tau_max = validate.positive("tau_max", tau_max)
     omega_max = validate.positive("omega_max", omega_max)
-    n_omega = _count("n_omega", n_omega)
+    if not callable(getattr(rao, "H", None)):
+        raise TypeError("rao.H must be callable")
     transfer_tol = validate.in_range("transfer_tol", transfer_tol, 0.0, 1.0,
                                      low_inclusive=False)
     if isinstance(dofs, (str, bytes)) or not isinstance(dofs, (list, tuple)):
         raise TypeError(f"dofs must be a list or tuple of DOF names, got {dofs!r}")
     dofs = tuple(_dof_name(d) for d in dofs)
+    if len(set(dofs)) != len(dofs):
+        # A repeated DOF summed into one key gave twice the motion (#7107 F25).
+        raise ValueError(f"dofs must be distinct, got {dofs}")
     loc = validate.finite_values("asset_location", asset_location)
     if loc.shape != (2,):
         raise ValueError(f"asset_location must be (x, y), got {asset_location!r}")
-    if not forecast.components:
+    if not getattr(forecast, "components", None):
         raise ValueError("forecast has no wave components")
     t0 = validate.finite("origin_time", forecast.origin_time)
     horizon = validate.positive("horizon", forecast.horizon)
+    depth = forecast.water_depth
+    if depth is not None:
+        depth = validate.real("water_depth", depth)
+        if depth != np.inf:
+            depth = validate.positive("water_depth", depth)
     ref = validate.finite_values("phase_reference_location",
                                  forecast.phase_reference_location)
     if ref.shape != (2,):
@@ -175,17 +201,17 @@ def reconstruct_motion_irf(
     n = int(np.floor(horizon / dt + 1e-9)) + 1
     m = int(round(tau_max / dt))
     if m < 1:
-        raise ValueError("tau_max must be at least one dt")
+        raise ValueError("tau_max must round to at least one dt")
     half = m * dt
-    _check_omega_step(omega_max, n_omega, half)
+    n_omega = _check_omega_step(omega_max, n_omega, half)
     w_top = max(c[0] for c in comps)
     if w_top >= omega_max - np.pi / half:
         raise ValueError(
-            f"component omega {w_top} rad/s must be below omega_max - pi/tau_max = "
-            f"{omega_max - np.pi / half:.6g} rad/s; raise omega_max")
+            f"component omega {w_top} rad/s must be below omega_max - pi/T = "
+            f"{omega_max - np.pi / half} rad/s for T = {half} s. Raise omega_max")
     if n < 2 * m + 1:
         raise ValueError(f"horizon {horizon} s is shorter than the IRF window "
-                         f"2*tau_max = {2 * half} s inside the predictable zone")
+                         f"2*T = {2 * half} s inside the predictable zone")
     t = t0 + dt * np.arange(n)
     headings = sorted({c[3] for c in comps})
     out = {d: np.zeros(n - 2 * m) for d in dofs}
@@ -196,13 +222,23 @@ def reconstruct_motion_irf(
         group = [c for c in comps if c[3] == heading]
         eta = np.zeros(n)
         for omega, amp, phase, _ in group:
-            k = wavenumber(omega, forecast.water_depth)
+            k = wavenumber(omega, depth)
             eta += amp * np.cos(omega * t + phase - k * proj)
         w_i = np.array([c[0] for c in group])
         for d in dofs:
             tau, h = motion_irf(rao, d, tau_max=half, dtau=dt, heading=heading,
                                 omega_max=omega_max, n_omega=n_omega)
-            H_i = np.array([complex(rao.H(d, float(w), heading)) for w in w_i])
+            H_i = np.empty(w_i.size, dtype=complex)
+            name = f"RAO for {d}"
+            for j, w in enumerate(w_i):
+                response = rao.H(d, float(w), heading)
+                if np.ma.is_masked(response):
+                    raise ValueError(f"{name} is masked at {w} rad/s")
+                if np.iscomplexobj(response) and np.ndim(response) == 0:
+                    H_i[j] = complex(validate.finite(name, response.real),
+                                     validate.finite(name, response.imag))
+                else:
+                    H_i[j] = validate.finite(name, response)
             D_i = dt * (np.exp(-1j * np.outer(w_i, tau)) @ h)
             scale = float(np.max(np.abs(H_i)))
             err = float(np.max(np.abs(D_i - H_i)))

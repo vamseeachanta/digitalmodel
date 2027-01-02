@@ -685,6 +685,183 @@
     "undrained_sliding_kn": 250.0,
     "uplift_kn": 86.82408883346517
   },
+  "gravity_base": {
+    "circle": {
+      "bearing_capacity_kn": 1263.3888805473182,
+      "bearing_pass": true,
+      "bearing_ratio": 2.5267777610946363,
+      "eccentricity_m": 0.6,
+      "effective_area_m2": 21.122626078474408,
+      "effective_area_ratio": 0.747060078104662,
+      "effective_length_m": 5.086239078133643,
+      "effective_width_m": 4.1528968170771074,
+      "length_m": null,
+      "notes": [],
+      "overturning_pass": true,
+      "overturning_ratio": 5.0,
+      "passes": true,
+      "restoring_moment_knm": 1500.0,
+      "sliding_capacity_kn": 211.22626078474406,
+      "sliding_pass": true,
+      "sliding_ratio": null,
+      "width_m": 6.0
+    },
+    "inputs": {
+      "circle": {
+        "base": {
+          "width_m": 6.0
+        },
+        "loads": {
+          "moment_knm": 300.0,
+          "vertical_kn": 500.0
+        }
+      },
+      "factors": {
+        "bearing": 2.0,
+        "overturning": 1.5,
+        "sliding": 1.5
+      },
+      "outside": {
+        "base": {
+          "length_m": 6.0,
+          "width_m": 4.0
+        },
+        "loads": {
+          "moment_knm": 200.0,
+          "vertical_kn": 100.0
+        }
+      },
+      "rectangle": {
+        "base": {
+          "length_m": 6.0,
+          "width_m": 4.0
+        },
+        "loads": {
+          "horizontal_kn": 60.0,
+          "moment_knm": 250.0,
+          "vertical_kn": 500.0
+        }
+      },
+      "sizing_widths_m": [
+        4.0,
+        5.0,
+        6.0
+      ],
+      "soil": {
+        "condition": "undrained",
+        "submerged_unit_weight_kn_m3": 6.0,
+        "undrained_strength_kpa": 10.0
+      }
+    },
+    "outside": {
+      "bearing_capacity_kn": 0.0,
+      "bearing_pass": false,
+      "bearing_ratio": 0.0,
+      "eccentricity_m": 2.0,
+      "effective_area_m2": 0.0,
+      "effective_area_ratio": 0.0,
+      "effective_length_m": 0.0,
+      "effective_width_m": 0.0,
+      "length_m": 6.0,
+      "notes": [
+        "the load falls outside the base: it overturns"
+      ],
+      "overturning_pass": false,
+      "overturning_ratio": 1.0,
+      "passes": false,
+      "restoring_moment_knm": 200.0,
+      "sliding_capacity_kn": 0.0,
+      "sliding_pass": false,
+      "sliding_ratio": 0.0,
+      "width_m": 4.0
+    },
+    "rectangle": {
+      "bearing_capacity_kn": 924.6288621011284,
+      "bearing_pass": false,
+      "bearing_ratio": 1.849257724202257,
+      "eccentricity_m": 0.5,
+      "effective_area_m2": 18.0,
+      "effective_area_ratio": 0.75,
+      "effective_length_m": 6.0,
+      "effective_width_m": 3.0,
+      "length_m": 6.0,
+      "notes": [],
+      "overturning_pass": true,
+      "overturning_ratio": 4.0,
+      "passes": false,
+      "restoring_moment_knm": 1000.0,
+      "sliding_capacity_kn": 180.0,
+      "sliding_pass": true,
+      "sliding_ratio": 3.0,
+      "width_m": 4.0
+    },
+    "sizing": {
+      "embedment_refusal": "ValueError: embedment_m must not exceed width_m: the depth factors stop there",
+      "rows": [
+        {
+          "bearing_capacity_kn": 924.6288621011284,
+          "bearing_pass": false,
+          "bearing_ratio": 1.849257724202257,
+          "eccentricity_m": 0.5,
+          "effective_area_m2": 18.0,
+          "effective_area_ratio": 0.75,
+          "effective_length_m": 6.0,
+          "effective_width_m": 3.0,
+          "length_m": 6.0,
+          "notes": [],
+          "overturning_pass": true,
+          "overturning_ratio": 4.0,
+          "passes": false,
+          "restoring_moment_knm": 1000.0,
+          "sliding_capacity_kn": 180.0,
+          "sliding_pass": true,
+          "sliding_ratio": 3.0,
+          "width_m": 4.0
+        },
+        {
+          "bearing_capacity_kn": 1616.901906048982,
+          "bearing_pass": true,
+          "bearing_ratio": 3.233803812097964,
+          "eccentricity_m": 0.5,
+          "effective_area_m2": 30.0,
+          "effective_area_ratio": 0.8,
+          "effective_length_m": 7.5,
+          "effective_width_m": 4.0,
+          "length_m": 7.5,
+          "notes": [],
+          "overturning_pass": true,
+          "overturning_ratio": 5.0,
+          "passes": true,
+          "restoring_moment_knm": 1250.0,
+          "sliding_capacity_kn": 300.0,
+          "sliding_pass": true,
+          "sliding_ratio": 5.0,
+          "width_m": 5.0
+        },
+        {
+          "bearing_capacity_kn": 2482.038730430895,
+          "bearing_pass": true,
+          "bearing_ratio": 4.96407746086179,
+          "eccentricity_m": 0.5,
+          "effective_area_m2": 45.0,
+          "effective_area_ratio": 0.8333333333333334,
+          "effective_length_m": 9.0,
+          "effective_width_m": 5.0,
+          "length_m": 9.0,
+          "notes": [],
+          "overturning_pass": true,
+          "overturning_ratio": 6.0,
+          "passes": true,
+          "restoring_moment_knm": 1500.0,
+          "sliding_capacity_kn": 450.0,
+          "sliding_pass": true,
+          "sliding_ratio": 7.5,
+          "width_m": 6.0
+        }
+      ],
+      "selected_width_m": 5.0
+    }
+  },
   "hec18": {
     "capped": {
       "froude_number": 0.5048187773461522,
@@ -999,6 +1176,53 @@
       "volume_m3": 50.0,
       "water_density_t_m3": 1.025,
       "width_m": 5.0
+    },
+    "gravity_base": {
+      "circle": {
+        "base": {
+          "width_m": 6.0
+        },
+        "loads": {
+          "moment_knm": 300.0,
+          "vertical_kn": 500.0
+        }
+      },
+      "factors": {
+        "bearing": 2.0,
+        "overturning": 1.5,
+        "sliding": 1.5
+      },
+      "outside": {
+        "base": {
+          "length_m": 6.0,
+          "width_m": 4.0
+        },
+        "loads": {
+          "moment_knm": 200.0,
+          "vertical_kn": 100.0
+        }
+      },
+      "rectangle": {
+        "base": {
+          "length_m": 6.0,
+          "width_m": 4.0
+        },
+        "loads": {
+          "horizontal_kn": 60.0,
+          "moment_knm": 250.0,
+          "vertical_kn": 500.0
+        }
+      },
+      "sizing_widths_m": [
+        4.0,
+        5.0,
+        6.0
+      ],
+      "soil": {
+        "condition": "undrained",
+        "submerged_unit_weight_kn_m3": 6.0,
+        "undrained_strength_kpa": 10.0
+      }
     },
     "hec18": {
       "capped": {
@@ -1467,6 +1691,59 @@
       "sand_gamma_kn_m3": 10.0,
       "sand_phi_deg": 30.0,
       "su_kpa": 20.0
+    },
+    "spudcan_hu": {
+      "preload_kn": 112200.0,
+      "profile": {
+        "area_m2": 254.46900494077323,
+        "base_cone_angle_deg": 13.0,
+        "clay_gradient_kpa_m": 1.0,
+        "clay_submerged_weight_kn_m3": 7.1,
+        "critical_state_friction_deg": 31.0,
+        "diameter_m": 18.0,
+        "interface_su_kpa": 30.0,
+        "log_crushing_strength_kpa": 10.0,
+        "relative_density": 0.5,
+        "sand_submerged_weight_kn_m3": 8.5,
+        "sand_thickness_m": 4.0
+      },
+      "relative_densities": [
+        0.35,
+        0.5,
+        0.65
+      ]
+    },
+    "spudcan_layered": {
+      "depths_m": [
+        0.0,
+        1.0,
+        2.0,
+        3.0,
+        5.0,
+        10.0
+      ],
+      "diameter_m": 10.0,
+      "layers": [
+        {
+          "bottom_m": 3.0,
+          "kind": "clay",
+          "su_kpa": 60.0,
+          "submerged_weight_kn_m3": 8.0,
+          "top_m": 0.0
+        },
+        {
+          "bottom_m": 20.0,
+          "kind": "clay",
+          "su_kpa": 20.0,
+          "submerged_weight_kn_m3": 7.0,
+          "top_m": 3.0
+        }
+      ],
+      "preloads_kn": [
+        12000.0,
+        15000.0
+      ],
+      "tip_to_bearing_m": 0.0
     },
     "sweep_sigma_v": 100.0,
     "tabulated_py": {
@@ -1945,7 +2222,7 @@
   },
   "liquefaction": {
     "governing_depth_m": 6.0,
-    "governing_factor_of_safety": 0.7845718092655186,
+    "governing_factor_of_safety": 0.783580195606331,
     "inputs": {
       "layers": [
         {
@@ -1977,9 +2254,9 @@
         "crr75": 0.16005761445032698,
         "csr": 0.24363624999999997,
         "depth_m": 6.0,
-        "factor_of_safety": 0.7845718092655186,
+        "factor_of_safety": 0.783580195606331,
         "liquefies": true,
-        "msf": 1.1942582933128034,
+        "msf": 1.1927488803791986,
         "rd": 0.9541
       },
       {
@@ -1987,9 +2264,9 @@
         "crr75": 0.29187084384010553,
         "csr": 0.23474,
         "depth_m": 12.0,
-        "factor_of_safety": 1.4849159744068,
+        "factor_of_safety": 1.4830392016938647,
         "liquefies": false,
-        "msf": 1.1942582933128034,
+        "msf": 1.1927488803791986,
         "rd": 0.8535999999999999
       },
       {
@@ -1997,13 +2274,13 @@
         "crr75": 2.0,
         "csr": 0.16265600000000002,
         "depth_m": 25.0,
-        "factor_of_safety": 14.684466522142475,
+        "factor_of_safety": 14.665906949380267,
         "liquefies": false,
-        "msf": 1.1942582933128034,
+        "msf": 1.1927488803791986,
         "rd": 0.544
       }
     ],
-    "msf": 1.1942582933128034,
+    "msf": 1.1927488803791986,
     "rd_edges": {
       "23.0": 0.5598999999999998,
       "30.0": 0.504,
@@ -2015,7 +2292,7 @@
       "layer without sigma_v_kpa": "ValueError: layer 0 is missing sigma_v_kpa, sigma_v_eff_kpa, N1_60cs",
       "layers {'a': 1}": "ValueError: layers must be a non-empty list",
       "magnitude NaN": "ValueError: magnitude must be finite, got nan",
-      "magnitude True": "ValueError: magnitude must be a real number, got True",
+      "magnitude True": "ValueError: magnitude must be a real scalar, got True",
       "required_factor_of_safety NaN": "ValueError: required_factor_of_safety must be finite, got nan",
       "sigma_v_eff_kpa inf": "ValueError: sigma_v_eff_kpa must be finite, got inf"
     },
@@ -2312,6 +2589,8 @@
     "f7_negative_bearing": "ValueError: unit_bearing_kpa must be nonnegative, got -100.0",
     "f7_negative_diameter": "ValueError: pile_diameter_m must be positive, got -1.0",
     "f8_clay_without_su": "ValueError: layer 2 (clay) has no su_kpa",
+    "f8_empty_sand_parameters": "ValueError: layer 1 (sand): sand_parameters needs exactly ['beta', 'limiting_friction_kpa', 'nq', 'limiting_bearing_kpa', 'source']; missing ['beta', 'limiting_friction_kpa', 'nq', 'limiting_bearing_kpa', 'source'], unknown []",
+    "f8_sand_without_parameters": "ValueError: layer 1 (sand): a sand layer needs either relative_density or sand_parameters",
     "mixed": {
       "end_bearing_kn": 5472.952309477329,
       "sand_sources": [
@@ -2874,6 +3153,184 @@
     "sand_nq": 18.401122218708668,
     "uniform_clay_kpa": 126.8
   },
+  "spudcan_hu": {
+    "cases": [
+      {
+        "interface_kpa": 413.8933333333333,
+        "peak_kpa": 398.12916803572534,
+        "relative_density": 0.35,
+        "screen": {
+          "capacity_drop": false,
+          "interface_load_kn": 105323.0246849531,
+          "peak_depth_m": 0.48,
+          "peak_load_kn": 101311.53322794892,
+          "peak_recovery_depth_m": 4.0,
+          "preload_equilibrium_depth_m": 6.087753199638833,
+          "preload_reaches_peak": true
+        }
+      },
+      {
+        "interface_kpa": 413.8933333333333,
+        "peak_kpa": 407.5041328158619,
+        "relative_density": 0.5,
+        "screen": {
+          "capacity_drop": false,
+          "interface_load_kn": 105323.0246849531,
+          "peak_depth_m": 0.48,
+          "peak_load_kn": 103697.17118690508,
+          "peak_recovery_depth_m": 4.0,
+          "preload_equilibrium_depth_m": 6.087753199638833,
+          "preload_reaches_peak": true
+        }
+      },
+      {
+        "interface_kpa": 413.8933333333333,
+        "peak_kpa": 417.3904085908189,
+        "relative_density": 0.65,
+        "screen": {
+          "capacity_drop": true,
+          "interface_load_kn": 105323.0246849531,
+          "peak_depth_m": 0.48,
+          "peak_load_kn": 106212.92194592845,
+          "peak_recovery_depth_m": 4.270160320320773,
+          "preload_equilibrium_depth_m": 6.087753199638833,
+          "preload_reaches_peak": true
+        }
+      }
+    ],
+    "inputs": {
+      "preload_kn": 112200.0,
+      "profile": {
+        "area_m2": 254.46900494077323,
+        "base_cone_angle_deg": 13.0,
+        "clay_gradient_kpa_m": 1.0,
+        "clay_submerged_weight_kn_m3": 7.1,
+        "critical_state_friction_deg": 31.0,
+        "diameter_m": 18.0,
+        "interface_su_kpa": 30.0,
+        "log_crushing_strength_kpa": 10.0,
+        "relative_density": 0.5,
+        "sand_submerged_weight_kn_m3": 8.5,
+        "sand_thickness_m": 4.0
+      },
+      "relative_densities": [
+        0.35,
+        0.5,
+        0.65
+      ]
+    },
+    "published": {
+      "peak_range_mn": [
+        108.9,
+        113.9
+      ],
+      "preload_mn": 112.2,
+      "punch_through_distance_m_at_id_050": 6.55
+    }
+  },
+  "spudcan_layered": {
+    "events": [
+      {
+        "drop_kn": 2356.1944901923453,
+        "drop_percent": 16.5929203539823,
+        "peak": {
+          "branch": "clay_punching",
+          "depth_m": 0.0,
+          "load_kn": 14199.998794225867,
+          "pressure_kpa": 180.8
+        },
+        "preload_reaches_peak": null,
+        "preload_recovery_depth_m": null,
+        "recovery_depth_m": 7.28571428571513,
+        "trough": {
+          "branch": "clay_general_shear",
+          "depth_m": 3.0,
+          "load_kn": 11843.804304033521,
+          "pressure_kpa": 150.8
+        }
+      }
+    ],
+    "inputs": {
+      "depths_m": [
+        0.0,
+        1.0,
+        2.0,
+        3.0,
+        5.0,
+        10.0
+      ],
+      "diameter_m": 10.0,
+      "layers": [
+        {
+          "bottom_m": 3.0,
+          "kind": "clay",
+          "su_kpa": 60.0,
+          "submerged_weight_kn_m3": 8.0,
+          "top_m": 0.0
+        },
+        {
+          "bottom_m": 20.0,
+          "kind": "clay",
+          "su_kpa": 20.0,
+          "submerged_weight_kn_m3": 7.0,
+          "top_m": 3.0
+        }
+      ],
+      "preloads_kn": [
+        12000.0,
+        15000.0
+      ],
+      "tip_to_bearing_m": 0.0
+    },
+    "points": [
+      {
+        "branch": "clay_punching",
+        "depth_m": 0.0,
+        "load_kn": 14199.998794225867,
+        "pressure_kpa": 180.8
+      },
+      {
+        "branch": "clay_punching",
+        "depth_m": 1.0,
+        "load_kn": 13414.600630828418,
+        "pressure_kpa": 170.8
+      },
+      {
+        "branch": "clay_punching",
+        "depth_m": 2.0,
+        "load_kn": 12629.20246743097,
+        "pressure_kpa": 160.8
+      },
+      {
+        "branch": "clay_general_shear",
+        "depth_m": 3.0,
+        "load_kn": 11843.804304033521,
+        "pressure_kpa": 150.8
+      },
+      {
+        "branch": "clay_general_shear",
+        "depth_m": 5.0,
+        "load_kn": 12943.361732789948,
+        "pressure_kpa": 164.8
+      },
+      {
+        "branch": "clay_general_shear",
+        "depth_m": 10.0,
+        "load_kn": 15692.255304681019,
+        "pressure_kpa": 199.8
+      }
+    ],
+    "preloads": {
+      "12000": {
+        "preload_support_depth_m": 0.0,
+        "punch_through_flag": false
+      },
+      "15000": {
+        "preload_support_depth_m": 8.740847387182384,
+        "punch_through_flag": true
+      }
+    }
+  },
   "tabulated_py": {
     "displacements_m": [
       0.0,
@@ -3087,8 +3544,9 @@
   },
   "worked": {
     "f1_negative_diameter": "ValueError: D must be finite and > 0, got -1.0",
-    "f2_negative_layer": "ValueError: layer 2 thickness must be finite and > 0 m, got -10.0",
-    "f3_long_tuple": "ValueError: layer 2 must be (thickness_m, Su_kpa, sigma_v_kpa), got (10.0, 80.0, 200.0, 1.0)",
+    "f2_negative_layer": "ValueError: layer 2 thickness_m must be finite and positive, got -10.0",
+    "f3_dict_layer": "ValueError: layer 1 must be (thickness_m, Su_kpa, sigma_v_kpa) as an ordered list, tuple or 1-D array, got {10.0: None, 50.0: None, 100.0: None}",
+    "f3_long_tuple": "ValueError: layer 2 must be (thickness_m, Su_kpa, sigma_v_kpa) as an ordered list, tuple or 1-D array, got (10.0, 80.0, 200.0, 1.0)",
     "multilayer": {
       "alpha": 0.4728708045015879,
       "end_bearing_kn": 706.8583470577034,

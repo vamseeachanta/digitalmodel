@@ -312,6 +312,9 @@ def _checked_grid(grid, default, refine, max_cells):
         grid = default
     if not isinstance(grid, Mapping) or grid.keys() != default.keys():
         raise ValueError(f"grid must contain exactly these axes: {list(default)}")
+    for axis, values in grid.items():
+        if isinstance(values, (str, bytes, bytearray)):
+            raise ValueError(f"{axis} needs a sequence of numeric nodes")
     return {axis: [validate.finite(axis, v) for v in values] for axis, values in grid.items()}
 
 

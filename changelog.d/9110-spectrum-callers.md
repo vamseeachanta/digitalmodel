@@ -1,0 +1,1 @@
+- Spectrum callers now state their normalization convention (#9110). The import check distinguishes OrcaWave’s band-normalized two-peak heuristic and its alias from the analytic generators.

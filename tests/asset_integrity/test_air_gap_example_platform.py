@@ -7,13 +7,14 @@ water 2.5 m and crest 12.0 m above it, all on the label "LAT (invented)";
 required clearance 1.5 m. Clearance = 18.0 - S - 2.5 - 12.0 = 3.5 - S and
 margin = 2.0 - S. Supplied subsidence 0.0, 0.4, 1.0, 1.6, 2.3, 2.9, 3.6, 4.2 m
 at 1995, 2000, ..., 2030 gives the first sampled breach at 2015 (S = 2.3,
-margin -0.8 m) and a required lift of 2.2 m governed by 2030 (S = 4.2).
+margin -0.3 m) and a required lift of 2.2 m governed by 2030 (S = 4.2).
 Wave in deck at 2030: lowered underside 13.8 m, crest 14.5 m, inundation
 0.7 m, area 0.7 x 40 = 28 m2, F = 0.5 x 1025 x 2.5 x 8^2 x 28 = 2 296 000 N
 = 2296.0 kN at 13.8 + 0.35 = 14.15 m.
 """
 
 import pytest
+import yaml
 
 from digitalmodel.asset_integrity.air_gap_example import (
     EXAMPLE_PATH,
@@ -65,3 +66,33 @@ def test_edited_copy_changes_the_answer(tmp_path):
     path.write_text(text, encoding="utf-8")
     options = {o.name: o for o in screen_example_platform(path)["remediation"].options}
     assert options["raise_topside"].air_gap_sufficient is False  # 2.2 m above 2.0 m
+
+
+@pytest.mark.parametrize("path", ["", False, 0, []])
+def test_invalid_path_cannot_select_example(path):
+    # Only the default has the example's 2.2 m lift against 3.0 m capacity.
+    with pytest.raises(ValueError, match="path"):
+        screen_example_platform(path)
+
+
+@pytest.mark.parametrize("field, value", [
+    ("subsidence_m", None), ("subsidence_m", "unknown"), ("subsidence_m", []),
+    ("jacking", None), ("jacking", {}), ("deck_silhouette", None),
+    ("deck_silhouette", {}),
+])
+def test_malformed_screen_inputs_are_refused(tmp_path, field, value):
+    platform = load_example_platform()
+    platform[field] = value
+    path = tmp_path / "incomplete.yml"
+    path.write_text(yaml.safe_dump(platform), encoding="utf-8")
+    with pytest.raises(ValueError, match=field):
+        screen_example_platform(path)
+
+
+def test_missing_deck_elevation_is_refused(tmp_path):
+    platform = load_example_platform()
+    del platform["deck_underside_m"]
+    path = tmp_path / "missing.yml"
+    path.write_text(yaml.safe_dump(platform), encoding="utf-8")
+    with pytest.raises(ValueError, match="deck_underside_m"):
+        screen_example_platform(path)
