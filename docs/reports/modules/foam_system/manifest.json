@@ -1,16 +1,16 @@
 {
   "artifacts": {
-    "README.md": "abe3741827e644fef95fbece91ec23764aeb58750be52611346ab27510a558b7",
-    "changes.json": "fbdc7ba5043ecfe36c56015c310049dbed70a0bcc38ed3f7574582e3001cd6cc",
-    "index.html": "215446ae9e0782a95944a796e09f68a116779cc6574933124b08aa4a7eca75fa",
+    "README.md": "c81fd4533bb95358a55f7610ffe448c8000359d5004473895624f458b3abaab0",
+    "changes.json": "91b0754c6b902562d564ea54c5c832f682c2f8c041716a79c78b0ce73c28133a",
+    "index.html": "7ee13b415a64b6edc438edcfd493306af153a1c890165a7d18d73afa43d89a66",
     "results.json": "0b1cd0888972e27f18aebd010843cba379a641fe758abf6cc0bce725f26d2714"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_foam_system_module_report.py",
-  "generator_sha256": "474d36b56920349831fe4ed3cb33e8fb1e0afa58e7ab82bbe9d5b1217c0427a6",
+  "generator_sha256": "7a89effecb4e88cafc618c769104c7e5135398474f30ea21421092311a7ed65c",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
-  "reviewed_source_revision": "490a90528f5e1ad65b1ad747a1e99f600d37ebcd",
+  "reviewed_source_revision": "7d4f22b0a3fcee59bbc253dce00db71a09512457",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
@@ -23,6 +23,6 @@
     "src/digitalmodel/foam_system/sizing.py": "82bdd8e0001bbdc81388109b1d101f9b566cfac92c9f55061727d2d09ee8a8f9",
     "src/digitalmodel/foam_system/workflow.py": "64193fed7f9507392f191dea54a40fa9996539e14cb54514af9e04e5c526c5a9",
     "tests/fire_safety/test_foam_system_sizing.py": "8f55bc93ae08ceac41d52d372c45c698b62ddfa396efcab939c7b716b14c0e1a",
-    "tests/reporting/test_foam_system_module_report.py": "7dc69a854a62dd9d3ecdbab54642ba8928847d55f9346bc89fb277e051162866"
+    "tests/reporting/test_foam_system_module_report.py": "a3259e73a5628665921610049c1e7f100d642a2f67ab9291e112340c43bf667e"
   }
 }

@@ -6,14 +6,17 @@ tower" held in docs/domains/orcaflex/examples/modular/A03/.
 
 from __future__ import annotations
 
+import datetime
 import json
 import math
 import shutil
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.data_systems.engineering_databases import CatalogueValidationError
+from digitalmodel.riser_database import hybrid_riser_tower_cases as _hrt
 from digitalmodel.riser_database.hybrid_riser_tower_cases import (
     DATABASE_DIR,
     can_displaced_volume_m3,
@@ -376,3 +379,50 @@ def test_buoyant_tower_with_one_jumper_has_no_weight_ratio(rows, jumpers):
     balance = tower_balance_with_jumpers(rows[0], jumpers[:1], 0)
     assert balance["suspended_weight_n"] == pytest.approx(-41201.884, abs=0.001)
     assert balance["uplift_ratio"] is None
+
+
+# Follow-up to #8271: the elastic catenary end helper's citation and domain.
+# Hand value: H = w = L = 1, a very stiff line and v0 = 0 give span
+# asinh(1) = 0.881374 and rise sqrt(2) - 1 = 0.414214.
+
+ENDS = _hrt._elastic_catenary_ends
+
+
+def test_docstring_cites_no_unconfirmed_equation_number():
+    assert "eq. 2.8" not in ENDS.__doc__
+    assert "Irvine, Cable Structures, 1981" in ENDS.__doc__
+
+
+def test_hand_value_and_numpy_integer_inputs():
+    span, rise = ENDS(np.int64(1), np.int32(0), 1, np.int16(1), 1e15)
+    assert span == pytest.approx(math.asinh(1.0), rel=1e-12)
+    assert rise == pytest.approx(math.sqrt(2.0) - 1.0, rel=1e-12)
+
+
+BAD = [True, np.bool_(True), float("nan"), float("inf"), None, 1 + 0j, "1",
+       np.timedelta64(1, "s"), np.datetime64("2027-01-01"),
+       datetime.timedelta(seconds=1), np.ma.masked]
+
+
+@pytest.mark.parametrize("position", range(5))
+@pytest.mark.parametrize("bad", BAD, ids=repr)
+def test_refuses_bad_values_for_every_input(position, bad):
+    args = [1.0, 0.0, 1.0, 1.0, 1e9]
+    args[position] = bad
+    with pytest.raises((TypeError, ValueError)):
+        ENDS(*args)
+
+
+@pytest.mark.parametrize("position", [0, 2, 3, 4])
+@pytest.mark.parametrize("bad", [0.0, -1.0])
+def test_refuses_zero_and_negative_tension_weight_length_stiffness(position, bad):
+    args = [1.0, 0.0, 1.0, 1.0, 1e9]
+    args[position] = bad
+    with pytest.raises(ValueError, match="positive"):
+        ENDS(*args)
+
+
+def test_negative_end_a_vertical_tension_is_accepted():
+    span, rise = ENDS(1.0, -0.5, 1.0, 1.0, 1e15)
+    assert span == pytest.approx(math.asinh(0.5) + math.asinh(0.5), rel=1e-12)
+    assert rise == pytest.approx(0.0, abs=1e-12)

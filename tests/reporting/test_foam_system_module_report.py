@@ -272,6 +272,16 @@ def test_report_includes_turbulent_boundary():
     assert "turbulent for Re ≥ 4000" in (REPORT / "index.html").read_text(encoding="utf-8")
 
 
+def test_h4_correction_follows_main_revision_m():
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    dates = [entry["date"] for entry in changes]
+    assert dates == sorted(dates)
+    last_two = [(entry["revision"], entry["date"]) for entry in changes[-2:]]
+    assert last_two == [("M", "2027-01-02"), ("N", "2027-01-02")]
+    assert changes[-2]["change"].startswith("Binds the report to main commit 7d4f22b0 (#8673)")
+    assert changes[-1]["change"].startswith("Corrects the J1 → HOSE loss in both parts of H4")
+
+
 def test_darcy_revision_preserves_foam_report_history():
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
     letters = [entry["revision"] for entry in changes]
