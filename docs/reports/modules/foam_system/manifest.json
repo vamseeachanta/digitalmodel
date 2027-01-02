@@ -1,13 +1,13 @@
 {
   "artifacts": {
-    "README.md": "3c1e2ce2549b34ba28b8e13613a00c6325a9b79c2c22e86e8d9a63f9b525c5e8",
-    "changes.json": "c7c58a1792ea94260b6495ebbe2c29d9de0722af422d9ed763ccc816668fdb67",
-    "index.html": "6185cb9a66bd83ffa77f010e3e20064a7692c414fb56d8ca9590c122a154a606",
-    "results.json": "36ae551e6f82d544e686d5c21b654417754709489ae919e548f6302557f5c3fc"
+    "README.md": "abe3741827e644fef95fbece91ec23764aeb58750be52611346ab27510a558b7",
+    "changes.json": "57b82759285fbed40b97f578f4b58eee7ac554883279df589fe405e328f5438d",
+    "index.html": "36f9f4659ce46fd874aea1730cfba2df13af58bef24708d509ce171f7597392c",
+    "results.json": "0b1cd0888972e27f18aebd010843cba379a641fe758abf6cc0bce725f26d2714"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_foam_system_module_report.py",
-  "generator_sha256": "5281d2ae3ad9809f87d44d1354ace336bc23ed1352b1213fca0258dbb0a91fe4",
+  "generator_sha256": "c8d3c32bdb03acaf81f624123a87532d4afa7f59fca07cee04ef137dfeb4aae1",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "19708500b149b7b94d0cbc9f8da4db025caffe616398f4d17af4125ba0bf452a",
   "reviewed_source_revision": "490a90528f5e1ad65b1ad747a1e99f600d37ebcd",
@@ -15,11 +15,14 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "docs/domains/fire_safety/foam-system-sizing.md": "44cabdb7dbac73665a944de41b5672fe32578d53dbdc3d31f973403f645d0069",
     "src/digitalmodel/foam_system/__init__.py": "4c9b7aa5f0acbf6d7ebdc4a5449efccf6b0b5fbe9898a36c093dfce0a9f2ccbf",
     "src/digitalmodel/foam_system/criteria_library.py": "50ff962222e079bd342fb73f97873e8e8130cdac4fbd4dc0170dee39928c2317",
+    "src/digitalmodel/foam_system/data/foam_criteria_library.yml": "ef5740ec08a14c0b6e8b08f039b3472bb395a8db8517fcb9bae4fb0653a665b4",
     "src/digitalmodel/foam_system/pump_redundancy.py": "b8005d0f1a386096676af17d2adbf5961a481a63d9d858c8dcafb7564cb08bbf",
     "src/digitalmodel/foam_system/sizing.py": "82bdd8e0001bbdc81388109b1d101f9b566cfac92c9f55061727d2d09ee8a8f9",
-    "src/digitalmodel/foam_system/workflow.py": "81169de79b276b36434477c545d1990be09fb485ea4fff60d1de88db9ed30ab1",
-    "tests/reporting/test_foam_system_module_report.py": "443763b628814f689bce583594f3802c3fa8b78943dd0b8b1b3b4215a084120c"
+    "src/digitalmodel/foam_system/workflow.py": "64193fed7f9507392f191dea54a40fa9996539e14cb54514af9e04e5c526c5a9",
+    "tests/fire_safety/test_foam_system_sizing.py": "8f55bc93ae08ceac41d52d372c45c698b62ddfa396efcab939c7b716b14c0e1a",
+    "tests/reporting/test_foam_system_module_report.py": "af411e78f16cbd2a148f6427361fe3404ac72f4182541954f80bfa821f3353d7"
   }
 }

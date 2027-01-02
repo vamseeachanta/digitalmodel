@@ -451,3 +451,247 @@ def test_side_longitudinal_sections_turn_the_web_horizontal(tmp_path):
         # Orientation (0, 1, 0): element y is global y, so I2 = h t^3 / 12 bends vertically.
         assert [float(v) for v in p[3:7]] == pytest.approx(
             [h * t, t * h**3 / 12, h * t**3 / 12, flat_bar_torsion_constant(h, t)], rel=1e-7)
+
+
+# --- flat-bar transverse frames (#9477 slice 2) ---
+
+from digitalmodel.naval_architecture.box_barge_shell_model import (  # noqa: E402
+    FlatBarTransverseFrame,
+)
+
+FRAMES = (
+    FlatBarTransverseFrame(8.0, 0.300, 0.010),
+    FlatBarTransverseFrame(16.0, 0.300, 0.010),
+    FlatBarTransverseFrame(24.0, 0.300, 0.010),
+)
+FRAMED = BoxBargeShellInput(**{**SIDE_STIFFENED.__dict__, "frames": FRAMES})
+
+
+def test_frames_are_closed_rings_of_beams_at_their_station():
+    n_y, n_z = 4, 2
+    model = build_box_barge_shell_model(FRAMED, 8, n_y, n_z)
+    n_int = len(model.station_x_m) - 1
+    n_ring = 2 * (n_y + n_z)
+    n_long = len(SIDE_STIFFENED.longitudinals) * n_int
+    assert model.beam_connectivity.shape == (n_long + len(FRAMES) * n_ring, 2)
+    for k, frame in enumerate(FRAMES, start=1):
+        flat = model.beam_connectivity[model.beam_sets[f"FRAME{k}_DB"]]
+        side = model.beam_connectivity[model.beam_sets[f"FRAME{k}_SIDES"]]
+        assert (len(flat), len(side)) == (2 * n_y, 2 * n_z)
+        rows = np.vstack([flat, side])
+        np.testing.assert_allclose(model.nodes[rows.ravel(), 0], frame.x_m, atol=1e-12)
+        # Each ring node starts one beam and ends one: the ring is closed.
+        assert sorted(rows[:, 0]) == sorted(rows[:, 1])
+        assert len(set(rows[:, 0])) == n_ring
+        # Deck and bottom beams run across (constant z); side beams run up (constant y).
+        assert np.all(np.isclose(model.nodes[flat[:, 0], 2], model.nodes[flat[:, 1], 2]))
+        assert np.all(np.isclose(model.nodes[side[:, 0], 1], model.nodes[side[:, 1], 1]))
+        # Frame beams share the shell nodes; no node is added.
+    assert len(model.nodes) == len(build_box_barge_shell_model(SIDE_STIFFENED, 8, n_y, n_z).nodes)
+
+
+def test_frames_leave_the_hull_girder_section_and_loads_unchanged():
+    """Frames are not continuous along the length, so the girder section excludes them."""
+    framed = build_box_barge_shell_model(FRAMED, 16, 8, 4)
+    plain = build_box_barge_shell_model(SIDE_STIFFENED, 16, 8, 4)
+    for key in ("area_m2", "neutral_axis_m", "inertia_m4", "sm_deck_m3", "sm_keel_m3"):
+        assert framed.section[key] == plain.section[key], key
+    np.testing.assert_array_equal(framed.nodal_force_z_n, plain.nodal_force_z_n)
+    np.testing.assert_array_equal(framed.station_x_m, plain.station_x_m)
+
+
+def test_a_frame_off_a_station_is_refused():
+    off = BoxBargeShellInput(**{**BARGE.__dict__, "frames": (FlatBarTransverseFrame(6.0, 0.3, 0.01),)})
+    with pytest.raises(ValueError, match="station"):
+        build_box_barge_shell_model(off, 8, 4, 2)  # stations every 4 m
+    build_box_barge_shell_model(off, 16, 4, 2)  # stations every 2 m
+
+
+@pytest.mark.parametrize(
+    "frame",
+    [(0.0, 0.3, 0.01), (32.0, 0.3, 0.01), (-1.0, 0.3, 0.01), (8.0, 0.0, 0.01),
+     (8.0, 0.3, float("nan")), (8.0, 1.5, 0.01)],
+)
+def test_bad_frames_are_refused(frame):
+    with pytest.raises(ValueError):
+        BoxBargeShellInput(**{**BARGE.__dict__, "frames": (FlatBarTransverseFrame(*frame),)})
+
+
+def test_frame_sections_in_both_decks(tmp_path):
+    """Web normal to its plate: vertical on deck and bottom, horizontal on the sides."""
+    model = build_box_barge_shell_model(FRAMED, 8, 4, 2)
+    n_shell = len(model.connectivity)
+    lines = write_box_barge_inp(model, tmp_path / "f.inp").read_text().splitlines()
+    text = write_box_barge_bdf(model, tmp_path / "f.bdf").read_text()
+    bars = {int(c[1]): c for c in _bdf_cards(text, "CBAR")}
+    assert sorted(bars) == list(range(n_shell + 1, n_shell + len(model.beam_connectivity) + 1))
+    pbar = {int(p[1]): p for p in _bdf_cards(text, "PBAR")}
+    for k, frame in enumerate(FRAMES, start=1):
+        h, t = frame.height_m, frame.thickness_m
+        for part, orient in (("DB", "0.0, 0.0, 1.0"), ("SIDES", "0.0, 1.0, 0.0")):
+            name = f"FRAME{k}_{part}"
+            i = lines.index(f"*BEAM SECTION, ELSET={name}, MATERIAL=STEEL, SECTION=RECT")
+            assert lines[i + 1] == f"{h}, {t}"
+            assert lines[i + 2] == orient
+            j = lines.index(f"*ELSET, ELSET={name}")
+            assert [int(v) for v in lines[j + 1].split(", ")] == [
+                n_shell + e + 1 for e in model.beam_sets[name]]
+            cards = [bars[n_shell + e + 1] for e in model.beam_sets[name]]
+            for c, e in zip(cards, model.beam_sets[name]):
+                assert [int(g) - 1 for g in c[3:5]] == list(model.beam_connectivity[e])
+                assert [float(v) for v in c[5:8]] == [float(v) for v in orient.split(", ")]
+            p = pbar[int(cards[0][2])]
+            assert [float(v) for v in p[3:7]] == pytest.approx(
+                [h * t, t * h**3 / 12, h * t**3 / 12, flat_bar_torsion_constant(h, t)], rel=1e-7)
+
+
+# --- plate-stiffener offset of the longitudinals (#9477 slice 2) ---
+
+OFFSET = BoxBargeShellInput(**{**SIDE_STIFFENED.__dict__, "offset_longitudinals": True})
+
+
+def _offset1(bar) -> float:
+    """Reference line (plate midline) from the bar axis, in web heights, along the 1-direction.
+
+    CalculiX 2.22 manual, 7.3 *BEAM SECTION: OFFSET 0.5 puts the reference line
+    on the positive surface of the beam. The web starts at the plate face, half
+    the plate thickness from the midline, and points away from the plate.
+    """
+    if isinstance(bar, SideFlatBarLongitudinal):
+        t_plate, sign = BARGE.side_thickness_m, 1.0 if bar.side == "STARBOARD" else -1.0
+    else:
+        t_plate = BARGE.deck_thickness_m if bar.plate == "DECK" else BARGE.bottom_thickness_m
+        sign = 1.0 if bar.plate == "DECK" else -1.0
+    return sign * (0.5 + t_plate / (2 * bar.height_m))
+
+
+def test_offset_longitudinals_sit_below_the_deck_and_above_the_bottom_in_the_section():
+    model = build_box_barge_shell_model(OFFSET, 16, 8, 4)
+    b, d = BARGE.breadth_m, BARGE.depth_m
+    hand = section_properties(
+        [
+            SectionElement.horizontal("deck", b, BARGE.deck_thickness_m, d),
+            SectionElement.horizontal("bottom", b, BARGE.bottom_thickness_m, 0.0),
+            SectionElement.vertical("sides", d, 2 * BARGE.side_thickness_m, d / 2),
+            # deck bar centroid: 3 - 0.006 - 0.100 = 2.894 m; bottom: 0.007 + 0.125 = 0.132 m
+            SectionElement.vertical("deck longs", 0.200, 2 * 0.012, 2.894),
+            SectionElement.vertical("bottom long", 0.250, 0.014, 0.132),
+            # a side bar moves across, not up: its height stays z
+            SectionElement.horizontal("side longs", 2 * 0.150, 0.010, 1.5),
+        ],
+        depth_m=d,
+    )
+    for key in ("area_m2", "neutral_axis_m", "inertia_m4", "sm_deck_m3", "sm_keel_m3"):
+        assert model.section[key] == pytest.approx(hand[key], rel=1e-12), key
+    concentric = build_box_barge_shell_model(SIDE_STIFFENED, 16, 8, 4).section
+    assert model.section["area_m2"] == pytest.approx(concentric["area_m2"], rel=1e-12)
+    assert model.section["inertia_m4"] < concentric["inertia_m4"]
+
+
+def test_offset_longitudinals_write_offset1_in_web_heights(tmp_path):
+    model = build_box_barge_shell_model(OFFSET, 8, 4, 2)
+    lines = write_box_barge_inp(model, tmp_path / "o.inp").read_text().splitlines()
+    hand = {1: 0.53, 2: 0.53, 3: -0.528, 4: -0.5 - 0.011 / 0.3, 5: 0.5 + 0.011 / 0.3}
+    for k, bar in enumerate(OFFSET.longitudinals, start=1):
+        assert _offset1(bar) == pytest.approx(hand[k], rel=1e-12)
+        head = [line for line in lines if line.startswith(f"*BEAM SECTION, ELSET=LONG{k},")]
+        assert len(head) == 1
+        assert head[0].startswith(f"*BEAM SECTION, ELSET=LONG{k}, MATERIAL=STEEL, SECTION=RECT, OFFSET1=")
+        assert float(head[0].rsplit("OFFSET1=", 1)[1]) == pytest.approx(hand[k], rel=1e-12)
+    assert model.beam_offsets == {f"LONG{k}": pytest.approx(v) for k, v in hand.items()}
+
+
+def test_concentric_longitudinals_write_no_offset(tmp_path):
+    model = build_box_barge_shell_model(SIDE_STIFFENED, 8, 4, 2)
+    assert model.beam_offsets == {}
+    assert "OFFSET" not in write_box_barge_inp(model, tmp_path / "c.inp").read_text()
+
+
+def test_mystran_deck_refuses_offset_longitudinals(tmp_path):
+    model = build_box_barge_shell_model(OFFSET, 8, 4, 2)
+    with pytest.raises(ValueError, match="offset"):
+        write_box_barge_bdf(model, tmp_path / "o.bdf")
+    assert not (tmp_path / "o.bdf").exists()
+
+
+def test_offset_longitudinals_with_concentric_frames_are_refused():
+    with pytest.raises(ValueError, match="frame"):
+        BoxBargeShellInput(**{**FRAMED.__dict__, "offset_longitudinals": True})
+
+
+# --- plate-stiffener offset of the transverse frames (#9477 slice 2) ---
+
+OFFSET_FRAMED = BoxBargeShellInput(
+    **{**FRAMED.__dict__, "offset_longitudinals": True, "offset_frames": True})
+# frame web 0.300 m on deck 0.012, bottom 0.014 and sides 0.011 m (hand values)
+FRAME_OFFSET1 = {"DECK": 0.5 + 0.006 / 0.3, "BOTTOM": -(0.5 + 0.007 / 0.3),
+                 "STBD": 0.5 + 0.0055 / 0.3, "PORT": -(0.5 + 0.0055 / 0.3)}
+
+
+def test_offset_frames_split_each_ring_into_four_plate_sets():
+    n_y, n_z = 4, 2
+    model = build_box_barge_shell_model(OFFSET_FRAMED, 8, n_y, n_z)
+    concentric = build_box_barge_shell_model(FRAMED, 8, n_y, n_z)
+    nodes = model.nodes
+    for k in range(1, len(FRAMES) + 1):
+        rows = {p: model.beam_connectivity[model.beam_sets[f"FRAME{k}_{p}"]]
+                for p in FRAME_OFFSET1}
+        assert {p: len(r) for p, r in rows.items()} == {
+            "DECK": n_y, "BOTTOM": n_y, "STBD": n_z, "PORT": n_z}
+        assert np.allclose(nodes[rows["DECK"].ravel(), 2], OFFSET_FRAMED.depth_m)
+        assert np.allclose(nodes[rows["BOTTOM"].ravel(), 2], 0.0)
+        assert np.allclose(nodes[rows["STBD"].ravel(), 1], OFFSET_FRAMED.breadth_m / 2)
+        assert np.allclose(nodes[rows["PORT"].ravel(), 1], -OFFSET_FRAMED.breadth_m / 2)
+        # the same ring beams as the concentric model, only regrouped
+        same = np.vstack([concentric.beam_connectivity[concentric.beam_sets[f"FRAME{k}_{p}"]]
+                          for p in ("DB", "SIDES")])
+        assert sorted(map(tuple, np.vstack(list(rows.values())))) == sorted(map(tuple, same))
+        assert f"FRAME{k}_DB" not in model.beam_sets
+    assert len(model.beam_connectivity) == len(concentric.beam_connectivity)
+
+
+def test_offset_frames_write_signed_offset1_in_web_heights(tmp_path):
+    model = build_box_barge_shell_model(OFFSET_FRAMED, 8, 4, 2)
+    lines = write_box_barge_inp(model, tmp_path / "f.inp").read_text().splitlines()
+    orient = {"DECK": "0.0, 0.0, 1.0", "BOTTOM": "0.0, 0.0, 1.0",
+              "STBD": "0.0, 1.0, 0.0", "PORT": "0.0, 1.0, 0.0"}
+    for k in range(1, len(FRAMES) + 1):
+        for part, hand in FRAME_OFFSET1.items():
+            name = f"FRAME{k}_{part}"
+            head = [i for i, line in enumerate(lines)
+                    if line.startswith(f"*BEAM SECTION, ELSET={name},")]
+            assert len(head) == 1
+            assert float(lines[head[0]].rsplit("OFFSET1=", 1)[1]) == pytest.approx(hand, rel=1e-12)
+            assert lines[head[0] + 2] == orient[part]
+            assert model.beam_offsets[name] == pytest.approx(hand, rel=1e-12)
+
+
+def test_offset_frames_leave_the_hull_girder_section_unchanged():
+    offset = build_box_barge_shell_model(OFFSET_FRAMED, 16, 8, 4)
+    plain = build_box_barge_shell_model(OFFSET, 16, 8, 4)
+    for key in ("area_m2", "neutral_axis_m", "inertia_m4", "sm_deck_m3", "sm_keel_m3"):
+        assert offset.section[key] == plain.section[key], key
+
+
+def test_mystran_deck_refuses_offset_frames(tmp_path):
+    unstiffened = BoxBargeShellInput(**{**BARGE.__dict__, "frames": FRAMES, "offset_frames": True})
+    model = build_box_barge_shell_model(unstiffened, 8, 4, 2)
+    assert set(model.beam_offsets) == {f"FRAME{k}_{p}" for k in (1, 2, 3) for p in FRAME_OFFSET1}
+    with pytest.raises(ValueError, match="offset"):
+        write_box_barge_bdf(model, tmp_path / "f.bdf")
+
+
+@pytest.mark.parametrize(
+    "change",
+    [{"offset_frames": True},                                   # frames offset, longitudinals not
+     {"offset_frames": "yes", "offset_longitudinals": True},
+     ],
+)
+def test_mixed_or_bad_frame_offsets_are_refused(change):
+    with pytest.raises(ValueError, match="offset"):
+        BoxBargeShellInput(**{**FRAMED.__dict__, **change})
+
+
+def test_offset_frames_without_frames_are_refused():
+    with pytest.raises(ValueError, match="frame"):
+        BoxBargeShellInput(**{**OFFSET.__dict__, "offset_frames": True})

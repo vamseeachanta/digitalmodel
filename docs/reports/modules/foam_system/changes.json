@@ -55,7 +55,7 @@
     "revision": "K"
   },
   {
-    "change": "Binds revision K to main commit 490a9052, which holds the reviewed sources. Reported values are unchanged.",
+    "change": "Checks workflow.router and its three CSVs for two and four hoses [H8, H9]. Fixes F12 (input coercion) and F13 (incomplete checks). Earlier values stand. The reviewed revision covers K. The manifest binds the updated workflow, usage guide and sizing tests by digest.",
     "date": "2026-12-30",
     "revision": "L"
   }

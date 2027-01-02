@@ -199,6 +199,12 @@ def test_reviewed_baseline_survives_squash(report):
             sources[path] = reviewed_digest
     else:
         changed = "src/digitalmodel/common/limits.py"
+    if report == "jacket_topside":
+        # The output path checks in #5953 postdate the review. Check the
+        # build digest first, then use the original digest for the review.
+        screen = "src/digitalmodel/structural/jacket_topside/damaged_member_screen.py"
+        assert sources[screen] == hashlib.sha256((ROOT / screen).read_bytes()).hexdigest(), screen
+        sources[screen] = "9bce351e86d888a24c7d1da47191e59cae23b2472a96350c5d5d00ddd9254680"
     if report == "pipelay":
         # The new pin includes the updated weld-repair notes. Check the
         # original review separately and keep the build digest for the new pin.
