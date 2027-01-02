@@ -5,9 +5,12 @@ use the same node ids, coordinates, connectivity and element order. Plate in
 z = 0, x along the stiffeners, flat-bar stiffener webs hanging to z = -web_h
 at y = bay_spacing, 2*bay_spacing, ... Node order is corners counter-clockwise
 then mid-sides 1-2, 2-3, 3-4, 4-1, taken as the CalculiX S8R and SHELL281
-(I..P) order; assumed, not re-checked against either manual here. The footprint load is a uniform downward pressure written
-as consistent nodal forces of the serendipity element (corner -1/12, mid-side
-+1/3 of the element load), so the nodal total equals load_n exactly.
+(I..P) order; assumed, not re-checked against either manual here. The footprint load is a uniform downward pressure
+load_n / (loaded area) on the elements whose grid-cell centres (before the
+pedestal map) lie inside the footprint, written as consistent nodal forces p * integral(N_i dA) (corner
+-1/12, mid-side +1/3 of the element load on a parallelogram; 3 x 3 Gauss
+points on elements moved by the pedestal map), so the nodal total equals
+load_n and the resultant sits at the centroid of the loaded elements.
 
 Buckling (assumed solver semantics): CalculiX repeats the loads in a *BUCKLE
 step; APDL solves the static step with PSTRES,ON, then ANTYPE,BUCKLE.
@@ -32,7 +35,7 @@ from __future__ import annotations
 import math
 from collections import defaultdict
 from dataclasses import dataclass, field
-from numbers import Integral, Real
+from numbers import Integral
 from pathlib import Path
 
 import numpy as np
@@ -45,12 +48,20 @@ _APDL_DOF = {1: "UX", 2: "UY", 3: "UZ", 4: "ROTX", 5: "ROTY", 6: "ROTZ"}
 
 
 def _real(name, value, positive=True):
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, Real):
-        raise ValueError(f"{name} must be a real number")
-    value = float(value)
-    if not math.isfinite(value) or (positive and value <= 0):
-        raise ValueError(f"{name} must be finite{' and positive' if positive else ''}")
-    return value
+    """Return ``value`` as a finite float, greater than zero when ``positive``.
+
+    Accepted: a Python or NumPy integer or float, a Decimal or Fraction, or
+    a 0-d numeric array.
+    Refused with ValueError: bool, np.bool_, np.timedelta64 (a NumPy integer,
+    refused in every unit), np.datetime64, complex, text, None,
+    NaN, infinity, an integer too large for a float, and zero or a negative
+    value when ``positive``.
+    """
+    check = validate.positive if positive else validate.finite
+    try:
+        return check(name, value)
+    except TypeError as exc:
+        raise ValueError(f"{name} must be a real number") from exc
 
 
 def _count(name, value):
@@ -121,6 +132,8 @@ class DeckPatch:
         b = 1.25 * r
         webs_x = (0.0, *self.girder_x, self.length)
         webs_y = [s * self.bay_spacing for s in range(self.n_bays + 1)]
+        if not (b < cx < self.length - b and b < cy < webs_y[-1] - b):
+            raise ValueError("pedestal (to 1.25 radius) must lie inside the patch")
         if any(abs(cx - g) <= b for g in webs_x) or any(abs(cy - w) <= b for w in webs_y):
             raise ValueError("pedestal (to 1.25 radius) must clear the edges and web planes")
         object.__setattr__(self, "pedestal", tuple(float(v) for v in ped))
@@ -150,6 +163,39 @@ class DeckPatch:
         object.__setattr__(self, "girder_x", tuple(float(v) for v in gx))
         object.__setattr__(self, "girder_h", h)
         object.__setattr__(self, "girder_t", t)
+
+
+_GAUSS = [(u, v, wu * wv) for u, wu in ((-math.sqrt(0.6), 5 / 9), (0.0, 8 / 9), (math.sqrt(0.6), 5 / 9))
+          for v, wv in ((-math.sqrt(0.6), 5 / 9), (0.0, 8 / 9), (math.sqrt(0.6), 5 / 9))]
+_CORNERS = ((-1, -1), (1, -1), (1, 1), (-1, 1))
+
+
+def _load_weights(xy):
+    """Integral of each shape function over one 8-node plate element, mm^2.
+
+    A parallelogram with mid-side nodes at the edge midpoints gets the exact
+    -1/12 (corner) and +1/3 (mid-side) share of its area. Any other element
+    (moved by the pedestal map) is integrated with 3 x 3 Gauss points, which
+    is exact for N_i * det J of a quadratic serendipity element.
+    """
+    c, m = xy[:4], xy[4:]
+    area = np.cross(c[1] - c[0], c[3] - c[0])      # parallelogram area, mm^2
+    tol = 1e-12 * np.max(np.abs(c - c[0]))
+    if (np.all(np.abs(c[0] + c[2] - c[1] - c[3]) <= tol)
+            and np.all(np.abs(m - (c + np.roll(c, -1, 0)) / 2) <= tol)):
+        return area * np.array([-1 / 12] * 4 + [1 / 3] * 4)
+    out = np.zeros(8)
+    for u, v, wt in _GAUSS:
+        n = np.array([(1 + u * a) * (1 + v * b) * (u * a + v * b - 1) / 4 for a, b in _CORNERS]
+                     + [(1 - u * u) * (1 - v) / 2, (1 + u) * (1 - v * v) / 2,
+                        (1 - u * u) * (1 + v) / 2, (1 - u) * (1 - v * v) / 2])
+        du = np.array([a * (1 + v * b) * (2 * u * a + v * b) / 4 for a, b in _CORNERS]
+                      + [-u * (1 - v), (1 - v * v) / 2, -u * (1 + v), -(1 - v * v) / 2])
+        dv = np.array([b * (1 + u * a) * (u * a + 2 * v * b) / 4 for a, b in _CORNERS]
+                      + [-(1 - u * u) / 2, -v * (1 + u), (1 - u * u) / 2, -v * (1 - u)])
+        jac = np.cross(du @ xy, dv @ xy)
+        out += wt * jac * n
+    return out
 
 
 @dataclass(frozen=True)
@@ -224,11 +270,6 @@ def build_mesh(patch: DeckPatch, per_bay: int) -> Mesh:
         elements += [quad((ig, 2 * j, 2 * k + 2), (ig, 2 * j + 2, 2 * k + 2),
                           (ig, 2 * j + 2, 2 * k), (ig, 2 * j, 2 * k))
                      for k in range((len(zh) - 1) // 2) for j in range(ny)]
-    twelfths = defaultdict(int)       # consistent load in units of element load / 12
-    for e in loaded:
-        for pos, n in enumerate(elements[e]):
-            twelfths[n] += -1 if pos < 4 else 4
-    per = -patch.load_n / (12 * len(loaded))
     n_girder = len(elements) - n_webs
     nodal_f = {}
     if patch.pedestal:
@@ -272,13 +313,18 @@ def build_mesh(patch: DeckPatch, per_bay: int) -> Mesh:
         f = dw * (amat.T @ np.linalg.solve((amat * dw) @ amat.T, patch.pedestal_load))
         nodal_f = {cols[-1][p]: tuple(f[3 * p:3 * p + 3]) for p in range(n_ring)}
     nodes = np.array(coords, dtype=float)
+    twelve = defaultdict(float)       # 12 * integral of N_i dA over the loaded elements
+    for e in loaded:
+        for n, w in zip(elements[e], 12.0 * _load_weights(nodes[list(elements[e]), :2])):
+            twelve[n] += w
+    per = -patch.load_n / math.fsum(twelve.values())   # uniform pressure, N per 12 mm^2
     # Exact planes: half_steps ends every span on its break, and the pedestal
     # map leaves edge nodes in place, so a node near an edge stays off the set.
     edge = {"x0": nodes[:, 0] == 0.0, "x1": nodes[:, 0] == patch.length,
             "y0": nodes[:, 1] == 0.0, "y1": nodes[:, 1] == yh[-1]}
     return Mesh(nodes, elements, n_plate,
                 {k: np.flatnonzero(v).tolist() for k, v in edge.items()},
-                {n: c * per for n, c in sorted(twelfths.items()) if c},
+                {n: c * per for n, c in sorted(twelve.items()) if c},
                 n_girder, len(elements) - n_webs - n_girder, nodal_f)
 
 
