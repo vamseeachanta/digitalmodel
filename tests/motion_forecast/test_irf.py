@@ -9,17 +9,20 @@ viscously damped single-degree-of-freedom system.
 """
 
 import math
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 from digitalmodel.motion_forecast import (
     AnalyticRAO,
+    GridRAO,
+    RAOSource,
     WaveComponent,
     WaveForecast,
     reconstruct_motion,
 )
-from digitalmodel.motion_forecast.irf import motion_irf, reconstruct_motion_irf
+from digitalmodel.motion_forecast.irf import _check_omega_step, motion_irf, reconstruct_motion_irf
 
 WN, ZETA = 0.6, 0.2
 WD = WN * math.sqrt(1.0 - ZETA**2)
@@ -246,3 +249,123 @@ def test_numpy_integer_transfer_tol_and_dc_component_accepted():
     mf = reconstruct_motion_irf(fc, RAO, transfer_tol=np.int64(1))
     assert mf.metadata["transfer_tol"] == 1.0
     assert mf.metadata["transfer_error"] < 0.01
+
+
+# After-merge read of #8139. The five quadrature nodes are multiples of pi/4,
+# so only the independent component lookup can see a missing value at 1.5.
+@pytest.mark.parametrize("missing_at", [1.5, 0.0], ids=["component", "quadrature"])
+@pytest.mark.parametrize("hidden", [1.0, 2.0, 1 + 0j])
+@pytest.mark.parametrize("analytic", [False, True], ids=["direct", "analytic"])
+def test_masked_rao_refused_before_conversion(missing_at, hidden, analytic):
+    def response(w, heading):
+        return np.ma.array(hidden, mask=True) if w == missing_at else 1.0
+
+    rao = (AnalyticRAO({"heave": response}) if analytic else
+           SimpleNamespace(H=lambda dof, w, heading: response(w, heading)))
+    fc = WaveForecast([WaveComponent(1.5, 1, 0)], horizon=8)
+    with pytest.raises(ValueError, match="masked"):
+        reconstruct_motion_irf(fc, rao, dt=1, tau_max=2, omega_max=math.pi, n_omega=5)
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), np.ma.masked, np.nan, None,
+                                  np.timedelta64(1, "ns"), np.datetime64("2026-01-01"),
+                                  "1", "bad", complex(1, np.nan)], ids=repr)
+def test_analytic_response_must_be_a_finite_number(bad):
+    rao = AnalyticRAO({"heave": lambda w, heading: bad})
+    with pytest.raises((TypeError, ValueError), match="RAO for heave"):
+        rao.H("heave", np.int32(1), np.uint32(0))
+
+
+@pytest.mark.parametrize("dof", [None, True, "bad"])
+def test_analytic_unknown_dof_is_not_a_zero_transfer(dof):
+    with pytest.raises(ValueError, match="dof"):
+        RAO.H(dof, 1)
+
+
+@pytest.mark.parametrize("w_bad", [1.5, 0.0])
+@pytest.mark.parametrize("bad", [True, "1", np.timedelta64(1, "ns")], ids=repr)
+def test_direct_response_cannot_coerce_to_unit_gain(w_bad, bad):
+    rao = SimpleNamespace(H=lambda d, w, h: bad if w == w_bad else 1)
+    fc = WaveForecast([WaveComponent(1.5, 1, 0)], horizon=8)
+    with pytest.raises((TypeError, ValueError), match="RAO for heave"):
+        reconstruct_motion_irf(fc, rao, dt=1, tau_max=2, omega_max=math.pi, n_omega=5)
+
+
+@pytest.mark.parametrize("key", ["omega", "heading"])
+@pytest.mark.parametrize("bad", [True, np.bool_(True), np.ma.array(1, mask=True),
+                                  np.nan, None, np.timedelta64(1, "ns"),
+                                  np.datetime64("2026-01-01"), 1j, "1", "bad"], ids=repr)
+def test_analytic_coordinates_checked_even_for_absent_dof(key, bad):
+    with pytest.raises((TypeError, ValueError), match=key):
+        RAO.H("yaw", **{"omega": 1, key: bad})
+
+
+@pytest.mark.parametrize("field", ["amplitude", "phase"])
+@pytest.mark.parametrize("column", ["masked", "nan", "absent"])
+def test_rao_grid_requires_every_heading_column(field, column):
+    values = np.ma.ones((2, 2))
+    if column == "absent":
+        values = values[:, :1]
+    else:
+        values[:, 1] = np.ma.masked if column == "masked" else np.nan
+    data = SimpleNamespace(amplitude=np.ones((2, 2)), phase=np.zeros((2, 2)))
+    setattr(data, field, values)
+    grid = SimpleNamespace(frequencies=[0, 1], headings=[0, 90], get_dof_data=lambda _: data)
+    with pytest.raises(ValueError, match=field):
+        GridRAO(grid, RAOSource.CANONICAL)
+
+
+def test_irf_depth_refuses_time_ticks_as_metres():
+    fc = WaveForecast([WaveComponent(1.5, 1, 0)], horizon=8, water_depth=np.timedelta64(80, "ns"))
+    with pytest.raises((TypeError, ValueError), match="water_depth"):
+        reconstruct_motion_irf(fc, RAO, dt=1, tau_max=2, omega_max=math.pi, n_omega=5, dofs=())
+
+
+@pytest.mark.parametrize("field", ["omega_max", "n_omega", "half_window"])
+def test_frequency_step_refuses_nan(field):
+    with pytest.raises(ValueError, match=field):
+        _check_omega_step(**{"omega_max": 6, "n_omega": 116, "half_window": 60, field: np.nan})
+
+
+def test_frequency_step_requires_integer_count():
+    with pytest.raises((TypeError, ValueError), match="n_omega"):
+        _check_omega_step(6, np.array(116.0), 60)
+
+
+def test_irf_requires_a_provider_even_without_dofs():
+    fc = WaveForecast([WaveComponent(1.5, 1, 0)], horizon=8)
+    with pytest.raises(TypeError, match="rao.H"):
+        reconstruct_motion_irf(fc, None, dt=1, tau_max=2, omega_max=math.pi, n_omega=5, dofs=())
+
+
+def test_component_cutoff_uses_sampled_half_window():
+    # round(1.75 / 1) = 2. The unit transfer gives a unit centre tap,
+    # so 1.5 rad/s passes below pi - pi/2 even though it exceeds pi - pi/1.75.
+    rao = AnalyticRAO({"heave": lambda w, heading: np.int64(1)})
+    options = dict(dt=np.int32(1), tau_max=1.75, omega_max=math.pi, n_omega=np.uint64(5))
+    fc = WaveForecast([WaveComponent(1.5, 1, 0)], horizon=8)
+    mf = reconstruct_motion_irf(fc, rao, **options)
+    np.testing.assert_array_equal(mf.t, [2, 3, 4, 5, 6])
+    np.testing.assert_allclose(mf.dof["heave"], np.cos(1.5 * mf.t), atol=1e-14)
+    edge = WaveForecast([WaveComponent(math.pi / 2, 1, 0)], horizon=8)
+    with pytest.raises(ValueError, match="omega_max - pi/T") as exc:
+        reconstruct_motion_irf(edge, rao, **options)
+    assert f"pi/T = {math.pi / 2} rad/s" in str(exc.value)
+    assert "T = 2.0 s" in str(exc.value)
+
+
+def test_frequency_step_limit_uses_sampled_half_window():
+    # 120.48 steps round down to 120. pi/60.24 < 6/115 < pi/60 < 6/114.
+    fc = WaveForecast([WaveComponent(0.7, 1, 0)], horizon=200)
+    mf = reconstruct_motion_irf(fc, RAO, dt=0.5, tau_max=60.24, n_omega=116)
+    assert mf.metadata["tau_max"] == 60
+    with pytest.raises(ValueError, match="pi/T") as exc:
+        motion_irf(RAO, "heave", dtau=0.5, tau_max=60.24, n_omega=115)
+    assert f"pi/T = {math.pi / 60} rad/s" in str(exc.value)
+    assert "T = 60.0 s" in str(exc.value)
+
+
+def test_horizon_reports_full_sampled_window():
+    fc = WaveForecast([WaveComponent(1.5, 1, 0)], horizon=3.5)
+    with pytest.raises(ValueError, match=r"2\*T = 4.0 s"):
+        reconstruct_motion_irf(fc, RAO, dt=1, tau_max=1.75, omega_max=math.pi, n_omega=5)
