@@ -23,7 +23,8 @@ Classification logic follows the applicability criteria of API 579-1/ASME FFS-1
        ``_PITTING_MAX_COMPONENT_FRACTION`` of the grid (no contiguous LTA
        hiding among the pits), and
     4. the background (non-pitted) median thickness is at least
-       ``_PITTING_MIN_BACKGROUND_FRACTION`` of nominal (clear contrast).
+       ``_PITTING_MIN_BACKGROUND_FRACTION`` of nominal (clear contrast),
+       by the decimal product or by the float ratio median / nominal.
 
   Pitting routes to
   :mod:`digitalmodel.asset_integrity.assessment.pitting` (conservative
@@ -290,7 +291,10 @@ class FFSRouter:
             # grid is too small for the area fraction to show it.
             and (largest_fraction <= _PITTING_MAX_COMPONENT_FRACTION
                  or char.largest_pit_cells == 1)
-            and char.background_median_in >= background_limit
+            # An even count's median is a float mean that can fall one float
+            # below the decimal limit; the ratio then rounds back to 0.95.
+            and (char.background_median_in >= background_limit
+                 or background_ratio >= _PITTING_MIN_BACKGROUND_FRACTION)
         )
 
         return {

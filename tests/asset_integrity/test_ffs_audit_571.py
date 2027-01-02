@@ -40,6 +40,23 @@ def test_pitting_at_exact_background_limit_requires_examination():
     assert _workflow(grid, 0.55)["assessment_type"] == "LML"
 
 
+@pytest.mark.parametrize("nominal,low,high", [(0.48, 0.4521, 0.4599),
+                                                (0.36, 0.338, 0.346)])
+def test_pitting_even_median_at_background_limit_requires_examination(nominal, low, high):
+    # Decimal medians (0.4521 + 0.4599) / 2 = 0.456 = 0.48 x 0.95 and
+    # (0.338 + 0.346) / 2 = 0.342 = 0.36 x 0.95; the float means are one float lower.
+    # The other 138 cells alternate low, high in row-major order: 69 of each.
+    pits = dict(zip([(4, 1), (4, 3), (4, 5), (4, 7), (4, 9), (8, 5)],
+                    [0.86, 0.89, 0.89, 0.89, 0.89, 0.89]))
+    background = iter([low, high] * 69)
+    grid = np.array([[round(pits[r, c] * nominal, 3) if (r, c) in pits else next(background)
+                      for c in range(12)] for r in range(12)])
+    result = _workflow(grid, nominal)
+    assert result["assessment_type"] == "PITTING"
+    assert result["verdict"] == "ESCALATE"
+    assert result["required_actions"][0]["action"] == "CRACK_SURFACE_EXAMINATION"
+
+
 def test_masked_rows_cannot_clear_an_incomplete_grid():
     # Only 56 of 64 readings exist. The 8 hidden values cannot count as wall.
     rows = list(np.ma.array(np.full((8, 8), 0.5), mask=np.eye(8)))
