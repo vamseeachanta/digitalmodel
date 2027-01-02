@@ -372,6 +372,8 @@ INVENTORY_D = {
     "levelised_escalating_price": ("Year-one price [USD/MWh], whole years, escalation [%/y], real discount rate [-].",
                                    "Levelised price [USD/MWh], equal energy each year."),
     "hourly_cfe_match": ("Hourly load and carbon-free supply [MWh].", "Load and matched energy [MWh], match [%]."),
+    "basis_risk_band": ("Hourly node and hub prices [USD/MWh], optional settled volume [MWh].",
+                        "Mean, P10, P50, P90, min and max node-minus-hub basis [USD/MWh], settlement [USD]."),
     "ppa_vs_grid_cost_screen": ("Contract and optional grid price terms, shapes [MWh], region, optional emission factor [t CO2e/MWh] and bases.",
                                 "Levelised contract and grid prices and premium [USD/MWh], match, avoided t CO2e, bases and notice."),
 }
