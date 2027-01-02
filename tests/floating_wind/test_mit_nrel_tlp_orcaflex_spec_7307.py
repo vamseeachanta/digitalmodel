@@ -161,7 +161,7 @@ def test_source_note_states_the_departures(spec):
     note = spec["fowt"]["source_note"]
     assert "dd5feaa" in note and "not established" in note
     assert "member strip-theory drag (SimplCd 0.6 on the PropPot member" in note
-    assert "member axial drag (SimplAxCd 1.0) is left out" in note
+    assert "member axial drag (SimplAxCd 1.0) acts only where the member diameter changes" in note
     assert "two at each azimuth" in note
 
 

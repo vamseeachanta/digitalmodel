@@ -47,7 +47,7 @@ def test_source_notes_name_the_axial_drag_departure():
         basis, data = module.load_sources()
         note = build(basis, data)["fowt"]["source_note"]
         assert "is not modelled, so viscous damping" not in note
-        assert "SimplAxCd 1.0" in note and "heave drag is not represented" in note
+        assert "SimplAxCd 1.0" in note and "acts only where the member diameter changes" in note
 
 
 def test_oc3_default_still_refuses_axial_and_marine_growth_drag():

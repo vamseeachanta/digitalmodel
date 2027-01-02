@@ -27,6 +27,7 @@ from typing import Any
 
 import yaml
 
+from digitalmodel.common import validate
 from digitalmodel.floating_wind.iea15_orcaflex_spec import ROOT, _finite, build_spec
 
 FOLDER = ROOT / "docs" / "domains" / "orcaflex" / "wind" / "fowt-oc3-hywind"
@@ -182,8 +183,9 @@ def vertical_member_segments(
     ``marine_growth_depths`` are read as described there. ``k`` is in
     te/m^3, so ``k D v^2`` with D in m and v in m/s is kN per metre.
     """
-    if axial_drag not in ("refuse", "omit"):
-        raise ValueError(f"axial_drag must be 'refuse' or 'omit', got {axial_drag!r}")
+    if axial_drag not in ("refuse", "omit", "include"):
+        raise ValueError(
+            f"axial_drag must be 'refuse', 'omit' or 'include', got {axial_drag!r}")
     rho = _finite(water_density_te_m3, "water_density_te_m3", lower=0.0, strict=True)
     if marine_growth_depths is not None and (
         type(marine_growth_depths) is not int or marine_growth_depths < 0
@@ -192,7 +194,10 @@ def vertical_member_segments(
     coeff = _hydro_value(data, "member_simple_coefficients")
     if not isinstance(coeff, dict):
         raise ValueError("member_simple_coefficients must be a mapping")
-    axial = _finite(coeff.get("SimplAxCd"), "SimplAxCd", lower=0.0)
+    try:
+        axial = validate.non_negative("SimplAxCd", coeff.get("SimplAxCd"))
+    except TypeError as exc:  # callers of this module catch ValueError
+        raise ValueError(str(exc)) from exc
     growth = _finite(coeff.get("SimplCdMG"), "SimplCdMG", lower=0.0)
     if (axial and axial_drag == "refuse") or (growth and marine_growth_depths != 0):
         raise ValueError("axial or marine-growth member drag is not handled")
@@ -239,7 +244,8 @@ def member_quadratic_damping(
     which this form does not carry.
 
     ``axial_drag="omit"`` accepts a non-zero ``SimplAxCd`` and leaves it out
-    (heave stays 0); the caller states that departure. ``marine_growth_depths=0``
+    (heave stays 0); the caller states that departure. ``axial_drag="include"``
+    writes heave from :func:`member_axial_quadratic_damping`. ``marine_growth_depths=0``
     states that the source HydroDyn file lists no marine-growth depths
     (``NMGDepths 0``), so the ``SimplCdMG`` coefficient is unused.
     Water density and diameters must be positive, SimplCd non-negative,
@@ -265,7 +271,59 @@ def member_quadratic_damping(
         raise ValueError("member damping must be finite and non-negative")
     if k > 0 and area > 0 and (surge == 0 or pitch == 0):
         raise ValueError("member damping underflow")
-    return [surge, surge, 0.0, pitch, pitch, 0.0]
+    heave = 0.0
+    if axial_drag == "include":
+        heave = member_axial_quadratic_damping(
+            data, water_density_te_m3, marine_growth_depths=marine_growth_depths)
+    return [surge, surge, heave, pitch, pitch, 0.0]
+
+
+def member_axial_quadratic_damping(
+    data: dict,
+    water_density_te_m3: float,
+    *,
+    marine_growth_depths: int | None = None,
+) -> float:
+    """Heave quadratic damping (kN/(m/s)^2) from the HydroDyn member axial drag.
+
+    OpenFAST v4.1.0, Morison.f90 lines 3941 and 4301: the axial part of the
+    distributed drag is ``0.5 AxCd rho pi R |dR/dl| |w| w`` per unit length,
+    ``w`` the relative velocity along the member. It acts only where the
+    radius changes. For the vertical on-axis members of
+    :func:`vertical_member_segments`, with ``R = D/2`` linear in ``z``,
+    ``int R |dR/dz| dz = |R_top^2 - R_bottom^2| / 2`` below still water
+    (``z = 0``), so ``B33 = SimplAxCd rho pi sum |D_top^2 - D_bottom^2| / 16``.
+    The hull moves in heave in calm water; roll, pitch and yaw moments of this
+    term are 0 for members on the hull axis.
+
+    Not read: end-plate drag at the joints (joint ``AxCd`` of the HydroDyn
+    axial coefficient table, not held in ``generator_data.yml``) and
+    marine-growth coefficients (``marine_growth_depths`` has the meaning of
+    :func:`member_quadratic_damping`). Accepted: ``water_density_te_m3`` real,
+    finite, > 0; ``SimplAxCd`` real, finite, >= 0 (NumPy numbers accepted;
+    booleans, None, text and complex values refused); member geometry as
+    :func:`vertical_member_segments`.
+    """
+    _, segments = vertical_member_segments(
+        data, water_density_te_m3, axial_drag="omit",
+        marine_growth_depths=marine_growth_depths)
+    # Both inputs were checked by vertical_member_segments (ValueError on refusal).
+    rho = validate.positive("water_density_te_m3", water_density_te_m3)
+    axcd = validate.non_negative(
+        "SimplAxCd", _hydro_value(data, "member_simple_coefficients")["SimplAxCd"])
+    total = 0.0
+    for z1, d1, z2, d2 in segments:
+        if z2 < z1:
+            z1, d1, z2, d2 = z2, d2, z1, d1
+        top = min(z2, 0.0)
+        if top <= z1:
+            continue
+        d_top = d1 + (d2 - d1) * (top - z1) / (z2 - z1)
+        total += abs(d_top * d_top - d1 * d1)
+    heave = axcd * rho * math.pi * total / 16.0
+    if not math.isfinite(heave):
+        raise ValueError("member axial damping overflow")
+    return heave
 
 
 def build_oc3_spec(basis: dict, data: dict, **kwargs) -> dict:
