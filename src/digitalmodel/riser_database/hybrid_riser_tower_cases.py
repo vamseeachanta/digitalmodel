@@ -41,8 +41,9 @@ Limits:
 - The base is the example's anchor point; base foundation, tether and
   flex-joint or stress-joint data are not given in the example and are
   recorded as not established.
-- Normal drag is the first (subcritical) value of the example's Reynolds
-  number drag table. Sea states other than the row's own and contents other
+- Tower and riser normal drag is the first (subcritical) value of the
+  example's Reynolds number drag table; jumpers hung from the can name that
+  table in full (``flexible_jumper_cases.to_modular_spec``). Sea states other than the row's own and contents other
   than the row's own are parametric inputs, not site data.
 """
 
@@ -502,8 +503,13 @@ def _line_type(pipe: dict[str, Any], b: dict[str, float]) -> dict[str, Any]:
 
 
 def _jumper_part(case: dict[str, Any], jumpers: list[dict[str, Any]], can: dict[str, Any],
-                 tower_names: set[str]) -> tuple[dict[str, Any], list[dict], list[dict]]:
-    """Host vessel, line types and lines of the jumpers hung from the case's can."""
+                 tower_names: set[str]
+                 ) -> tuple[dict[str, Any], list[dict], list[dict], list[dict]]:
+    """Host vessel, line types, lines and drag tables of the jumpers on the can.
+
+    Each jumper line type names its Reynolds-number drag table (from
+    ``flexible_jumper_cases.to_modular_spec``); the tables are written once.
+    """
     from digitalmodel.riser_database import flexible_jumper_cases as fj
 
     if not jumpers:
@@ -532,8 +538,8 @@ def _jumper_part(case: dict[str, Any], jumpers: list[dict[str, Any]], can: dict[
     cases = fj.expand_cases(jumpers, sea_states=[{"name": "source"}], vessel_offsets_m=[0.0])
     line_types: dict[str, dict[str, Any]] = {}
     lines = []
-    for row, jumper_case in zip(jumpers, cases):
-        spec = fj.to_modular_spec(jumper_case)
+    specs = [fj.to_modular_spec(jumper_case) for jumper_case in cases]
+    for row, spec in zip(jumpers, specs):
         local: dict[str, str] = {}
         for entry in spec["riser"]["line_types"]:
             props = {k: v for k, v in entry.items() if k != "name"}
@@ -557,7 +563,7 @@ def _jumper_part(case: dict[str, Any], jumpers: list[dict[str, Any]], can: dict[
               "orientation": [0, 0, first["host_heading_deg"]],
               "primary_motion": "None", "superimposed_motion": "None",
               "included_in_statics": "None"}
-    return vessel, list(line_types.values()), lines
+    return vessel, list(line_types.values()), lines, fj.merged_drag_tables(specs)
 
 
 def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
@@ -628,8 +634,9 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
               "included_in_statics": "None"}
     jumper_types: list[dict[str, Any]] = []
     jumper_lines: list[dict[str, Any]] = []
+    drag_tables: list[dict[str, Any]] = []
     if jumpers is not None:
-        vessel, jumper_types, jumper_lines = _jumper_part(
+        vessel, jumper_types, jumper_lines, drag_tables = _jumper_part(
             case, list(jumpers), can, {line["name"] for line in lines})
         clash = {lt["name"] for lt in jumper_types} & set(line_types)
         if clash:
@@ -657,6 +664,7 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
         "riser": {
             "vessel": vessel,
             "line_types": [*jumper_types, *line_types.values()],
+            "drag_tables": drag_tables,
             "buoys": [can],
             "lines": [*jumper_lines, *lines],
         },
