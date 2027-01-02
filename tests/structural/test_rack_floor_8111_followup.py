@@ -170,3 +170,15 @@ def test_numpy_integer_inputs_accepted():
     assert r["leg_load_utilisation"] == pytest.approx(0.6, rel=1e-12)
     assert r["minimum_thickness_m"] == pytest.approx(0.36, rel=1e-12)
     assert r["detailed_analysis_needed"] is False
+
+
+def test_both_screens_share_one_omitted_sentinel():
+    # PR #9807 merge: a second sentinel defined below the rack screen made its
+    # defaults and its `is _OMITTED` tests read different objects.
+    import inspect
+
+    rack = inspect.signature(es.rack_floor_load_screen).parameters
+    equip = inspect.signature(es.equipment_support_load_screen).parameters
+    for p in (rack["slab_thickness_m"], rack["concentrated_load_allowance_kn"],
+              equip["kz"], equip["kd"], equip["cf"], equip["projected_area_m2"]):
+        assert p.default is es._OMITTED

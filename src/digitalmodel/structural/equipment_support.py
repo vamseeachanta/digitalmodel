@@ -13,10 +13,11 @@ Method and locators (ASCE, AISC and ASTM readings assumed pending confirmation)
   ``Rp`` are user inputs from Table 13.5-1 or 13.6-1 (not held here); ``Ip`` is
   1.0 or 1.5 (13.1.3). Cross-check of the bounds: STRUCTURE Magazine, June
   2017, "Seismic Design of Nonbuilding Structures and Nonstructural Components".
-- Vertical seismic effect ``Ev = 0.2 SDS D`` (ASCE 7-16 12.4.2.2), carried in
-  the ASD combinations of 12.4.2.3: combination 5 ``(1.0 + 0.14 SDS) D + 0.7 Eh``
-  for bearing and combination 8 ``(0.6 - 0.14 SDS) D + 0.7 Eh`` for overturning,
-  sliding and anchor uplift. Redundancy factor 1.0 (13.3.1).
+- Vertical seismic effect ``Ev = 0.2 SDS D`` (ASCE 7-16 12.4.2.2). The beam
+  screen uses ASD 2.4.5 (8) ``(1.0 + 0.14 SDS) D + 0.7 Eh`` for gravity plus
+  seismic and (10) ``(0.6 - 0.14 SDS) D + 0.7 Eh`` for stability. See California
+  HCAI OPM-0747, p. 4 and the SEI FAQ on vertical seismic load effect.
+  Redundancy factor 1.0 (13.3.1).
 - Wind: ASD combinations 5 ``D + 0.6 W`` (bearing) and 7 ``0.6 D + 0.6 W``
   (stability) of ASCE 7-16 2.4.1. The pad check takes nominal wind force
   as an input. The equipment support beam screen calculates the force
@@ -77,6 +78,9 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping
+from decimal import Decimal
+from fractions import Fraction
+from pathlib import Path
 from typing import Any, Sequence
 
 from digitalmodel.common import validate
@@ -386,7 +390,9 @@ ACI_318_19_TABLE_7_3_1_1 = {
 }
 
 
-_OMITTED = object()
+# Sentinel shared by both screens: it tells an omitted input from an
+# explicit null (rack slab and point load; equipment wind factors).
+_OMITTED: Any = object()
 
 
 def rack_floor_load_screen(
@@ -483,10 +489,9 @@ def rack_floor_load_screen(
     }
 
 
-#: Exact unit factors (NIST SP 811 B.8 locator assumed).
+#: Unit factors (NIST SP 811 B.8). One kip inch in kN m, from lb, g and in.
 _MPH_PER_MS = 1.0 / 0.44704
-_KSI_TO_PA = 6.894757293168361e6
-_IN3_TO_M3 = 0.0254**3
+_KIP_IN_TO_KNM = Fraction("0.45359237") * Fraction("9.80665") * Fraction("0.0254")
 #: Assumed AISC 360-16 modulus of elasticity of steel [ksi].
 E_STEEL_KSI = 29000.0
 #: Assumed AISC 360-16 F1 safety factor for flexure (ASD).
@@ -518,44 +523,71 @@ def wind_force_on_equipment(
     }
 
 
-def _shortlist(catalog_path, z_req_in3: float, fy_ksi: float, count: int) -> dict:
+def _shortlist(
+    catalog_path: str | Path, z_req_in3: float | Fraction | Decimal, fy_ksi: float, count: int
+) -> dict:
+    """Select up to count compact W-shapes carrying a nonnegative Zx demand.
+
+    Demand (in³) and positive yield stress (ksi) are finite real scalars.
+    Count is a positive Python or NumPy integer. The YAML file at catalog_path
+    maps W-shapes to positive finite bf, tf, d, k_des, tw (in) and Zx (in³),
+    with tf <= k_des < d/2 and tw < bf.
+    """
     import re
     from numbers import Integral
 
     from digitalmodel.section_catalog import load_shapes, normalize_designation
 
-    if isinstance(count, bool) or not isinstance(count, Integral) or count < 1:
+    demand = validate.non_negative("z_req_in3", z_req_in3)
+    # Preserve the unrounded demand from the screen, even when both sides
+    # of a catalogue threshold round to the same float.
+    required = (
+        Fraction(z_req_in3) if isinstance(z_req_in3, (Fraction, Decimal)) else Fraction(str(demand))
+    )
+    fy = validate.positive("fy_ksi", fy_ksi)
+    try:
+        validate.positive("shortlist_count", count)
+    except TypeError as exc:
+        raise ValueError("shortlist_count must be a positive integer") from exc
+    if not isinstance(count, Integral):
         raise ValueError("shortlist_count must be a positive integer")
+    if (not isinstance(catalog_path, (str, Path)) or not str(catalog_path).strip()
+            or "\0" in str(catalog_path)):
+        raise ValueError("catalog_path must name a YAML file")
     shapes = load_shapes(catalog_path)
-    lam_f = 0.38 * math.sqrt(E_STEEL_KSI / fy_ksi)
-    lam_w = 3.76 * math.sqrt(E_STEEL_KSI / fy_ksi)
+    # Table B4.1b limits are inclusive. Compare squared positive ratios
+    # exactly so neither a square root nor a rounded ratio decides equality.
+    e_over_fy = Fraction(str(E_STEEL_KSI)) / Fraction(str(fy))
+    lam_f_sq = Fraction("0.38") ** 2 * e_over_fy
+    lam_w_sq = Fraction("3.76") ** 2 * e_over_fy
     ok, excluded = [], []
     for name, row in shapes.items():
         name = normalize_designation(str(name))
         match = re.fullmatch(r"W([0-9]+)x([0-9]+(?:\.[0-9]+)?)", name)
-        if not match or float(match[1]) <= 0:
+        if not match:
             raise ValueError(f"invalid W-shape designation {name!r}")
-        weight = _num(f"designation {name} weight", float(match[2]), positive=True)
+        validate.positive(f"designation {name} depth", float(match[1]))
+        weight = validate.positive(f"designation {name} weight", float(match[2]))
         if not isinstance(row, dict):
             raise ValueError(f"catalogue row {name} must be a mapping")
         bf, tf, d, k_des, tw, zx = (
-            _num(f"{name} {key}", row.get(key), positive=True)
+            Fraction(str(validate.positive(f"{name} {key}", row.get(key))))
             for key in ("bf", "tf", "d", "k_des", "tw", "Zx")
         )
         if not tf <= k_des < d / 2 or tw >= bf:
             raise ValueError(f"catalogue row {name} needs tf <= k_des < d/2 and tw < bf")
-        flange = bf / (2.0 * tf)
-        web = (d - 2.0 * k_des) / tw
-        entry = {"designation": name, "weight_lb_per_ft": weight, "zx_in3": zx,
-                 "flange_ratio": flange, "web_ratio": web}
-        if flange > lam_f or web > lam_w:
+        flange = bf / (2 * tf)
+        web = (d - 2 * k_des) / tw
+        entry = {"designation": name, "weight_lb_per_ft": weight, "zx_in3": float(zx),
+                 "flange_ratio": float(flange), "web_ratio": float(web)}
+        if flange**2 > lam_f_sq or web**2 > lam_w_sq:
             excluded.append(entry)
-        elif entry["zx_in3"] >= z_req_in3:
-            entry["utilisation"] = z_req_in3 / entry["zx_in3"]
+        elif zx >= required:
+            entry["utilisation"] = float(required / zx)
             ok.append(entry)
     ok.sort(key=lambda e: (e["weight_lb_per_ft"], -e["zx_in3"]))
-    return {"shortlist": ok[:count], "noncompact_excluded": excluded,
-            "flange_limit": lam_f, "web_limit": lam_w}
+    return {"shortlist": ok[:int(count)], "noncompact_excluded": excluded,
+            "flange_limit": math.sqrt(lam_f_sq), "web_limit": math.sqrt(lam_w_sq)}
 
 
 def equipment_support_load_screen(
@@ -570,11 +602,11 @@ def equipment_support_load_screen(
     ap: float,
     rp: float,
     cg_height_m: float,
-    catalog_path,
-    kz: float | None = None,
-    kd: float | None = None,
-    cf: float | None = None,
-    projected_area_m2: float | None = None,
+    catalog_path: str | Path,
+    kz: float = _OMITTED,
+    kd: float = _OMITTED,
+    cf: float = _OMITTED,
+    projected_area_m2: float = _OMITTED,
     kzt: float = 1.0,
     ke: float = 1.0,
     gust_factor: float = 0.85,
@@ -587,60 +619,91 @@ def equipment_support_load_screen(
     spacing. The lateral force (``Fp`` or ``W``) acts across the beams at
     ``cg_height_m`` above the beam top. ``fy_ksi`` defaults to 50 ksi, the
     assumed ASTM A992 minimum yield stress. ``catalog_path`` names the W-shape file.
+
+    All numeric inputs must be finite real values. Weight, span, ap, rp, Fy,
+    wind factors and area are positive. The footprint is a pair of positive
+    lengths with a <= span. SDS, wind speed, attachment height ratio and CG
+    height are nonnegative. Importance is 1 or 1.5. Only at zero wind speed
+    may kz, kd, cf and projected_area_m2 be omitted. Explicit nulls, booleans,
+    masked entries, times, complex values and numeric text are refused even
+    for inactive hazards. The shortlist count is a positive Python or NumPy
+    integer. See :func:`_shortlist` for catalogue requirements.
     """
-    we = _num("equipment_weight_kn", equipment_weight_kn, positive=True)
-    if isinstance(footprint_m, (str, bytes)) or len(footprint_m) != 2:
+    we = validate.positive("equipment_weight_kn", equipment_weight_kn)
+    dims = validate.finite_values("footprint_m", footprint_m)
+    if dims.shape != (2,):
         raise ValueError("footprint_m must be (length along span, beam spacing)")
-    a = _num("footprint length", footprint_m[0], positive=True)
-    b = _num("beam spacing", footprint_m[1], positive=True)
-    span = _num("span_m", span_m, positive=True)
-    if a > span:
-        raise ValueError("footprint length along the span must not exceed span_m")
-    s = _num("sds", sds, nonneg=True)
-    v = _num("wind_speed_ms", wind_speed_ms, nonneg=True)
-    ratio = _num("attachment_height_ratio", attachment_height_ratio, nonneg=True)
-    hcg = _num("cg_height_m", cg_height_m, nonneg=True)
-    fy = _num("fy_ksi", fy_ksi, positive=True)
+    span = validate.positive("span_m", span_m)
+    a = validate.in_range("footprint_m length along span_m", dims[0], 0, span, low_inclusive=False)
+    b = validate.positive("footprint_m beam spacing", dims[1])
+    s = validate.non_negative("sds", sds)
+    v = validate.non_negative("wind_speed_ms", wind_speed_ms)
+    ratio = validate.non_negative("attachment_height_ratio", attachment_height_ratio)
+    hcg = validate.non_negative("cg_height_m", cg_height_m)
+    fy = validate.positive("fy_ksi", fy_ksi)
+    ap = validate.positive("ap", ap)
+    rp = validate.positive("rp", rp)
+    ip = validate.positive("importance_factor", importance_factor)
+    if ip not in (1.0, 1.5):
+        raise ValueError("importance_factor must be 1.0 or 1.5")
 
     seismic = None
     if s > 0:
-        seismic = nonstructural_seismic_force(we, s, ap, rp, importance_factor, ratio, 1.0)
+        seismic = nonstructural_seismic_force(we, s, ap, rp, ip, ratio, 1.0)
+    factors = {"kz": kz, "kd": kd, "cf": cf, "projected_area_m2": projected_area_m2,
+               "kzt": kzt, "ke": ke, "gust_factor": gust_factor}
+    wind_inputs = {name: validate.positive(name, x) for name, x in factors.items()
+                   if x is not _OMITTED}
     wind = None
     if v > 0:
-        missing = [n for n, x in (("kz", kz), ("kd", kd), ("cf", cf),
-                                  ("projected_area_m2", projected_area_m2)) if x is None]
+        missing = [name for name in factors if name not in wind_inputs]
         if missing:
             raise ValueError("wind_speed_ms > 0 needs " + ", ".join(missing))
-        wind = wind_force_on_equipment(v, kz, kd, cf, projected_area_m2, kzt, ke, gust_factor)
+        wind = wind_force_on_equipment(v, **wind_inputs)
 
-    combos = [("ASCE 7-16 2.4.1 (1): D", 1.0, 0.0)]
+    # Keep the decimal inputs through statics and the Zx comparison. Rounding
+    # the moment first can put adjacent weights on the same side of capacity.
+    half_weight = Fraction(str(we)) / 2
+    lever_ratio = Fraction(str(hcg)) / Fraction(str(b))
+    moment_arm = (2 * Fraction(str(span)) - Fraction(str(a))) / 8
+    combos = [("ASCE 7-16 2.4.1 (1): D", 1, 0)]
     if wind is not None:
-        combos += [("ASCE 7-16 2.4.1 (5): D + 0.6 W", 1.0, 0.6 * wind["force_kn"]),
-                   ("ASCE 7-16 2.4.1 (7): 0.6 D + 0.6 W", 0.6, 0.6 * wind["force_kn"])]
+        lateral = Fraction("0.6") * Fraction(str(wind["force_kn"]))
+        combos += [("ASCE 7-16 2.4.1 (5): D + 0.6 W", 1, lateral),
+                   ("ASCE 7-16 2.4.1 (7): 0.6 D + 0.6 W", Fraction("0.6"), lateral)]
     if seismic is not None:
-        combos += [("ASCE 7-16 12.4.2.3 (5): (1.0 + 0.14 SDS) D + 0.7 Eh",
-                    1.0 + 0.14 * s, 0.7 * seismic["fp_kn"]),
-                   ("ASCE 7-16 12.4.2.3 (8): (0.6 - 0.14 SDS) D + 0.7 Eh",
-                    0.6 - 0.14 * s, 0.7 * seismic["fp_kn"])]
+        vertical = Fraction("0.14") * Fraction(str(s))
+        lateral = Fraction("0.7") * Fraction(str(seismic["fp_kn"]))
+        combos += [("ASCE 7-16 2.4.5 (8): (1.0 + 0.14 SDS) D + 0.7 Eh",
+                    1 + vertical, lateral),
+                   ("ASCE 7-16 2.4.5 (10): (0.6 - 0.14 SDS) D + 0.7 Eh",
+                    Fraction("0.6") - vertical, lateral)]
 
     rows = []
     for name, k_d, h in combos:
-        couple = h * hcg / b
-        heavy = k_d * we / 2.0 + couple
-        light = k_d * we / 2.0 - couple
+        gravity = k_d * half_weight
+        couple = h * lever_ratio
+        heavy = gravity + couple
+        light = gravity - couple
+        # The hazard forces arrive as floats. Allow a few rounding steps at
+        # the scale of the opposing loads, with no fixed kN cut-off.
+        if gravity > 0 and couple > 0 and abs(light) <= 4 * math.ulp(max(gravity, couple)):
+            light = 0
         rows.append({
             "combination": name,
-            "lateral_kn": h,
-            "beam_load_kn": heavy,
-            "light_beam_load_kn": light,
-            "beam_moment_knm": heavy * (2.0 * span - a) / 8.0,
-            "max_reaction_kn": heavy / 2.0,
-            "min_reaction_kn": light / 2.0,
-            "horizontal_per_support_kn": h / 4.0,
+            "lateral_kn": float(h),
+            "beam_load_kn": float(heavy),
+            "light_beam_load_kn": float(light),
+            "beam_moment_knm": heavy * moment_arm,
+            "max_reaction_kn": float(heavy / 2),
+            "min_reaction_kn": float(light / 2),
+            "horizontal_per_support_kn": float(h) / 4,
         })
     gov = max(rows, key=lambda r: r["beam_moment_knm"])
-    z_req = OMEGA_B * gov["beam_moment_knm"] * 1e3 / (fy * _KSI_TO_PA) / _IN3_TO_M3
-    beam = {"required_zx_in3": z_req, "fy_ksi": fy, "omega_b": OMEGA_B,
+    z_req = Fraction(str(OMEGA_B)) * gov["beam_moment_knm"] / (Fraction(str(fy)) * _KIP_IN_TO_KNM)
+    for row in rows:
+        row["beam_moment_knm"] = float(row["beam_moment_knm"])
+    beam = {"required_zx_in3": float(z_req), "fy_ksi": fy, "omega_b": OMEGA_B,
             **_shortlist(catalog_path, z_req, fy, shortlist_count)}
     uplift = min(r["min_reaction_kn"] for r in rows) < 0.0
     not_established = ["lateral-torsional buckling (Lb <= Lp assumed)",
@@ -655,9 +718,12 @@ def equipment_support_load_screen(
         "wind": wind,
         "beam": beam,
         "not_established": not_established,
-        "edition_basis": {**EDITION_BASIS, "beam": "AISC 360-16 F1, F2.1, Table B4.1b "
-                          "and ASTM A992 default Fy (assumed)",
-                          "wind": "ASCE 7-16 Eq. 26.10-1 and 29.4-1 (assumed)"},
+        "edition_basis": {
+            **EDITION_BASIS,
+            "load_combinations": "ASCE 7-16 ASD 2.4.1 (assumed) and 2.4.5 (8) and (10)",
+            "beam": "AISC 360-16 F1, F2.1, Table B4.1b and ASTM A992 default Fy (assumed)",
+            "wind": "ASCE 7-16 Eq. 26.10-1 and 29.4-1 (assumed)",
+        },
         "notice": "Screening result, not a design or sign-off. ap and Rp are user inputs. "
                   "Wind force is calculated from wind speed and exposure inputs.",
     }
