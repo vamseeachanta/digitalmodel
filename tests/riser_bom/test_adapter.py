@@ -87,27 +87,23 @@ def adapt_configuration(result):
     )
 
 
-@pytest.mark.parametrize("mutated", [False, True])
 @pytest.mark.parametrize(
     "depth,hangoff,hog",
     [(50, 0, 60), (60, 0, 60), (50, 10, 60), (50, 10, 61)],
 )
-def test_lazy_wave_rejects_hog_at_or_above_sea_level(depth, hangoff, hog, mutated):
+def test_lazy_wave_rejects_hog_at_or_above_sea_level(depth, hangoff, hog):
     config = lazy_wave_configuration()
     changes = dict(
         vertical_distance=depth,
         hangoff_below_msl=hangoff,
         hog_bend_above_seabed=hog,
     )
-    if mutated:
-        for field, value in changes.items():
-            setattr(config, field, value)
-    else:
-        config = replace(config, **changes, hangoff_bend_radius=None)
-    with pytest.raises(
-        ValueError,
-        match="hog_bend_above_seabed.*vertical_distance.*hangoff_below_msl",
-    ):
+    message = "hog_bend_above_seabed.*vertical_distance.*hangoff_below_msl"
+    with pytest.raises(ValueError, match=message):
+        replace(config, **changes, hangoff_bend_radius=None)
+    for field, value in changes.items():
+        setattr(config, field, value)
+    with pytest.raises(ValueError, match=message):
         adapt_configuration(config)
 
 
@@ -141,7 +137,10 @@ def test_lazy_wave_submerged_hog_uses_sea_level_datum(depth, installed):
     At depth 50: R=30, so 30*sqrt(3) + 2*40 + 2*sqrt(2700) + 5
     = 240.884573 m. At depth 100 the existing hand sum is 414.560753 m.
     """
-    config = replace(lazy_wave_configuration(depth), hangoff_below_msl=10.5)
+    config = replace(lazy_wave_configuration(), vertical_distance=depth,
+                     hangoff_below_msl=10.5, hangoff_bend_radius=None)
+    with pytest.raises(ValueError, match="hog_bend_above_seabed"):
+        replace(config, hog_bend_above_seabed=depth + 10.5)
     with localcontext() as context:
         context.prec = 1
         context.traps[Inexact] = True
@@ -151,9 +150,12 @@ def test_lazy_wave_submerged_hog_uses_sea_level_datum(depth, installed):
 
 
 def test_lazy_wave_sea_level_guard_ignores_caller_exponent_limits():
-    config = lazy_wave_configuration(50)
+    config = lazy_wave_configuration()
+    config.vertical_distance = 50
     with localcontext() as context:
         context.Emax = 0
+        with pytest.raises(ValueError, match="hog_bend_above_seabed"):
+            replace(config, hangoff_bend_radius=None)
         with pytest.raises(ValueError, match="hog_bend_above_seabed"):
             adapt_configuration(config)
 
@@ -355,6 +357,9 @@ def test_solved_joint_boundary(tmp_path, angle, joints):
 
 @pytest.mark.parametrize("field", ["hangoff_angle", "weight_without_buoyancy", "sag_bend_elevation"])
 def test_boolean_wave_inputs(field):
-    wave = replace(lazy_wave_configuration(), **{field: True}, hangoff_bend_radius=None)
+    wave = lazy_wave_configuration()
+    with pytest.raises(ValueError, match=field):
+        replace(wave, **{field: True}, hangoff_bend_radius=None)
+    setattr(wave, field, True)
     with pytest.raises(ValueError, match=field):
         adapt_configuration(wave)
