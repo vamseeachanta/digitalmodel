@@ -35,9 +35,9 @@ Method (#1186), in the order applied:
    median curve inside the band is reported separately.
 
 Not done here (open in #1186): the SESAME (2004) reliability and clear-peak
-criteria, frequency-domain window rejection, and instrument-response
-deconvolution. The SESAME threshold table was not checked against the
-original guideline document, so no criterion is evaluated or implied.
+criteria and frequency-domain window rejection. Remove each component's
+response first with ``instrument_response``. SESAME thresholds were not
+checked against the guideline, so no criterion is evaluated or implied.
 """
 
 from __future__ import annotations

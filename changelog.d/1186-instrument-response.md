@@ -1,0 +1,1 @@
+- Add poles-and-zeros instrument-response removal (`seismic.instrument_response`): SEED type A response and FFT deconvolution with a water level.

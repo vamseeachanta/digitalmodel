@@ -67,6 +67,8 @@ and PGD, and `housner_spectrum_intensity` gives Housner SI. The elastic layer mo
 | `konno_ohmachi_weights` | Frequencies, centre frequency (Hz) and bandwidth b to Konno-Ohmachi weights | [src/digitalmodel/seismic/hvsr.py:L73-L86] |
 | `konno_ohmachi_smooth` | Spectrum on its frequencies, centre frequencies and b to the smoothed spectrum | [src/digitalmodel/seismic/hvsr.py:L89-L110] |
 | `hvsr` | Uniform north, east and vertical noise, window length, taper, b, output frequencies, horizontal combination and f0 band to H/V curves and statistics | [src/digitalmodel/seismic/hvsr.py:L137-L223] |
+| `paz_response` | Frequencies (Hz), zeros and poles as (real, imaginary) rad/s rows, a0 and sensitivity to the complex response | [src/digitalmodel/seismic/instrument_response.py:L59-L86] |
+| `remove_response` | Sample interval (s), uniform record in counts, zeros and poles, a0, sensitivity and water level (dB) to ground motion | [src/digitalmodel/seismic/instrument_response.py:L89-L141] |
 | `housner_spectrum_intensity` | Record and damping ratio to Housner SI (m), PSV integrated over 0.1–2.5 s | [src/digitalmodel/seismic/spectrum.py:L174-L207] |
 
 Table 1. Public definitions and their implementation.
@@ -85,6 +87,19 @@ tapered FFT amplitudes smoothed with the Konno and Ohmachi (1998) window, the
 horizontals combined by geometric or quadratic mean, and lognormal window
 statistics of the curve and of f0 (Cox et al., 2020, GJI 221(3), 2170-2183).
 The Nakamura and Konno-Ohmachi bases are assumed (section 10).
+`instrument_response.py` evaluates the SEED type A poles-and-zeros response
+(rad/s, SEED v2.4 Appendix C, eq. 6). Each root needs both coordinates.
+Use `[]` or an array of shape `(0, 2)` for no roots. Before applying the
+ObsPy `invert_spectrum` water level, `remove_response` drops bins whose
+angular frequency matches an imaginary-axis zero within `8 * eps` relative
+error. Small nonzero gains elsewhere retain their phase. At DC and at
+Nyquist for even records, NumPy's `irfft` retains only the real gain.
+Response removal uses that signed gain and treats magnitudes at or below
+`8 * eps * (1 + sum_k (abs(s) + abs(r_k)) / abs(s - r_k)) * abs(H)` as zero,
+summed over all roots `r_k`. The sum grows near a lightly damped pole, where
+computing `s - r_k` cancels; at DC it equals the number of roots. Both tolerances use
+double-precision machine epsilon. The last bin of an odd record keeps its
+complex response.
 `sdof.py` derives the Newmark average-acceleration update from equilibrium
 and cites the OpenSees Newmark Method. At fixed period and damping ratio,
 mass cancels from the base-driven equation.
@@ -132,7 +147,7 @@ and trapezoidal integration. Neither step calls the oscillator solver.
 ## 10. Coverage and open items
 
 NOT_EVALUATED — SESAME (2004) H/V reliability and clear-peak criteria, H/V window
-rejection and instrument-response deconvolution (#1186); site calibration and design-spectrum compliance. The clause and
+rejection, and StationXML and miniSEED response-metadata reading (#1186); site calibration and design-spectrum compliance. The clause and
 paper bases named in `design_spectra.py`, `scaling.py`, `matching.py` and `hvsr.py` are assumed,
 not checked against the publications. In `hvsr.py` these are the Nakamura (1989) H/V
 ratio and the Konno and Ohmachi (1998) weight formula; its ddof = 1 window statistic is
