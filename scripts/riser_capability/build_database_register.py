@@ -87,6 +87,7 @@ INPUTS = (
     ("Vessels", "data/vessels/processed/rao_datasets.csv", "", "rows"),
     ("Vessels", "data/floating_hosts/data.json", "records", "floating host records"),
     ("Floating wind platforms", "data/floating_wind_platforms/data.json", "records", "records"),
+    ("Mooring line components", "data/mooring_chain/data.json", "records", "chain coefficient rows"),
     ("Subsea structures for lifting and installation", "data/subsea_lift_structures/data.json", "records",
      "structure records"),
     ("Umbilicals and dynamic power cables", "data/umbilicals/data.json", "line_types", "umbilical line types"),
@@ -684,7 +685,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| 44 | 2026-12-26 | Check each cited anchor method locator against sources.yml (#7320). |",
              "| 45 | 2026-12-26 | Include the assumed SLOR and buoyancy-supported riser examples (#7295). |",
              "| 46 | 2026-12-26 | Count the three Task 49 dynamic array cable designs (#7296). |",
-             "| 47 | 2026-12-26 | Recount the five flexible jumpers after adding A03 Product N In and Product S In (#7302). |", "",
+             "| 47 | 2026-12-26 | Recount the five flexible jumpers after adding A03 Product N In and Product S In (#7302). |",
+             "| 48 | 2027-01-01 | Count the mooring chain coefficient catalogue (#7303); resolve each record citation_id in sources.yml. |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]
