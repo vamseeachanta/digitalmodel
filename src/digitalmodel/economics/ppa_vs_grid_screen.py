@@ -19,9 +19,19 @@ from lb/MWh by the caller).
 
 **No price or emission data is built in.** Contract and grid prices, shapes and
 emission factor are caller inputs; ``price_basis`` and ``emission_basis`` are
-returned as given and read ``not established`` when no source is named. The
-basis-risk band is not established here: it needs node and hub price series,
-which this screen does not read.
+returned as given and read ``not established`` when no source is named.
+
+Basis-risk band, from the caller's hourly node and hub price series (USD/MWh,
+one value per hour, negatives allowed) and the settled volume ``v_h`` (the
+contracted generation)::
+
+    b_h  = node_h - hub_h
+    mean = sum(v_h b_h) / sum(v_h),   settlement = sum(v_h b_h)
+
+P10, P50 and P90 are linear-interpolation percentiles (``numpy.percentile``
+default) of ``b_h`` over the hours with ``v_h > 0``. ``basis_risk_band()`` is a
+separate call: the screen keeps the parameters of its ported tool, and its
+``basis_risk_band`` entry stays a ``not established`` note.
 
 Hand-check (the test pins it): 50 USD/MWh escalating 2 % a year over 3 years at
 7 %: prices 50, 51, 52.02; discount factors 0.934579, 0.873439, 0.816298;
@@ -80,6 +90,62 @@ def _shape(name: str, values: object) -> np.ndarray:
     if shape.ndim != 1 or shape.size == 0:
         raise ValueError(f"{name} must be a non-empty 1-D hourly series")
     return shape
+
+
+def _prices(name: str, values: object) -> np.ndarray:
+    if isinstance(values, (bytes, bytearray, str)) or (
+        isinstance(values, memoryview) and values.itemsize == 1
+    ):
+        raise TypeError(f"{name} must be a numeric series, not text or a byte buffer")
+    series = _v.finite_values(name, values)
+    if series.ndim != 1 or series.size == 0:
+        raise ValueError(f"{name} must be a non-empty 1-D hourly series")
+    return series
+
+
+def basis_risk_band(
+    node_price_per_mwh: object, hub_price_per_mwh: object, volume_mwh: object = None
+) -> dict[str, float | int | None]:
+    """Hourly basis (node minus hub) band, weighted by the settled volume.
+
+    Domain: node and hub prices are non-empty 1-D series of equal length, every
+    entry real and finite (negatives allowed); ``volume_mwh``, when given, is a
+    series of the same length, every entry finite and >= 0, with a total above
+    zero. Without a volume every hour has weight 1 and the settlement is None.
+    """
+    node = _prices("node_price_per_mwh", node_price_per_mwh)
+    hub = _prices("hub_price_per_mwh", hub_price_per_mwh)
+    if node.shape != hub.shape:
+        raise ValueError(
+            "node_price_per_mwh and hub_price_per_mwh must have the same length, "
+            f"got {node.size} and {hub.size}"
+        )
+    basis = node - hub
+    if volume_mwh is None:
+        weights = np.ones_like(basis)
+    else:
+        weights = _shape("volume_mwh", volume_mwh)
+        if weights.shape != basis.shape:
+            raise ValueError(
+                f"volume_mwh must have the same length as the prices, "
+                f"got {weights.size} and {basis.size}"
+            )
+    total = float(weights.sum())
+    if total <= 0.0:
+        raise ValueError("volume_mwh must have a total above zero")
+    settled = basis[weights > 0.0]
+    settlement = float(np.sum(weights * basis))
+    p10, p50, p90 = (float(x) for x in np.percentile(settled, [10.0, 50.0, 90.0]))
+    return {
+        "hours": int(settled.size),
+        "mean_basis_usd_per_mwh": settlement / total,
+        "p10_basis_usd_per_mwh": p10,
+        "p50_basis_usd_per_mwh": p50,
+        "p90_basis_usd_per_mwh": p90,
+        "min_basis_usd_per_mwh": float(settled.min()),
+        "max_basis_usd_per_mwh": float(settled.max()),
+        "basis_settlement_usd": None if volume_mwh is None else settlement,
+    }
 
 
 def levelised_escalating_price(
@@ -161,6 +227,8 @@ def ppa_vs_grid_cost_screen(
     ``grid_price_per_mwh`` (with ``grid_escalation_pct``) adds the levelised grid
     price and the contract premium over it; ``emission_factor_t_per_mwh`` adds
     avoided t CO2e over the period the shapes cover. Either left out is ``None``.
+    The screen's ``basis_risk_band`` entry stays a ``not established`` note;
+    ``basis_risk_band()`` computes the band from node and hub price series.
     """
     place = _text("region", region)
     prices_from = _text("price_basis", price_basis, optional=True) or NOT_ESTABLISHED
