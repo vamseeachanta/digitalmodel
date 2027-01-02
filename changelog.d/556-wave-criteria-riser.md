@@ -1,0 +1,1 @@
+- Check ordered wave, wind and simple current edits across direct includes. Report incomplete checks for calculated JONSWAP heights or periods, unresolved current profiles and changes of wave type. Reject delegated criteria marked as gaps and nonfinite riser rotation limits.

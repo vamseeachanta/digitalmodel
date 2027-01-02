@@ -10,6 +10,7 @@ from itertools import pairwise, product
 
 import numpy as np
 import pytest
+import yaml
 from scipy.integrate import solve_bvp
 
 from scripts.reusable import build_ttr_static as builder
@@ -17,6 +18,14 @@ from scripts.reusable import build_ttr_static as builder
 
 def test_saved_table_and_plot_rebuild():
     subprocess.run([sys.executable, builder.__file__, "--check"], check=True)
+
+
+@pytest.mark.parametrize("limit", [math.nan, math.inf, -math.inf])
+def test_nonfinite_rotation_limit_refused_before_first_row(limit):
+    study = yaml.safe_load((builder.OUT / "sources.yml").read_text())["study"]
+    study["rotation_limit_deg"] = limit
+    with pytest.raises(ValueError, match="rotation_limit_deg"):
+        next(builder.rows(study))
 
 
 def test_sweep_coverage_and_boundaries():

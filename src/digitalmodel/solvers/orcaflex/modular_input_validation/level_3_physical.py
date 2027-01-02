@@ -42,7 +42,9 @@ from .utils import (
     extract_includefiles
 )
 from .config import ValidationConfig
+from digitalmodel.common import validate
 import re
+import yaml
 
 _PATH_INDEX_RE = re.compile(r'^(?P<name>[^\[\]]+)(?P<indices>(?:\[\d+\])*)$')
 
@@ -108,13 +110,15 @@ class Level3PhysicalValidator:
         # Checks that could not run in the last validate() call, with the
         # reason (#4955).  Copied to Level3Result.not_checked.
         self.last_not_checked: List[str] = []
+        # Why an environment input could not be established, if any.
+        self._environment_gap: Optional[str] = None
 
     def validate(self, file_path: Path) -> Level3Result:
         """
         Run Level 3 physical consistency validation.
 
         Args:
-            file_path: Path to YAML file
+            file_path: Path to a nonempty YAML model mapping
 
         Returns:
             Level3Result with validation findings
@@ -122,6 +126,7 @@ class Level3PhysicalValidator:
         file_path = Path(file_path)
         result = Level3Result()
         self.last_not_checked = []
+        self._environment_gap = None
 
         # Check file existence
         if not file_path.exists():
@@ -144,7 +149,10 @@ class Level3PhysicalValidator:
         )
         result.hull_geometry_checks.extend(hull_checks)
 
-        # Validate metocean parameters
+        # Both comparisons must see the same ordered environment inputs.
+        merged_content["Environment"], self._environment_gap = _comparison_environment(
+            file_path, merged_content
+        )
         metocean_checks = self._validate_metocean(
             merged_content,
             reference_data.metocean
@@ -183,6 +191,9 @@ class Level3PhysicalValidator:
             elif check.severity == Severity.WARNING:
                 result.warnings += 1
 
+        # A valid Tp or missing reference must not hide an unresolved input.
+        if self._environment_gap and not self.last_not_checked:
+            self.last_not_checked.append(f"Environment incomplete: {self._environment_gap}")
         result.not_checked = list(self.last_not_checked)
 
         # Determine overall status.  Content that could not be read, or a
@@ -202,24 +213,16 @@ class Level3PhysicalValidator:
         return result
 
     def _load_and_merge_yaml(self, file_path: Path) -> Optional[Dict]:
-        """
-        Load YAML file and merge all includefiles.
+        """Load a nonempty YAML mapping from the supplied path.
 
-        Args:
-            file_path: Path to base YAML file
-
-        Returns:
-            Merged YAML content dictionary
+        Merge direct includes for physical checks. Environment comparisons
+        read the ordered assignments separately, including repeated keys.
         """
-        # Load base file
         valid, base_content, error = load_yaml_file(file_path)
-        if not valid or not base_content:
+        if not valid or not isinstance(base_content, dict) or not base_content:
             return None
 
-        # Get includefiles
         includefiles = extract_includefiles(base_content)
-
-        # Merge included files
         merged = base_content.copy()
 
         for include_file in includefiles:
@@ -362,9 +365,9 @@ class Level3PhysicalValidator:
         # inside the Environment.WaveTrains list (spectral trains use
         # WaveHs/WaveTz — see modular_generator/builders/environment_builder.py
         # and docs/domains/orcaflex/examples/modular/C06/.../03_environment.yml)
-        # and the surface current is 'RefCurrentSpeed' (see
-        # format_converter/section_mapping.py INPUT_PARAMETERS).  Legacy flat
-        # paths are kept as fallbacks for synthetic project files.
+        # The flat model assumes an unscaled current. _comparison_environment
+        # withholds the speed when a profile or current selection is present.
+        # Legacy flat paths are kept as fallbacks for synthetic project files.
         metocean_params = {
             'operating_hs': [
                 'Environment.WaveTrains[0].WaveHs',
@@ -433,6 +436,11 @@ class Level3PhysicalValidator:
 
     def _note_tz_only(self, content: Dict, check_name: str) -> None:
         """Record that a Tp check did not run because only WaveTz is given."""
+        if self._environment_gap:
+            note = f"{check_name} not checked: {self._environment_gap}"
+            if note not in self.last_not_checked:
+                self.last_not_checked.append(note)
+            return
         tz = _extract_first(content, ['Environment.WaveTrains[0].WaveTz', 'Environment.WaveTz'])
         if tz is None:
             return
@@ -691,3 +699,157 @@ class Level3PhysicalValidator:
                 ))
 
         return checks
+
+
+class _Pairs(list):
+    """A YAML mapping kept as (key, value) pairs in file order, repeats included."""
+
+
+class _PairsLoader(yaml.SafeLoader):
+    """Safe loader that keeps repeated keys, which a dictionary collapses."""
+
+
+def _construct_pairs(loader, node):
+    loader.flatten_mapping(node)
+    return _Pairs(loader.construct_pairs(node, deep=True))
+
+
+_PairsLoader.add_constructor(
+    yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _construct_pairs
+)
+
+
+def _load_pairs(path: Path) -> Any:
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            return yaml.load(handle, Loader=_PairsLoader)
+    except (OSError, ValueError, yaml.YAMLError):
+        return None
+
+
+def _environment_events(file_path: Path) -> List[tuple]:
+    """Read Environment assignments from a YAML path in order, preserving repeats.
+
+    A direct include supplies a mapping at the point where it appears.
+    Refuse unresolved or nested includes and ambiguous wave train lists.
+    """
+    def items(mapping, included=False):
+        if not isinstance(mapping, _Pairs):
+            return
+        for key, value in mapping:
+            if key not in ("IncludeFile", "includefile"):
+                yield key, value, included
+                continue
+            if included or not isinstance(value, str) or not value.strip():
+                raise ValueError("cannot establish environment inputs through IncludeFile")
+            part = _load_pairs(resolve_include_path(file_path, value))
+            if not isinstance(part, _Pairs):
+                raise ValueError(f"cannot read IncludeFile {value} as a mapping")
+            yield from items(part, True)
+
+    events = []
+    for section, content, included in items(_load_pairs(file_path)):
+        if section != "Environment":
+            continue
+        for key, value, in_part in items(content, included):
+            events.append((key, value))
+            if key == "WaveTrains":
+                if type(value) is not list or len(value) != 1 or not isinstance(value[0], _Pairs):
+                    raise ValueError("cannot identify a single train in WaveTrains")
+                events.extend((k, v) for k, v, _ in items(value[0], in_part))
+    return events
+
+
+def _comparison_environment(file_path: Path, merged: Dict) -> tuple[Dict, Optional[str]]:
+    """Project one YAML model into the inputs for both environment comparisons.
+
+    Accept a model path and its merged mapping. Explicit multi-train lists
+    retain the first-train lookup. For flat or single-train input, read finite
+    real scalars in file order. Heights and speeds must be nonnegative,
+    periods, frequency and gamma positive, and count and index equal to one.
+    Names and wave types must be nonempty text. Named selections must match.
+    Accept only the three JONSWAP modes and plain, unscaled current speeds.
+    Withhold calculated quantities and unresolved current profiles.
+    """
+    env = merged.get("Environment")
+    trains = env.get("WaveTrains") if isinstance(env, dict) else None
+    if isinstance(trains, list) and len(trains) > 1:
+        return env, None
+
+    inputs = {}
+    wave = {}
+    hs_reason = tp_reason = None
+    type_changed = False
+    current_reason = None
+    try:
+        for key, value in _environment_events(file_path):
+            if key == "WaveTrains":
+                # A new list replaces wave data, leaving wind and current alone.
+                wave.clear()
+                hs_reason = tp_reason = None
+                type_changed = False
+            elif key in ("NumberOfWaveTrains", "SelectedWaveIndex"):
+                validate.in_range(key, value, 1, 1)
+            elif key in ("Name", "WaveType", "WaveJONSWAPParameters"):
+                if not isinstance(value, str) or not value.strip():
+                    raise ValueError(f"{key} must be nonempty text")
+                if key == "WaveType":
+                    value = value.strip().casefold()
+                    if wave.get(key) != value and wave.keys() & {key, "WaveHs", "WaveTp"}:
+                        type_changed = True
+                elif key == "WaveJONSWAPParameters":
+                    if value not in ("Automatic", "Partially specified", "Fully specified"):
+                        raise ValueError(f"unknown {key} mode")
+                wave[key] = value
+            elif key == "SelectedWave":
+                if not isinstance(value, str) or value != wave.get("Name"):
+                    raise ValueError("SelectedWave does not identify the single train")
+            elif isinstance(key, str) and key.startswith("WaveName["):
+                raise ValueError(f"cannot establish the single train after {key}")
+            elif key in ("WindSpeed", "RefCurrentSpeed", "SurfaceCurrentSpeed"):
+                field = "RefCurrentSpeed" if key == "SurfaceCurrentSpeed" else key
+                inputs[field] = validate.non_negative(key, value)
+            elif isinstance(key, str) and "current" in key.casefold():
+                # A reference speed alone cannot resolve profiles or active sets.
+                current_reason = f"surface current is not established with {key}"
+            elif key == "WaveHs":
+                wave[key] = validate.non_negative(key, value)
+                hs_reason = None
+            elif key == "WaveTp":
+                wave[key] = validate.positive(key, value)
+                tp_reason = None
+            elif key in ("WaveTz", "WaveFm", "Wavefm", "WaveGamma"):
+                # Only an explicit peak can restore comparisons after a linked edit.
+                validate.positive(key, value)
+                if key == "WaveGamma":
+                    if (wave.get("WaveType") != "jonswap"
+                            or wave.get("WaveJONSWAPParameters") != "Partially specified"):
+                        continue
+                    tp_reason = "a partially specified JONSWAP WaveGamma edit recalculates Tp"
+                elif key == "WaveTz":
+                    tp_reason = f"the model gives WaveTz = {value} s, a zero-crossing period, not Tp"
+                else:
+                    tp_reason = f"{key} sets peak frequency and supersedes WaveTp"
+                wave.pop("WaveTp", None)
+
+            # A calculated quantity stays unavailable until a new active input.
+            mode = wave.get("WaveJONSWAPParameters")
+            if mode == "Fully specified":
+                wave.pop("WaveHs", None)
+                hs_reason = "fully specified JONSWAP calculates WaveHs"
+            elif mode == "Automatic":
+                if key == "WaveTp":
+                    raise ValueError("WaveTp is inactive in Automatic JONSWAP")
+                wave.pop("WaveTp", None)
+                tp_reason = "Automatic JONSWAP calculates WaveTp"
+    except (TypeError, ValueError, OSError, RuntimeError) as exc:
+        # Never fall back to values from the unordered merge after a failed edit.
+        return {}, str(exc)
+    if current_reason:
+        inputs.pop("RefCurrentSpeed", None)
+    if type_changed:
+        wave.clear()
+        hs_reason = "WaveType changed, so WaveHs and WaveTp are not established"
+        tp_reason = None
+    reasons = (hs_reason, tp_reason, current_reason)
+    return inputs | wave, " and ".join(filter(None, reasons)) or None

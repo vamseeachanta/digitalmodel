@@ -634,6 +634,12 @@ def criteria(path, text, args):
             source = read(name)
             for marker in markers:
                 require(marker not in source, f"{name}: gap delegates to {marker}")
+            # Parentheses, aliases and multi-name imports can split a dotted path.
+            for node in ast.walk(ast.parse(source, filename=name)):
+                if isinstance(node, ast.ImportFrom):
+                    for alias in node.names:
+                        target = f"{node.module}.{alias.name}"
+                        require(target not in markers, f"{name}: gap delegates to {target}")
     if tests.exists():
         previous_cases = one(
             (
