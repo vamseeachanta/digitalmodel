@@ -32,9 +32,66 @@ def load_builder():
 
 
 class TestS12Qualification(unittest.TestCase):
+    RISER = {
+        "subtype": "segmented",
+        "pipeline_application": False,
+        "ends_flush_with_concrete_weight_coating": False,
+        "gaps_filled_with_mastic": False,
+    }
+
     def setUp(self):
         self.spec = json.loads(SPEC.read_text(encoding="utf-8"))
         self.builder = load_builder()
+
+    def test_generic_riser_reports_source_basis_without_qualifying_geometry(self):
+        # DNV RP B401 (1993), pp. 22-23 and 25. A segmented riser cannot
+        # meet 6.7.6. The bracelet row in Table 6.7.1 leads to 6.7.7.
+        report = self.builder.build_report(self.spec)
+        row = next(
+            r for r in report["checks"]
+            if r["check_id"] == "bracelet_depletion_applicability"
+        )
+        self.assertEqual(row["assumptions"], self.RISER)
+        basis = row["source_rule"]
+        self.assertEqual(basis["status"], "SOURCE_RULE_ONLY")
+        self.assertEqual(basis["depletion_clause"], "6.7.7")
+        self.assertIn("facing the protected surface", basis["final_area_basis"])
+        self.assertIn("segmented", basis["utilisation_row"])
+        self.assertEqual(basis["citations"], row["citations"])
+        self.assertEqual(basis["citations"]["utilisation"]["locator"], "Table 6.9.1")
+        self.assertEqual(basis["utilisation_factor"]["value"], 0.75)
+        self.assertEqual(basis["utilisation_factor"]["unit"], "dimensionless")
+        self.assertIsNone(basis["numerical_results"])
+        self.assertEqual(row["status"], "NOT_EVALUATED")
+        self.assertIsNone(row["selected_treatment"])
+        row["assumptions"]["subtype"] = "changed"
+        self.assertEqual(self.spec["bracelet_assumptions"], self.RISER)
+
+    def test_missing_or_altered_riser_assumptions_cannot_select_a_rule(self):
+        import numpy as np
+
+        invalid = (
+            None, [], " segmented", np.ma.masked, np.bool_(False), np.int32(0),
+            float("nan"), 0j, np.datetime64("2001"), np.timedelta64(0, "s"),
+        )
+        for value in (*invalid, {}, dict(self.RISER, qualification_status="PASS")):
+            with self.assertRaises(ValueError):
+                self.builder.build_report(dict(self.spec, bracelet_assumptions=value))
+        for field in self.RISER:
+            missing = {k: v for k, v in self.RISER.items() if k != field}
+            with self.assertRaises(ValueError):
+                self.builder.build_report(dict(self.spec, bracelet_assumptions=missing))
+            for value in (*invalid, True, "half_shell", "false", 0):
+                with self.subTest(field=field, value=repr(value)):
+                    altered = dict(self.RISER, **{field: value})
+                    with self.assertRaises(ValueError):
+                        self.builder.build_report(dict(self.spec, bracelet_assumptions=altered))
+
+    def test_checklist_requires_a_mapping_and_an_explicit_riser_declaration(self):
+        missing = {k: v for k, v in self.spec.items() if k != "bracelet_assumptions"}
+        for spec in (missing, None, False, 0j, float("nan"), "S12"):
+            with self.assertRaises(ValueError):
+                self.builder.build_report(spec)
 
     def test_open_applicability_decisions_have_sources_and_next_actions(self):
         report = self.builder.build_report(self.spec)
@@ -69,6 +126,13 @@ class TestS12Qualification(unittest.TestCase):
             self.spec["source_document"]["sha256"],
         )
         self.assertIn("not verified", report["limits"])
+
+    def test_masked_route_cannot_supply_the_edition(self):
+        import numpy as np
+
+        self.spec["proposed_route"]["edition"] = np.ma.masked
+        with self.assertRaisesRegex(ValueError, "1993"):
+            self.builder.build_report(self.spec)
 
     def test_report_cannot_upgrade_a_supplied_qualification_claim(self):
         self.spec["qualification_status"] = "PASS"
@@ -186,6 +250,128 @@ class TestS12Qualification(unittest.TestCase):
         report = json.loads(result.stdout)
         self.assertEqual(report, self.builder.build_report(self.spec))
         self.assertEqual(result.stderr, "")
+
+
+class TestS12BraceletDepletionRule(unittest.TestCase):
+    """Clause selection from DNV RP B401 (1993) 6.7.6-6.7.7, Tables 6.7.1, 6.9.1.
+
+    Hand derivation from the printed text (p. 22, 23, 25): clause 6.7.6 covers
+    only pipeline half-shell bracelets with ends flush with concrete weight
+    coating and mastic-filled gaps. Table 6.7.1 lists bracelets in the
+    short flush-mounted row, whose formula clause 6.7.7 names, so every other
+    bracelet falls under clause 6.7.7. Table 6.9.1 rows follow the subtype.
+    """
+
+    PIPELINE_HALF_SHELL = {
+        "subtype": "half_shell",
+        "pipeline_application": True,
+        "ends_flush_with_concrete_weight_coating": True,
+        "gaps_filled_with_mastic": True,
+    }
+
+    def setUp(self):
+        self.select = load_builder().select_bracelet_depletion_rule
+
+    def test_default_utilisation_cells_follow_subtype_independently_of_mounting(self):
+        # DNV RP B401 (1993), Table 6.9.1, printed p. 25, last two rows.
+        for subtype, factor in (("half_shell", 0.80), ("segmented", 0.75)):
+            for pipeline in (True, False):
+                evidence = dict(
+                    self.PIPELINE_HALF_SHELL, subtype=subtype, pipeline_application=pipeline
+                )
+                rule = self.select(evidence)
+                cell = rule["utilisation_factor"]
+                self.assertEqual(cell["value"], factor)
+                self.assertEqual(cell["unit"], "dimensionless")
+                self.assertEqual(cell["clause"], "6.9.2")
+                self.assertIn("operator", cell["condition"])
+                self.assertIsNone(rule["numerical_results"])
+
+    def test_only_the_full_pipeline_half_shell_basis_selects_6_7_6(self):
+        result = self.select(self.PIPELINE_HALF_SHELL)
+        self.assertEqual(result["depletion_clause"], "6.7.6")
+        self.assertEqual(result["utilisation_row"], "Bracelet, half-shell type")
+        self.assertEqual(
+            result["status"], "SOURCE_RULE_ONLY"
+        )
+        self.assertIsNone(result["numerical_results"])
+
+    def test_any_missing_condition_or_segmented_subtype_selects_6_7_7(self):
+        for field in (
+            "pipeline_application",
+            "ends_flush_with_concrete_weight_coating",
+            "gaps_filled_with_mastic",
+        ):
+            with self.subTest(false_condition=field):
+                evidence = dict(self.PIPELINE_HALF_SHELL, **{field: False})
+                result = self.select(evidence)
+                self.assertEqual(result["depletion_clause"], "6.7.7")
+                self.assertEqual(
+                    result["utilisation_row"], "Bracelet, half-shell type"
+                )
+        segmented = dict(self.PIPELINE_HALF_SHELL, subtype="segmented")
+        result = self.select(segmented)
+        self.assertEqual(result["depletion_clause"], "6.7.7")
+        self.assertEqual(result["utilisation_row"], "Bracelet, segmented type")
+        riser = {
+            "subtype": "half_shell",
+            "pipeline_application": False,
+            "ends_flush_with_concrete_weight_coating": False,
+            "gaps_filled_with_mastic": False,
+        }
+        self.assertEqual(self.select(riser)["depletion_clause"], "6.7.7")
+
+    def test_every_result_names_the_bracelet_resistance_row_and_sources(self):
+        result = self.select(self.PIPELINE_HALF_SHELL)
+        self.assertEqual(
+            result["resistance_row"],
+            "Short flush-mounted, bracelet and other flush-mounted shapes",
+        )
+        self.assertEqual(
+            set(result["citations"]), {"resistance", "depletion", "utilisation"}
+        )
+
+    def test_malformed_evidence_is_refused_for_every_field(self):
+        import numpy as np
+
+        bad_flags = (None, 1, 0, 1.0, float("nan"), "true", np.bool_(True),
+                     np.int32(1), complex(1, 0))
+        for field in (
+            "pipeline_application",
+            "ends_flush_with_concrete_weight_coating",
+            "gaps_filled_with_mastic",
+        ):
+            for value in bad_flags:
+                with self.subTest(field=field, value=repr(value)):
+                    evidence = dict(self.PIPELINE_HALF_SHELL, **{field: value})
+                    with self.assertRaisesRegex(ValueError, field):
+                        self.select(evidence)
+        for value in (None, "", "Half-shell", " half_shell", "half-shell",
+                      "bracelet", True, np.int32(1), float("nan")):
+            with self.subTest(subtype=repr(value)):
+                evidence = dict(self.PIPELINE_HALF_SHELL, subtype=value)
+                with self.assertRaisesRegex(ValueError, "subtype"):
+                    self.select(evidence)
+
+    def test_missing_extra_or_non_mapping_evidence_is_refused(self):
+        for field in self.PIPELINE_HALF_SHELL:
+            with self.subTest(missing=field):
+                evidence = dict(self.PIPELINE_HALF_SHELL)
+                del evidence[field]
+                with self.assertRaisesRegex(ValueError, "evidence fields"):
+                    self.select(evidence)
+        with self.assertRaisesRegex(ValueError, "evidence fields"):
+            self.select(dict(self.PIPELINE_HALF_SHELL, qualification_status="PASS"))
+        for value in (None, [], "half_shell"):
+            with self.subTest(evidence=repr(value)):
+                with self.assertRaisesRegex(ValueError, "mapping"):
+                    self.select(value)
+
+    def test_result_is_detached_from_module_state(self):
+        first = self.select(self.PIPELINE_HALF_SHELL)
+        first["citations"]["depletion"]["locator"] = "changed"
+        second = self.select(self.PIPELINE_HALF_SHELL)
+        self.assertEqual(second["citations"]["depletion"]["locator"], "6.7.2-6.7.7")
 
 
 if __name__ == "__main__":

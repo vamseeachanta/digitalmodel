@@ -30,7 +30,7 @@
     "sha256": "6e3b0008e41dc030f1a353d3d8d3c18bbb894712ed6992442809e762d2e9f13a",
     "pdf_pages": 46,
     "page_convention": "pdf_page is one-based; use the printed page independently of other scans",
-    "verification": "Source located publicly. Table-page images inspected; cell-by-cell transcription and computational qualification remain pending.",
+    "verification": "Source located publicly. The checklist records the two bracelet utilisation factors. Other cells and computational qualification remain pending.",
     "retention": "Reference only; no PDF, page image, standard prose or numerical table is included in this change."
   },
   "citations": {
@@ -233,7 +233,13 @@
       ]
     }
   ],
-  "input_provenance": "Future geometry/count/environment choices must be independently declared generic inputs, with their declaration and derivation cited. This spec contains no numerical case vector.",
+  "bracelet_assumptions": {
+    "subtype": "segmented",
+    "pipeline_application": false,
+    "ends_flush_with_concrete_weight_coating": false,
+    "gaps_filled_with_mastic": false
+  },
+  "input_provenance": "Independent generic assumption for this specification only. The segmented bracelet sits flush against the riser with exposed ends, no concrete weight coating and open gaps. Future geometry/count/environment choices must be independently declared generic inputs, with their declaration and derivation cited. This spec contains no numerical case vector.",
   "numerical_inputs": null,
   "expected_results": null,
   "acceptance": [
@@ -244,9 +250,9 @@
     "Any non-passing result must carry a corrective option; spatial protection and engineering acceptance require separate evidence."
   ],
   "missing": [
-    "Qualified machine-readable 1993 cells and equation/applicability transcription, including bracelet subtype and depletion details.",
+    "Remaining 1993 source cells, equations and applicability checks, including the depleted geometry.",
     "Decision on TSA-zone initial/final treatment under clause 6.3.16, including qualification of the 200 um nominal-thickness applicability basis; unresolved treatment remains not evaluated.",
-    "Qualified depletion-rule decision: clause 6.7.6 versus 6.7.7, supported by bracelet subtype, flush mounting, coating/gap and final-geometry evidence.",
+    "The segmented subtype excludes clause 6.7.6. Verify the assumed mounting and determine the initial area facing the riser for clause 6.7.7. Final geometry and insert details remain open.",
     "Independent generic numerical vector, installed count and self-consistent initial/final geometry.",
     "Agreed schema fields for sprayed-aluminium basis, interface temperature and bracelet installation/depletion evidence.",
     "1993 component/family implementation, independent reference results and numerical tolerances.",

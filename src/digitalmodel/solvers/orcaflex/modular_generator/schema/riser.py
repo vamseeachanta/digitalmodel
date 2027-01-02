@@ -6,7 +6,6 @@ import math
 from enum import Enum
 from typing import Annotated, Literal
 
-import numpy as np
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
 # RiserTensioner is re-exported from here for existing imports.
@@ -659,15 +658,6 @@ class RiserBuoyAppliedLoad(BaseModel):
         return _vector3(v)
 
 
-def _reject_buoy_boolean(value):
-    if isinstance(value, (bool, np.bool_)):
-        raise ValueError("Buoy contact and damping values cannot be boolean")
-    return value
-
-
-_BuoyNumber = Annotated[float, BeforeValidator(_reject_buoy_boolean)]
-
-
 class RiserBuoy(BaseModel):
     """Lumped 6D buoy for buoy-supported risers, hybrid towers and arches.
 
@@ -677,8 +667,9 @@ class RiserBuoy(BaseModel):
     Hydrodynamic and inertia inputs are required: there are no silent defaults
     for drag, added mass or inertia. Position, attitude and centre coordinates
     accept signed finite reals. Inertia, drag, added mass, hydrodynamic mass,
-    fluid acceleration coefficients and contact area require non-negative
-    finite reals. Only the two vectors documented below allow blank components.
+    fluid acceleration coefficients, contact area, damping, slam and seabed
+    friction require non-negative finite reals. Each damping vector has three
+    such components. Only the two vectors documented below allow blank components.
 
     Attributes:
         name: Buoy name.
@@ -756,16 +747,16 @@ class RiserBuoy(BaseModel):
         default=None, description="Hydrodynamic inertia [x, y, z] (te.m2)")
     added_inertia_coefficient: list[_BuoyComponent] | None = Field(
         default=None, description="Added inertia coefficient [x, y, z]")
-    unit_damping_force: list[_BuoyNumber] | None = Field(
+    unit_damping_force: list[_BuoyNonNegative] | None = Field(
         default=None, description="Unit damping force [x, y, z] (kN per m/s)")
-    unit_damping_moment: list[_BuoyNumber] | None = Field(
+    unit_damping_moment: list[_BuoyNonNegative] | None = Field(
         default=None, description="Unit damping moment [x, y, z] (kN.m per rad/s)")
-    slam_area: _BuoyNumber | None = Field(default=None, ge=0, description="Slam area (m2)")
-    slam_force_data_entry: _BuoyNumber | None = Field(
+    slam_area: _BuoyNonNegative | None = Field(default=None, ge=0, description="Slam area (m2)")
+    slam_force_data_entry: _BuoyNonNegative | None = Field(
         default=None, ge=0, description="Slam force data, entry")
-    slam_force_data_exit: _BuoyNumber | None = Field(
+    slam_force_data_exit: _BuoyNonNegative | None = Field(
         default=None, ge=0, description="Slam force data, exit")
-    seabed_friction_coefficient: _BuoyNumber | None = Field(
+    seabed_friction_coefficient: _BuoyNonNegative | None = Field(
         default=None, ge=0, description="Seabed friction coefficient")
     damping_relative_to: Literal["Earth", "Fluid"] | None = Field(
         default=None, description="Frame of the unit damping (DampingRelativeTo)")
@@ -817,8 +808,7 @@ class RiserBuoy(BaseModel):
 
     @field_validator("moments_of_inertia", "drag_area", "drag_coefficient",
                      "added_mass_coefficient", "drag_area_moment", "drag_moment_coefficient",
-                     "hydrodynamic_inertia", "added_inertia_coefficient",
-                     "unit_damping_force", "unit_damping_moment")
+                     "hydrodynamic_inertia", "added_inertia_coefficient")
     @classmethod
     def validate_non_negative(cls, v: list[float] | None) -> list[float] | None:
         if v is None:

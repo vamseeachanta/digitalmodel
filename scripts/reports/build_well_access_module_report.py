@@ -20,7 +20,7 @@ SPEC = kit.ReportSpec(
     title="Well access module analysis",
     subtitle="Age-banded intervention demand, resource-pool loading and lifecycle uptime, dry tree against subsea",
     package=PACKAGE,
-    reviewed_revision="dd571f0c8c3386d68a14023d26873ad63cd23ceb",
+    reviewed_revision="e4c792a66aefcbe50c9212c267841ba380d9065d",
     builder="scripts/reports/build_well_access_module_report.py",
     report_test="tests/reporting/test_well_access_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in CORE] + [
@@ -111,7 +111,15 @@ SPEC = kit.ReportSpec(
               "central case and 55 in the high case. Low demand is 3219.0 rig-days every "
               "year, central demand is 6400.35 in 2026 and 6747.95 in 2027, and high demand "
               "is 13690.0 in 2026 and 21016.0 in 2035. These results supersede the four "
-              "decade rows and 859 wells in revision I."}],
+              "decade rows and 859 wells in revision I."},
+             {"revision": "N", "date": "2027-01-02", "change":
+              "The reviewed source revision moves from the revision D merge (dd571f0c) to "
+              "the #7331 merge on main (e4c792a6), which holds every bound source byte for "
+              "byte. Between the two, intervention_rates, lifecycle_summary, resource_queue, "
+              "router, wed_calibration, test_well_access.py and the scenario YAML changed in "
+              "four merges: #9092 (revision J), #9101 (revision K), #8898 (revision L) and "
+              "#7331 (revision M). Each change is recorded in its revision. Values are "
+              "unchanged."}],
     readme_intro=("inventories the lifecycle core of\n"
                   "`src/digitalmodel/well_access` (age-banded intervention demand, resource-pool\n"
                   "loading and lifecycle uptime). The report compares a synthetic 10-well field\n"
@@ -122,7 +130,8 @@ SPEC = kit.ReportSpec(
                   "Revision J checks `wed_calibration` (H9) and fixes F6 and F7. Revision K checks\n"
                   "`router` on the shipped example (H10), fixes F8 and F9 and closes F5.\n"
                   "Revision L applies the after-merge review of #8669. Revision M updates H8\n"
-                  "for the 870-well yearly inventory. Calibration against field history is\n"
+                  "for the 870-well yearly inventory. Revision N names the #7331 merge as the\n"
+                  "reviewed source. Calibration against field history is\n"
                   "`NOT_EVALUATED`."),
 )
 CALIBRATION = {"base_rates": {
@@ -407,7 +416,7 @@ def sections(data):
         f"Uptime is {sub['uptime']['field_uptime']:.4f} subsea and {dry['uptime']['field_uptime']:.4f} "
         "dry tree [H3]. The uptime model excludes queue delays. "
         "Screening result. Verify with a qualified engineer before use.</p>",
-        f"<p>Reviewed source revision (the revision D merge on main, F1 to F4 fixed): <code>{SPEC.reviewed_revision}</code>. The package is a statistical screening engine for well access: intervention demand from age-banded rates (a non-homogeneous Poisson process integrated by band), realized events through an access multiplier, rig and vessel loading, and a lifecycle uptime fraction. It is not a reservoir or flow model, and its rates are inputs. This revision covers the lifecycle core below and, from revision F, <code>project_rig_days</code> of <code>demand_projection</code> and, from revision G, <code>compare_recovery</code> of <code>recovery_comparison</code> and, from revision H, its <code>field_ooip</code> and <code>recovery_table</code> and, from revision I, <code>scenario_rig_days</code> on the shipped scenario YAML and, from revision J, <code>wed_calibration</code> on the shipped worldenergydata snapshot and, from revision K, <code>router</code> on the shipped example input.</p>{inventory}",
+        f"<p>Reviewed source revision (the #7331 merge on main, revisions J to M included): <code>{SPEC.reviewed_revision}</code>. The package is a statistical screening engine for well access: intervention demand from age-banded rates (a non-homogeneous Poisson process integrated by band), realized events through an access multiplier, rig and vessel loading, and a lifecycle uptime fraction. It is not a reservoir or flow model, and its rates are inputs. This revision covers the lifecycle core below and, from revision F, <code>project_rig_days</code> of <code>demand_projection</code> and, from revision G, <code>compare_recovery</code> of <code>recovery_comparison</code> and, from revision H, its <code>field_ooip</code> and <code>recovery_table</code> and, from revision I, <code>scenario_rig_days</code> on the shipped scenario YAML and, from revision J, <code>wed_calibration</code> on the shipped worldenergydata snapshot and, from revision K, <code>router</code> on the shipped example input.</p>{inventory}",
         "<p>The lifecycle example uses synthetic inputs. H8 uses the BSEE inventory and assumed intervention rates. The rates, durations and access multipliers are planning assumptions.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
             ("Well program", "10 wells, 20-year life, A_facility 0.95", "Synthetic"),

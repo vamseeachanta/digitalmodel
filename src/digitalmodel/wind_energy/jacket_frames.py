@@ -14,12 +14,35 @@ count. ``load_frames`` validates the catalogue against ``schema.json``,
 resolves citations and checks that every member names existing joints and
 cross-sections. ``frame_summary`` gives member lengths and the frame mass
 (sum of length x ``pi (D^2 - d^2) / 4`` x density, ``d = D - 2 t``, using the
-same cross-section at both ends of each member; no marine growth, flooding or
-concentrated masses). ``expand_frame_cases`` turns rows x sea states x
+same cross-section at both ends of each member; no joint-overlap correction or
+concentrated masses). When a row has its ``hydrodynamics`` block, the summary
+also gives the marine-growth and flooded (fill-fluid) masses by the HydroDyn
+rules (OpenFAST HydroDyn input-file guide, 4.11.2.3.10 Filled Members and
+4.11.2.3.11 Marine Growth): growth thickness and density are interpolated
+linearly between the depth rows and are zero outside the band they bound,
+only on members listed in the block, and not on member ends; a filled member
+holds fluid of diameter ``D - 2 t`` from its lower joint up to the fill level.
+These are exact integrals along each member, not HydroDyn's node
+discretisation. ``expand_frame_cases`` turns rows x sea states x
 headings into solver-neutral case specs; the sea states are caller inputs.
 
-Not covered: hydrodynamic coefficients and marine growth (HydroDyn file),
-the transition piece and tower, soil and pile-soil springs (``not
+``parse_hydrodyn_members`` reads the HydroDyn file of the same model: the
+simple (model 1) cylindrical-member coefficients, the axial coefficient sets
+(Cd, Ca, Cp; the AxFDMod, AxVnCOff and AxFDLoFSc switch columns are not
+stored), each member's coefficient model, the flooded-member groups and
+the marine-growth depth table. Depth-based and member-based coefficient
+tables (MCoefMod 2 and 3) are refused, not read. A row's optional
+``hydrodynamics`` block holds these values with its own citation; the loader
+checks that every hydrodynamic member joins the same two joints as a frame
+member (HydroDyn may write them in the other order) and that every filled
+member exists. The cases carry the block unchanged.
+
+A row's optional ``tower`` block holds the ElastoDyn distributed tower
+properties (read with ``fixed_support_cases.tower_properties``; its base
+must meet the highest interface joint) and ``platform_mass`` the ElastoDyn
+rigid platform mass and inertias, each with its citation.
+
+Not covered: the transition piece as a structure, soil and pile-soil springs (``not
 established`` in every case) and a solver writer.
 """
 
@@ -41,7 +64,12 @@ from digitalmodel.data_systems.engineering_databases import (
     _unique_pairs,
     _UniqueSafeLoader,
 )
-from digitalmodel.wind_energy.fixed_support_cases import _headings, _sea_states, _tag
+from digitalmodel.wind_energy.fixed_support_cases import (
+    _headings,
+    _sea_states,
+    _tag,
+    tower_properties,
+)
 
 DATABASE = "jacket_frames"
 DEFAULT_DIRECTORY = Path(__file__).resolve().parents[3] / "data" / DATABASE
@@ -100,6 +128,94 @@ def parse_subdyn_frame(text: str) -> dict[str, Any]:
     }
 
 
+_SIMPLE = ("cd", "cd_mg", "ca", "ca_mg", "cp", "cp_mg", "ax_cd", "ax_cd_mg", "ax_ca",
+           "ax_ca_mg", "ax_cp", "ax_cp_mg", "cb", "cb_mg")
+_SIMPLE_HEADER = ("SimplCd", "SimplCdMG", "SimplCa", "SimplCaMG", "SimplCp", "SimplCpMG",
+                  "SimplAxCd", "SimplAxCdMG", "SimplAxCa", "SimplAxCaMG", "SimplAxCp",
+                  "SimplAxCpMG", "SimplCb", "SimplCbMG")
+
+
+def _count_line(lines: list[str], keyword: str) -> int:
+    for index, line in enumerate(lines):
+        parts = line.split()
+        if len(parts) >= 2 and parts[1] == keyword:
+            return index
+    raise ValueError(f"{keyword}: table not found")
+
+
+def parse_hydrodyn_members(text: str) -> dict[str, Any]:
+    """Return HydroDyn member coefficients, flooding and marine growth of a Morison model.
+
+    Raises:
+        ValueError: a table is missing, a count disagrees with its rows, or a
+            member uses a coefficient model other than the simple table (1).
+    """
+    lines = text.splitlines()
+    joints = _table(lines, "NJoints", 4, 2)
+    sections = _table(lines, "NPropSetsCyl", 3, 2)
+    axial = _table(lines, "NAxCoef", 4, 2)
+    for index, line in enumerate(lines):
+        if "SIMPLE CYLINDRICAL-MEMBER HYDRODYNAMIC COEFFICIENTS" in line:
+            header, values = lines[index + 1].split(), lines[index + 3].split()
+            break
+    else:
+        raise ValueError("SIMPLE CYLINDRICAL-MEMBER HYDRODYNAMIC COEFFICIENTS: table not found")
+    if tuple(header) != _SIMPLE_HEADER or len(values) != len(_SIMPLE):
+        raise ValueError("simple cylindrical coefficients: unexpected columns")
+    start = _count_line(lines, "NMembers")
+    member_header = lines[start + 1].split()
+    column = {name: member_header.index(name) for name in
+              ("MemberID", "MJointID1", "MJointID2", "MCoefMod")}
+    members = []
+    for row in _table(lines, "NMembers", max(column.values()) + 1, 2):
+        if row[column["MCoefMod"]] != "1":
+            raise ValueError(f"member {row[0]}: MCoefMod {row[column['MCoefMod']]} "
+                             "(depth- or member-based coefficients) is not read")
+        members.append({"id": int(row[column["MemberID"]]),
+                        "joint_1": int(row[column["MJointID1"]]),
+                        "joint_2": int(row[column["MJointID2"]]),
+                        "coefficient_model": "simple"})
+    filled = []
+    for i, row in enumerate(_hydro_rows(lines, "NFillGroups")):
+        count = int(row[0])
+        if len(row) != count + 3:
+            raise ValueError(f"fill group {i + 1}: FillNumM {count} disagrees with its list")
+        filled.append({"members": [int(v) for v in row[1:count + 1]],
+                       "free_surface_z_m": float(row[count + 1]),
+                       "fill_density_kg_m3": float(row[count + 2])})
+    growth = _hydro_rows(lines, "NMGDepths")
+    if any(len(row) < 3 for row in growth):
+        raise ValueError("NMGDepths: expected depth, thickness and density")
+    return {
+        "joints": [{"id": int(r[0]), "x_m": float(r[1]), "y_m": float(r[2]),
+                    "z_m": float(r[3])} for r in joints],
+        "cross_sections": [{"id": int(r[0]), "outer_diameter_m": float(r[1]),
+                            "wall_thickness_m": float(r[2])} for r in sections],
+        "simple_coefficients": dict(zip(_SIMPLE, (float(v) for v in values))),
+        "axial_coefficients": [{"id": int(r[0]), "cd": float(r[1]), "ca": float(r[2]),
+                                "cp": float(r[3])} for r in axial],
+        "members": members,
+        "filled_members": filled,
+        "marine_growth": [{"z_m": float(r[0]), "thickness_m": float(r[1]), "density_kg_m3": float(r[2])}
+                          for r in growth],
+    }
+
+
+def _hydro_rows(lines: list[str], keyword: str) -> list[list[str]]:
+    """Read the fill or growth section up to the next HydroDyn section divider."""
+    start = _count_line(lines, keyword)
+    count = int(lines[start].split()[0])
+    rows = []
+    for line in lines[start + 3:]:  # skip count, column names and units
+        if line.lstrip().startswith("---"):
+            break
+        if line.strip():
+            rows.append(line.split())
+    if len(rows) != count:
+        raise ValueError(f"{keyword}: expected {count} rows, found {len(rows)}")
+    return rows
+
+
 def load_frames(directory: str | Path = DEFAULT_DIRECTORY, *,
                 allow_synthetic: bool = False) -> list[dict[str, Any]]:
     """Return validated rows, each with its resolved ``citation`` and ``water_depth_citation``.
@@ -150,11 +266,45 @@ def load_frames(directory: str | Path = DEFAULT_DIRECTORY, *,
         if synthetic and not allow_synthetic:
             raise CatalogueValidationError("synthetic rows require explicit opt-in")
         _check_topology(row)
-        result.append({**row, "citation": citation,
-                       "water_depth_citation": citations[row["water_depth_citation_id"]]})
+        entry = {**row, "citation": citation,
+                 "water_depth_citation": citations[row["water_depth_citation_id"]]}
+        if "hydrodynamics" in row:
+            hydro = row["hydrodynamics"]
+            if hydro["citation_id"] not in citations:
+                raise CatalogueValidationError("unresolved row citation")
+            used.add(hydro["citation_id"])
+            _citation_address(citations[hydro["citation_id"]]["url"])
+            _check_hydrodynamics(row)
+            entry["hydrodynamics"] = {**hydro, "citation": citations[hydro["citation_id"]]}
+        for block in ("tower", "platform_mass"):
+            if block in row:
+                key = row[block]["citation_id"]
+                if key not in citations:
+                    raise CatalogueValidationError(f"unresolved {block} citation")
+                used.add(key)
+                _citation_address(citations[key]["url"])
+                entry[block] = {**row[block], "citation": citations[key]}
+        if "tower" in row:
+            _check_tower(row)
+        result.append(entry)
     if used != set(citations):
         raise CatalogueValidationError("unreferenced citation")
     return result
+
+
+def _check_tower(row: dict[str, Any]) -> None:
+    tower = row["tower"]
+    interface = set(row["interface_joints"])
+    top = max(joint["z_m"] for joint in row["joints"] if joint["id"] in interface)
+    if tower["base_z_m"] != top:
+        raise CatalogueValidationError(f"{row['id']}: tower base does not meet the interface joints")
+    if tower["top_z_m"] <= tower["base_z_m"]:
+        raise CatalogueValidationError(f"{row['id']}: tower top must be above its base")
+    fractions = [station["height_fraction"] for station in tower["stations"]]
+    if fractions[0] != 0.0 or fractions[-1] != 1.0:
+        raise CatalogueValidationError(f"{row['id']}: tower stations must run from 0 to 1")
+    if any(b <= a for a, b in zip(fractions, fractions[1:])):
+        raise CatalogueValidationError(f"{row['id']}: tower stations must increase")
 
 
 def _ids(items: list[dict[str, Any]], what: str, row_id: str) -> set[int]:
@@ -187,6 +337,20 @@ def _check_topology(row: dict[str, Any]) -> None:
             raise CatalogueValidationError(f"{row_id}: {key} names a missing joint")
 
 
+def _check_hydrodynamics(row: dict[str, Any]) -> None:
+    row_id, hydro = row["id"], row["hydrodynamics"]
+    frame = {m["id"]: {m["joint_1"], m["joint_2"]} for m in row["members"]}
+    ids = _ids(hydro["members"], "hydrodynamic member", row_id)
+    for member in hydro["members"]:
+        if frame.get(member["id"]) != {member["joint_1"], member["joint_2"]}:
+            raise CatalogueValidationError(
+                f"{row_id}: hydrodynamic member {member['id']} does not join the same "
+                "joints as the frame member")
+    for group in hydro["filled_members"]:
+        if not set(group["members"]) <= ids:
+            raise CatalogueValidationError(f"{row_id}: filled member not in the model")
+
+
 def frame_summary(frame: dict[str, Any]) -> dict[str, Any]:
     """Member lengths (m, member order), total length (m), mass (kg) and mass by cross-section."""
     points = {j["id"]: (j["x_m"], j["y_m"], j["z_m"]) for j in frame["joints"]}
@@ -203,9 +367,81 @@ def frame_summary(frame: dict[str, Any]) -> dict[str, Any]:
         lengths.append(length)
         by_section[section["id"]] = (by_section.get(section["id"], 0.0)
                                      + length * area * section["density_kg_m3"])
-    return {"member_lengths_m": lengths, "total_member_length_m": sum(lengths),
-            "mass_kg": sum(by_section.values()),
-            "mass_by_cross_section_kg": dict(sorted(by_section.items()))}
+    summary = {"member_lengths_m": lengths, "total_member_length_m": sum(lengths),
+               "mass_kg": sum(by_section.values()),
+               "mass_by_cross_section_kg": dict(sorted(by_section.items()))}
+    if "hydrodynamics" not in frame:
+        summary["marine_growth_mass_kg"] = "not established"
+        summary["flooded_mass_kg"] = "not established"
+        return summary
+    hydro = frame["hydrodynamics"]
+    members = {m["id"]: m for m in frame["members"]}
+    growth = sorted((g["z_m"], g["thickness_m"], g["density_kg_m3"])
+                    for g in hydro["marine_growth"])
+    fill = {member_id: group for group in hydro["filled_members"]
+            for member_id in group["members"]}
+    growth_mass = flooded_mass = 0.0
+    for hydro_member in hydro["members"]:
+        member = members[hydro_member["id"]]
+        a, b = points[member["joint_1"]], points[member["joint_2"]]
+        section = sections[member["section_1"]]
+        diameter, wall = section["outer_diameter_m"], section["wall_thickness_m"]
+        growth_mass += _growth_mass(a, b, diameter, growth)
+        group = fill.get(hydro_member["id"])
+        if group is not None:
+            flooded_mass += (group["fill_density_kg_m3"] * math.pi * (diameter - 2 * wall) ** 2 / 4
+                             * _length_below(a, b, group["free_surface_z_m"]))
+    summary["marine_growth_mass_kg"] = growth_mass
+    summary["flooded_mass_kg"] = flooded_mass
+    return summary
+
+
+def _length_below(a: tuple, b: tuple, level: float) -> float:
+    """Member length from its lower joint up to ``level`` (HydroDyn fill rule)."""
+    length = math.dist(a, b)
+    low, high = sorted((a[2], b[2]))
+    if low >= level:
+        return 0.0
+    if high <= level:
+        return length
+    return length * (level - low) / (high - low)
+
+
+def _growth_mass(a: tuple, b: tuple, diameter: float,
+                 table: list[tuple[float, float, float]]) -> float:
+    """Marine-growth mass on one member: integral of rho pi (D t + t^2) along its length.
+
+    Thickness and density are linear in z within each table interval, so the
+    integrand is cubic in the member coordinate and two-point Gauss-Legendre
+    quadrature over each interval is exact.
+    """
+    if len(table) < 2:
+        return 0.0
+    length = math.dist(a, b)
+
+    def line_mass(z: float) -> float:
+        for (z0, t0, r0), (z1, t1, r1) in zip(table, table[1:]):
+            if z0 <= z <= z1 and z1 > z0:
+                f = (z - z0) / (z1 - z0)
+                t, rho = t0 + f * (t1 - t0), r0 + f * (r1 - r0)
+                return rho * math.pi * (diameter * t + t * t)
+        return 0.0
+
+    za, zb = a[2], b[2]
+    if za == zb:
+        return length * line_mass(za) if table[0][0] <= za <= table[-1][0] else 0.0
+    total = 0.0
+    for (z0, _, _), (z1, _, _) in zip(table, table[1:]):
+        # Parameter range of the member (0 at a, 1 at b) inside this interval.
+        s0, s1 = sorted(((z0 - za) / (zb - za), (z1 - za) / (zb - za)))
+        s0, s1 = max(s0, 0.0), min(s1, 1.0)
+        if s1 <= s0:
+            continue
+        half, mid = (s1 - s0) / 2, (s1 + s0) / 2
+        for node in (-1 / math.sqrt(3), 1 / math.sqrt(3)):
+            s = mid + half * node
+            total += half * length * line_mass(za + s * (zb - za))
+    return total
 
 
 def expand_frame_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]],
@@ -220,6 +456,9 @@ def expand_frame_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str,
     cases = []
     for row in rows:
         summary = frame_summary(row)
+        tower = tower_properties(row) if "tower" in row else "not established"
+        platform = ({k: v for k, v in row["platform_mass"].items() if k != "citation"}
+                    if "platform_mass" in row else "not established")
         for state in states:
             for heading in headings:
                 cases.append({
@@ -234,7 +473,11 @@ def expand_frame_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str,
                                               "fixity": "clamped",
                                               "interface_joints": row["interface_joints"]},
                                  "mudline_z_m": -row["water_depth_m"],
-                                 "frame_mass_kg": summary["mass_kg"]},
+                                 "frame_mass_kg": summary["mass_kg"],
+                                 "marine_growth_mass_kg": summary["marine_growth_mass_kg"],
+                                 "flooded_mass_kg": summary["flooded_mass_kg"],
+                                 "tower": tower,
+                                 "platform_mass": platform},
                     "materials": {"cross_sections": "per cross-section (E, G, density)"},
                     "environment": {
                         "water_depth_m": row["water_depth_m"],
@@ -250,6 +493,9 @@ def expand_frame_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str,
                     "sources": {"row_id": row["id"], "citation_id": row["citation_id"],
                                 "water_depth_citation_id": row["water_depth_citation_id"],
                                 "locator": row["locator"]},
+                    "hydrodynamics": ({k: v for k, v in row["hydrodynamics"].items()
+                                       if k != "citation"}
+                                      if "hydrodynamics" in row else "not established"),
                     "gaps": row["gaps"],
                 })
     return cases

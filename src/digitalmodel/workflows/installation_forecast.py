@@ -8,6 +8,9 @@ from __future__ import annotations
 
 import numpy as np
 
+from digitalmodel.common.limits import within_limit, within_limit_each
+from digitalmodel.common.validate import finite, finite_values, in_range, positive
+
 
 def _vector(values):
     array = np.asarray(values, dtype=float)
@@ -105,44 +108,71 @@ def exceedance_forecast(times, values, origin_index, limit, *, horizon_s=120.0, 
     or before the current origin. Each back-test contributes one joint error trajectory; the window
     probability is the fraction of those trajectories that, added to the current forecast, exceed
     the limit anywhere in the horizon. Back-test windows overlap and are not independent trials.
-    Withheld samples after the origin are read only when ``score`` is requested.
+    Only ``score=True`` reads past the origin, through the horizon for scoring.
+    The score flag must be a Python bool. History needs at least three AR orders.
+    A short future window is unscored. Samples used must be aligned finite real vectors
+    with strictly increasing uniform times in seconds. The positive finite horizon must
+    span whole samples. The finite limit has the same units as the values. Loads at the
+    limit do not exceed it, and probability at the alert cutoff triggers an alert.
+
+    Origin index, AR order, stride and minimum calibration count are positive integers.
+    Ridge is finite and positive, quantile is in (0, 1) and alert probability in (0, 1].
     """
-    times, values, dt, _, counts = _sampling(times, values, (horizon_s,))
-    steps = int(counts[0])
-    origin = _positive_integer(origin_index, 'origin_index')
-    stride = _positive_integer(stride, 'stride')
-    if not np.isfinite(limit) or not 0 < quantile < 1 or not 0 < alert_probability <= 1:
-        raise ValueError('Finite limit, quantile in (0, 1) and alert probability in (0, 1] required')
-    if origin >= len(times):
+    if not isinstance(score, bool):
+        raise TypeError('score must be a boolean')
+    for name, count in (('origin_index', origin_index), ('order', order),
+                        ('stride', stride), ('min_calibration', min_calibration)):
+        positive(name, count)
+        if not isinstance(count, (int, np.integer)):
+            raise ValueError(f'{name} must be a positive integer')
+    origin, order, stride, min_calibration = map(int, (origin_index, order, stride, min_calibration))
+    horizon_s = positive('horizon_s', horizon_s)
+    ridge = positive('ridge', ridge)
+    limit = finite('limit', limit)
+    quantile = in_range('quantile', quantile, 0, 1, low_inclusive=False, high_inclusive=False)
+    alert_probability = in_range('alert_probability', alert_probability, 0, 1, low_inclusive=False)
+
+    # Slice before conversion so unavailable future data cannot veto a forecast.
+    stop = origin + 1
+    if stop > len(times) or stop > len(values):
         raise ValueError('Origin outside the trace')
-    history = values[:origin + 1]
+    past, history, dt, _, counts = _sampling(
+        finite_values('times', times[:stop]), finite_values('values', values[:stop]), (horizon_s,))
+    if np.any(np.diff(past) <= 0):
+        raise ValueError('Strictly increasing times required')
+    steps = int(counts[0])
     prediction = np.asarray(forecast(history, steps, order=order, ridge=ridge)['values'])
-    lead_times = [float(times[origin] + dt * (k + 1)) for k in range(steps)]
+    lead_times = [float(past[origin] + dt * (k + 1)) for k in range(steps)]
     errors, last = [], None
     for start in range(3 * order - 1, origin - steps + 1, stride):
-        fitted = np.asarray(forecast(values[:start + 1], steps, order=order, ridge=ridge)['values'])
-        errors.append(values[start + 1:start + 1 + steps] - fitted)
+        fitted = np.asarray(forecast(history[:start + 1], steps, order=order, ridge=ridge)['values'])
+        errors.append(history[start + 1:start + 1 + steps] - fitted)
         last = start + steps
     result = {'method': 'History-only AR with empirical back-test error trajectories',
               'limit': float(limit), 'horizon_s': float(horizon_s), 'quantile': float(quantile),
               'alert_probability': float(alert_probability), 'calibration_windows': len(errors),
-              'calibration_last_index': last, 'origin_time': float(times[origin])}
+              'calibration_last_index': last, 'origin_time': float(past[origin])}
     if len(errors) < min_calibration:
         result.update(status='insufficient_calibration', window_probability=None, alert=None,
                       upper_band=None, first_band_crossing_s=None)
     else:
         errors = np.vstack(errors)
         trajectories = prediction + errors
-        probability = float(np.mean(trajectories.max(axis=1) > limit))
+        probability = float(np.mean(~within_limit_each(trajectories.max(axis=1), limit)))
         upper = prediction + np.quantile(errors, quantile, axis=0)
-        crossing = np.flatnonzero(upper > limit)
+        crossing = np.flatnonzero(~within_limit_each(upper, limit))
         result.update(status='calibrated', window_probability=probability,
-                      alert=bool(probability >= alert_probability),
+                      alert=within_limit(alert_probability, probability),
                       upper_band={'times': lead_times, 'values': upper.tolist()},
-                      first_band_crossing_s=float(lead_times[crossing[0]] - times[origin]) if len(crossing) else None)
+                      first_band_crossing_s=float(lead_times[crossing[0]] - past[origin]) if len(crossing) else None)
     if score:
-        truth = values[origin + 1:origin + 1 + steps]
-        observed = bool(truth.max() > limit) if len(truth) == steps else None
+        end = stop + steps
+        scored_times, scored, _, _, _ = _sampling(
+            finite_values('times', times[:end]), finite_values('values', values[:end]), (horizon_s,))
+        if np.any(np.diff(scored_times[origin:]) <= 0):
+            raise ValueError('Strictly increasing times required')
+        truth = scored[stop:]
+        observed = not within_limit(truth.max(), limit) if len(truth) == steps else None
         result['observed_exceedance'] = observed
         if observed is None or result['alert'] is None:
             result['outcome'] = 'not_scored'

@@ -201,8 +201,8 @@
   "top_down_1_ft": 7750.0,
   "top_down_1_mw_ppg": 11.25,
   "top_down_2_criterion": "pore_side",
-  "top_down_2_ft": 11500.0,
-  "top_down_2_mw_ppg": 15.0,
+  "top_down_2_ft": 11250.0,
+  "top_down_2_mw_ppg": 14.75,
   "top_down_3_criterion": "td",
   "top_down_3_ft": 12000.0,
   "top_down_3_mw_ppg": 15.5
